@@ -314,7 +314,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -446,5 +446,43 @@ describe('removeRoadWaterOutputs (경계만 다시 정제할 때 이전 경계�
   test('지울 파일이 없으면 아무것도 하지 않는다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'osm-stale-'));
     assert.deepEqual(await removeRoadWaterOutputs(dir), []);
+  });
+});
+
+describe('fetchWithSplit (미러가 모두 실패한 타일은 2×2로 쪼개 다시 받는다)', () => {
+  const mirrorsFailed = () => Object.assign(new Error('모든 서버에서 실패했습니다'), { attempts: [] });
+
+  test('성공하면 그 타일 하나다', async () => {
+    const parts = await fetchWithSplit({ name: 'r2c1', bbox: [0, 0, 2, 2] }, async (t) => t.name);
+    assert.deepEqual(parts, [{ tile: { name: 'r2c1', bbox: [0, 0, 2, 2] }, result: 'r2c1' }]);
+  });
+
+  test('실패하면 2×2로 쪼개고, 이름은 원래 타일 뒤에 붙여 기존 캐시 이름과 겹치지 않는다', async () => {
+    const fetchTile = async (t) => { if (t.name === 'r2c1') throw mirrorsFailed(); return t.name; };
+    const parts = await fetchWithSplit({ name: 'r2c1', bbox: [0, 0, 2, 2] }, fetchTile);
+    assert.deepEqual(parts.map((p) => p.tile.name), ['r2c1-r1c1', 'r2c1-r1c2', 'r2c1-r2c1', 'r2c1-r2c2']);
+    assert.deepEqual(parts.map((p) => p.tile.bbox), [[0, 1, 1, 2], [1, 1, 2, 2], [0, 0, 1, 1], [1, 0, 2, 1]]);
+  });
+
+  test('쪼갠 조각도 실패하면 한 번 더 쪼개고, 그 아래에서도 실패하면 오류를 그대로 던진다', async () => {
+    const failing = new Set(['r2c1', 'r2c1-r1c1']);
+    const fetchTile = async (t) => { if (failing.has(t.name)) throw mirrorsFailed(); return t.name; };
+    const parts = await fetchWithSplit({ name: 'r2c1', bbox: [0, 0, 2, 2] }, fetchTile);
+    assert.equal(parts.length, 7);
+    assert.ok(parts.some((p) => p.tile.name === 'r2c1-r1c1-r2c2'));
+    await assert.rejects(fetchWithSplit({ name: 'x', bbox: [0, 0, 1, 1] }, async () => { throw mirrorsFailed(); }), /모든 서버에서 실패/);
+  });
+
+  test('미러 실패가 아닌 오류는 쪼개지 않고 바로 던진다', async () => {
+    let calls = 0;
+    const fetchTile = async () => { calls++; throw new Error('JSON 파싱 실패'); };
+    await assert.rejects(fetchWithSplit({ name: 'r1c1', bbox: [0, 0, 1, 1] }, fetchTile), /JSON 파싱 실패/);
+    assert.equal(calls, 1);
+  });
+
+  test('이름 없는 타일(타일링 없음)을 쪼개면 조각 이름만 쓴다', async () => {
+    const fetchTile = async (t) => { if (t.name === '') throw mirrorsFailed(); return t.name; };
+    const parts = await fetchWithSplit({ name: '', bbox: [0, 0, 2, 2] }, fetchTile);
+    assert.deepEqual(parts.map((p) => p.tile.name), ['r1c1', 'r1c2', 'r2c1', 'r2c2']);
   });
 });

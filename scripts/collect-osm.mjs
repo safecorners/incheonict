@@ -110,6 +110,23 @@ export function queryTiles([w, s, e, n], tiling) {
 
 const tiledName = (base, tile) => (tile.name ? `${base}-${tile.name}` : base);
 
+const SPLIT = { rows: 2, cols: 2 };
+const subTileName = (parent, sub) => (parent.name ? `${parent.name}-${sub.name}` : sub.name);
+
+export async function fetchWithSplit(tile, fetchTile, { maxDepth = 2 } = {}) {
+  try {
+    return [{ tile, result: await fetchTile(tile) }];
+  } catch (e) {
+    if (!e.attempts || maxDepth === 0) throw e;
+    console.log(`… ${tile.name || '창'}: 미러가 모두 실패해 2×2로 쪼개 다시 받습니다`);
+    const parts = [];
+    for (const sub of queryTiles(tile.bbox, SPLIT)) {
+      parts.push(...await fetchWithSplit({ name: subTileName(tile, sub), bbox: sub.bbox }, fetchTile, { maxDepth: maxDepth - 1 }));
+    }
+    return parts;
+  }
+}
+
 export function parseCollectArgs(args) {
   const opts = { onlyBoundary: false, viaVpn: false };
   for (let i = 0; i < args.length; i++) {
@@ -159,11 +176,10 @@ async function main(args) {
 
     if (!onlyBoundary) {
       for (const tile of queryTiles(window.bbox, region.osmTiles)) {
-        const roadsName = tiledName('roads', tile);
-        results[roadsName] = (await runQuery(roadsName, QUERIES.roads(tile.bbox))).record;
-        for (const [part, query] of Object.entries(QUERIES.water(tile.bbox))) {
-          const name = tiledName(part, tile);
-          results[name] = (await runQuery(name, query)).record;
+        const kinds = [['roads', (bbox) => QUERIES.roads(bbox)], ...Object.keys(QUERIES.water(tile.bbox)).map((part) => [part, (bbox) => QUERIES.water(bbox)[part]])];
+        for (const [base, queryFor] of kinds) {
+          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox))).record, { maxDepth: region.osmTiles ? 2 : 0 });
+          for (const { tile: t, result } of parts) results[tiledName(base, t)] = result;
         }
       }
     }
