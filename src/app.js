@@ -27,6 +27,7 @@ import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
 import { createAo } from './render/ao.js';
+import { effectivePixelRatio } from './techniques/dpr.js';
 
 function readBuildMeta() {
   const content = document.querySelector('meta[name="build"]')?.content;
@@ -47,6 +48,9 @@ const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시�
 if (unknownFlagNotice) console.warn(unknownFlagNotice);
 
 const runtimeTechniques = {};
+const showGlassPanels = (on) => document.body.classList.toggle('no-glass', !on);
+showGlassPanels(techniques.glass);
+runtimeTechniques.glass = showGlassPanels;
 createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES, techniques), {
   notice: unknownFlagNotice,
   linkFor: linkForTechnique,
@@ -111,7 +115,7 @@ setOrigin(windowData.origin);
 
 const container = document.getElementById('map');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(effectivePixelRatio(techniques.dpr, window.devicePixelRatio));
 renderer.setSize(container.clientWidth, container.clientHeight);
 renderer.setClearColor(THEME.scene.finish, 0);
 renderer.info.autoReset = false;
@@ -147,6 +151,12 @@ controls.screenSpacePanning = false;
 controls.update();
 
 let finish = null;
+function applyPixelRatio(choice) {
+  const ratio = effectivePixelRatio(choice, window.devicePixelRatio);
+  renderer.setPixelRatio(ratio);
+  finish?.ao.setPixelRatio(ratio);
+}
+runtimeTechniques.dpr = applyPixelRatio;
 function resize() {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);

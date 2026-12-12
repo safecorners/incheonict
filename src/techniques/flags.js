@@ -58,8 +58,10 @@ export function parseFlags(search, techniques, fromBuild = {}) {
   return { state, unknown };
 }
 
+const startsWithLetter = (value) => /^[a-z]/i.test(value);
+
 function flagFor(t, value) {
-  if (isChoice(t)) return value;
+  if (isChoice(t)) return startsWithLetter(value) ? value : `${t.id}=${value}`;
   if (value === false) return `${t.id}=off`;
   if (isRange(t)) return `${t.id}=${value}`;
   return t.id;

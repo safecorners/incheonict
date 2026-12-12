@@ -25,5 +25,17 @@ export const TECHNIQUES = [
   },
   { id: 'shadow', label: '그림자', apply: 'runtime', default: true },
   { id: 'ao', label: 'AO 후처리 (GTAO)', apply: 'runtime', default: true },
+  {
+    id: 'dpr',
+    label: '픽셀 비율',
+    apply: 'runtime',
+    choices: [
+      { value: '1', label: '1×' },
+      { value: '1.5', label: '1.5×' },
+      { value: '2', label: '2× (화면이 허락하는 만큼)' },
+    ],
+    default: '2',
+  },
+  { id: 'glass', label: '글래스 패널', apply: 'runtime', default: true },
   { id: 'codec', label: '압축 코덱', apply: 'build', default: true, variant: 'codec-json' },
 ];

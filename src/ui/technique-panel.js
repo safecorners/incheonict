@@ -28,20 +28,29 @@ function toggleRow(row, onChange) {
   return el('label', {}, [input, el('span', { className: 'name', textContent: row.label }), el('code', { textContent: row.id }), applyHint(row)]);
 }
 
+export const sliderFill = (value, min, max) => ((value - min) / (max - min)) * 100;
+
 function rangeRow(row, onChange) {
   const box = el('input', { type: 'checkbox', checked: row.checked });
   box.dataset.technique = row.id;
+  box.setAttribute('aria-label', `${row.label} 켜기`);
   const slider = el('input', { type: 'range', min: row.min, max: row.max, step: row.step ?? 1, value: row.value, disabled: !row.checked });
   slider.dataset.technique = row.id;
   slider.setAttribute('aria-label', `${row.label} (${row.unit})`);
-  const output = el('output', { textContent: `${row.value} ${row.unit}` });
+  const name = el('span', { className: 'slider-name', textContent: row.label });
+  name.setAttribute('aria-hidden', 'true');
+  const output = el('output');
+  const bar = el('div', { className: 'slider' }, [slider, name, output]);
+  const showValue = () => {
+    output.textContent = `${slider.value} ${row.unit}`;
+    bar.style.setProperty('--fill', `${sliderFill(Number(slider.value), row.min, row.max)}%`);
+    bar.classList.toggle('off', slider.disabled);
+  };
   const send = () => onChange(row.id, box.checked ? Number(slider.value) : false);
-  box.addEventListener('change', () => { slider.disabled = !box.checked; send(); });
-  slider.addEventListener(row.apply === 'runtime' ? 'input' : 'change', () => { output.textContent = `${slider.value} ${row.unit}`; send(); });
-  return el('div', { className: 'range' }, [
-    el('label', {}, [box, el('span', { className: 'name', textContent: row.label }), el('code', { textContent: row.id }), applyHint(row)]),
-    el('div', { className: 'slider' }, [slider, output]),
-  ]);
+  box.addEventListener('change', () => { slider.disabled = !box.checked; showValue(); send(); });
+  slider.addEventListener(row.apply === 'runtime' ? 'input' : 'change', () => { showValue(); send(); });
+  showValue();
+  return el('div', { className: 'range' }, [box, bar, el('code', { textContent: row.id }), applyHint(row)]);
 }
 
 function linkRow(row, linkFor) {

@@ -46,4 +46,56 @@ describe('THEME (완성 톤 A안)', () => {
     assert.ok(colors.length > 15);
     for (const [path, v] of colors) assert.match(v, /^#[0-9a-f]{6}$/, path);
   });
+
+  test('글래스 값은 CSS 변수로도 나간다 (흐림·채도·바탕 그라디언트·테두리·하이라이트)', () => {
+    for (const name of ['glass-top', 'glass-bottom', 'glass-edge', 'glass-highlight', 'glass-shadow', 'glass-blur', 'glass-saturate']) assert.ok(THEME.css[name], name);
+    assert.equal(THEME.css['glass-top'], `rgba(${THEME.glass.top.join(', ')})`);
+    assert.equal(THEME.css['glass-bottom'], `rgba(${THEME.glass.bottom.join(', ')})`);
+  });
 });
+
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const toLinear = (c8) => {
+  const c = c8 / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const luminance = ([r, g, b]) => 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const over = ([r, g, b, a], backdrop) => [r, g, b].map((c, i) => a * c + (1 - a) * backdrop[i]);
+const AREA_COLORS = () => [
+  ...Object.values(THEME.scene.facilities),
+  ...Object.values(THEME.scene.map.road),
+  THEME.scene.map.water,
+  THEME.scene.map.ground,
+  THEME.scene.map.outside,
+  THEME.scene.buildings.face,
+].map(hexRgb);
+const PANEL_TEXT = ['ink', 'ink-muted', 'warn', 'link'];
+
+describe('패널 글자 대비 (WCAG AA 4.5:1)', () => {
+  test('글래스 바탕이 가장 어두운 지도 면 위에 있어도 패널 글자는 4.5:1 이상이다', () => {
+    const darkest = AREA_COLORS().sort((a, b) => luminance(a) - luminance(b))[0];
+    for (const layer of ['top', 'bottom']) {
+      const behind = over(THEME.glass[layer], darkest);
+      for (const name of PANEL_TEXT) {
+        const ratio = contrast(hexRgb(THEME.css[name]), behind);
+        assert.ok(ratio >= 4.5, `${name} on glass-${layer}: ${ratio.toFixed(2)}`);
+      }
+    }
+  });
+
+  test('슬라이더 막대 안의 이름·값(ink)은 채운 부분 위에서도 4.5:1 이상이다', () => {
+    const darkest = AREA_COLORS().sort((x, y) => luminance(x) - luminance(y))[0];
+    const [, r, g, bl, alpha] = THEME.css['slider-fill'].match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/).map(Number);
+    const behind = over([r, g, bl, alpha], over(THEME.glass.bottom, darkest));
+    assert.ok(contrast(hexRgb(THEME.css.ink), behind) >= 4.5);
+  });
+
+  test('글래스를 끄거나 지원하지 않을 때의 불투명 바탕에서도 4.5:1 이상이다', () => {
+    for (const name of PANEL_TEXT) assert.ok(contrast(hexRgb(THEME.css[name]), hexRgb(THEME.css.card)) >= 4.5, name);
+  });
+});
+

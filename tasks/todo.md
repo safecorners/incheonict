@@ -373,7 +373,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 - [ ] 기본 설정이 주 화면(120 Hz), vsync 켬에서 평균 50 fps 이상, p95 33 ms 이하다. 못 넘으면 기본값을 끄거나 품질을 낮추고 그 결정과 수치를 기록한다.
 
 **Verification:**
-- [ ] `node --test tests/`
+- [x] `node --test tests/`
 - [ ] `node scripts/measure.mjs --vsync on --repeat 3` (기본값), `--vsync off` (토글별)
 
 **Dependencies:** Task 17
@@ -384,12 +384,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 레이어 패널, 기법 패널, 측정 카드, 정보 카드, 출처 패널, 원형 버튼을 프로스티드 글래스로 바꾼다. 그 내용은 흐림+채도, 테마 바탕색의 반투명 그라디언트, 안쪽 하이라이트, 부드러운 그림자, 값이 막대 안에 든 슬라이더다. `backdrop-filter`를 지원하지 않으면 불투명 바탕으로 대체한다. `glass`·`dpr` 토글을 둔다.
 
 **Acceptance criteria:**
-- [ ] 모든 패널에 `backdrop-filter`가 적용되고, 미지원 시 대체 스타일이 적용된다.
-- [ ] 키보드 조작과 대비(WCAG AA 텍스트 4.5:1)가 V1 수준을 유지한다.
+- [x] 모든 패널에 `backdrop-filter`가 적용되고, 미지원 시 대체 스타일이 적용된다.
+- [x] 키보드 조작과 대비(WCAG AA 텍스트 4.5:1)가 V1 수준을 유지한다.
 - [ ] `glass` 켬·끔, `dpr` 1/1.5/2의 프레임 시간이 기록되어 있다.
 
 **Verification:**
-- [ ] `node --test tests/`
+- [x] `node --test tests/`
 - [ ] 스크린샷(패널 열림), 측정 `--flags glass=off`, `dpr=1|1.5|2`
 
 **Dependencies:** Task 17

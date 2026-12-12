@@ -182,6 +182,25 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     }
   });
 
+  test('글래스 패널(glass)은 켬·끔이고 기본은 켬, 실행 중에 바로 바뀐다(runtime)', () => {
+    const glass = TECHNIQUES.find((t) => t.id === 'glass');
+    assert.deepEqual([glass.default, glass.apply], [true, 'runtime']);
+    assert.equal(parseFlags('?glass=off', TECHNIQUES).state.glass, false);
+  });
+
+  test('픽셀 비율(dpr)은 1·1.5·2 고르기이고 기본은 2, 실행 중에 바로 바뀐다(runtime)', () => {
+    const dpr = TECHNIQUES.find((t) => t.id === 'dpr');
+    assert.deepEqual(dpr.choices.map((c) => c.value), ['1', '1.5', '2']);
+    assert.deepEqual([dpr.default, dpr.apply], ['2', 'runtime']);
+    assert.equal(parseFlags('?dpr=1.5', TECHNIQUES).state.dpr, '1.5');
+  });
+
+  test('숫자로 시작하는 선택 값은 이름만 쓰지 않고 id=값으로 쓴다 (?dpr=1.5)', () => {
+    const state = { ...defaultState(TECHNIQUES), dpr: '1.5' };
+    assert.equal(toFlags(state, TECHNIQUES), '?dpr=1.5');
+    assert.deepEqual(parseFlags(toFlags(state, TECHNIQUES), TECHNIQUES), { state, unknown: [] });
+  });
+
   test('먼 조각 단순화(lod)는 500~8000 m 거리이고 바로 바뀐다(runtime), 형상(lodShape)은 box·roof 고르기', () => {
     const lod = TECHNIQUES.find((t) => t.id === 'lod');
     assert.deepEqual(lod.range, [500, 8000]);

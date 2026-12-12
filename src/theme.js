@@ -1,17 +1,40 @@
 const INK = '#2b2f36';
-const INK_MUTED = '#6b7079';
+const INK_MUTED = '#575c65';
+const LABEL_MUTED = '#6b7079';
 const WHITE = '#ffffff';
 const GRID_INK = '64, 96, 128';
+const SHADOW_INK = '20, 24, 31';
+
+const GLASS = {
+  top: [255, 255, 255, 0.84],
+  bottom: [246, 247, 244, 0.8],
+  edge: [255, 255, 255, 0.55],
+  highlight: [255, 255, 255, 0.9],
+  blur_px: 18,
+  saturate: 1.6,
+};
+const rgba = (channels) => `rgba(${channels.join(', ')})`;
 
 export const THEME_A = {
   id: 'a',
   label: 'A안 화이트톤 + 그림자·AO',
+  glass: GLASS,
   css: {
     ink: INK,
     'ink-muted': INK_MUTED,
     warn: '#9a3412',
+    link: '#1d4ed8',
     card: WHITE,
-    'card-shadow': '0 1px 2px rgba(20, 24, 31, .08), 0 4px 16px rgba(20, 24, 31, .08)',
+    'card-shadow': `0 1px 2px rgba(${SHADOW_INK}, .08), 0 4px 16px rgba(${SHADOW_INK}, .08)`,
+    'glass-top': rgba(GLASS.top),
+    'glass-bottom': rgba(GLASS.bottom),
+    'glass-edge': rgba(GLASS.edge),
+    'glass-highlight': rgba(GLASS.highlight),
+    'glass-shadow': `0 1px 2px rgba(${SHADOW_INK}, .06), 0 8px 24px rgba(${SHADOW_INK}, .12)`,
+    'glass-blur': `${GLASS.blur_px}px`,
+    'glass-saturate': String(GLASS.saturate),
+    'slider-track': `rgba(${GRID_INK}, .12)`,
+    'slider-fill': `rgba(${GRID_INK}, .24)`,
     hover: '#f4f5f7',
     'hover-strong': '#f1f2f4',
     paper: '#f5f6f2',
@@ -23,7 +46,7 @@ export const THEME_A = {
     'label-station': '#b51d16',
     'label-road-major': '#3d424a',
     'label-road-mid': '#555b64',
-    'label-road-minor': INK_MUTED,
+    'label-road-minor': LABEL_MUTED,
     'label-halo': WHITE,
   },
   scene: {
