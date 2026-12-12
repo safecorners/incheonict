@@ -16,7 +16,7 @@
   }
 }
 </script>
-<meta name="build" content="{&quot;commit&quot;:&quot;30fb74362cc8137ed50ecf7ce472903fc503531e&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;namdong&quot;}">
+<meta name="build" content="{&quot;commit&quot;:&quot;2b6de2855011a308b94d2d16a5999e87c4af0f64&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;namdong&quot;}">
 <script>// 데이터 블록 도착 신호. 빌드가 블록마다 바로 뒤에 classic 스크립트 `__feed.push(id)`를 붙인다.
 // 이 파일은 빌드가 `export`를 떼고 부트스트랩(classic 스크립트)에 그대로 넣으므로 import 없이 쓴다.
 // expect: { 블록 id: 바이트 } — 빌드가 넣은 블록과 그 크기. 진행률은 받은 블록 바이트 / 합이다.
@@ -125,6 +125,8 @@ __boot.init({"data-window":436,"data-credits":1677,"data-boundary":9235,"data-wa
     position: fixed; background: var(--card); border-radius: 10px; box-shadow: var(--shadow);
     padding: 12px 14px; font-size: 13px; line-height: 1.5;
   }
+  /* 앱이 아직 채우지 않은 패널(로딩 중의 레이어·정보·출처)은 빈 띠로 보이거나 제목의 로딩 줄을 덮으므로 숨긴다. */
+  .card:empty { display: none; }
   #title { top: 16px; left: 16px; }
   #title h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
   #title p { margin: 2px 0 0; color: var(--muted); }
