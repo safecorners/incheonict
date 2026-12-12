@@ -66,3 +66,42 @@ describe('schoolzoneCard', () => {
     ]);
   });
 });
+
+describe('stationCard', () => {
+  test('차량 정보가 있는 센터: 이름, 소속, 주소, 차량 종류·대수', async () => {
+    const { stationCard } = await import('../src/layers/facility-data.js');
+    const card = stationCard({ id: '안전센터:고잔', name: '고잔119안전센터', kind: '안전센터', parent: '공단소방서', address: '인천광역시 남동구 남동서로 208(고잔동)', phone: '032-723-5512', coord: [126.69, 37.41], coordSource: 'centers', vehicles: { 펌프차: 2, 물탱크차: 1, 구급차: 1 }, vehicleCount: 4, referenceDate: '2026-05-08' });
+    assert.equal(card.kind, '소방서·119안전센터');
+    assert.equal(card.title, '고잔119안전센터');
+    assert.deepEqual(card.rows, [
+      ['구분', '119안전센터'],
+      ['소속', '공단소방서'],
+      ['주소', '인천광역시 남동구 남동서로 208(고잔동)'],
+      ['전화', '032-723-5512'],
+      ['배치 차량', '펌프차 2, 물탱크차, 구급차'],
+      ['차량 대수', '4대'],
+      ['위치 출처', '인천 119안전센터 위치 (2026-05-08)'],
+    ]);
+  });
+
+  test('차량 정보가 없는 센터(간석)는 차량 항목을 숨긴다', async () => {
+    const { stationCard } = await import('../src/layers/facility-data.js');
+    const card = stationCard({ id: '안전센터:간석', name: '간석119안전센터', kind: '안전센터', parent: '남동소방서', address: '인천광역시 남동구 백범로 248번길', coord: [126.72, 37.46], coordSource: 'stations', vehicles: null, registeredAt: '2018-03-17' });
+    assert.equal(card.rows.some(([k]) => k.includes('차량')), false);
+    assert.deepEqual(card.rows.at(-1), ['위치 출처', '소방청 전국소방서 좌표현황 (2018-03-17 등록)']);
+  });
+
+  test('종류 없이 총 대수만 있으면 대수만 보이고, 옛 이름을 보여 준다', async () => {
+    const { stationCard } = await import('../src/layers/facility-data.js');
+    const card = stationCard({ id: '안전센터:부흥', name: '부흥119안전센터', kind: '안전센터', parent: '부평소방서', aliases: ['부평'], coord: [126.72, 37.49], coordSource: 'stations', vehicles: null, vehicleCount: 4 });
+    assert.deepEqual(card.rows.find(([k]) => k === '차량 대수'), ['차량 대수', '4대 (종류 미기재)']);
+    assert.deepEqual(card.rows.find(([k]) => k === '옛 이름'), ['옛 이름', '부평']);
+    assert.equal(card.rows.some(([k]) => k === '배치 차량'), false);
+  });
+
+  test('소방서는 구분이 소방서다', async () => {
+    const { stationCard } = await import('../src/layers/facility-data.js');
+    const card = stationCard({ id: '소방서:남동소방서', name: '남동소방서', kind: '소방서', parent: '남동소방서', coord: [126.71, 37.45], coordSource: 'stations', vehicles: null });
+    assert.deepEqual(card.rows[0], ['구분', '소방서']);
+  });
+});

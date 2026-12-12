@@ -7,6 +7,7 @@ import { createBaseLayers } from './layers/base.js';
 import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
+import { createStationLayer } from './layers/stations.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
@@ -21,6 +22,7 @@ const data = {
   nodes: readData('data-nodes'),
   hydrants: readData('data-hydrants'),
   schoolzones: readData('data-schoolzones'),
+  stations: readData('data-stations'),
 };
 
 const container = document.getElementById('map');
@@ -43,6 +45,7 @@ scene.add(base.group);
 const layers = [
   { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
   createHydrantLayer(data.hydrants),
+  createStationLayer(data.stations),
   createSchoolzoneLayer(data.schoolzones),
 ];
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
@@ -168,6 +171,7 @@ document.getElementById('attribution').textContent = [
   `지도 데이터 © OpenStreetMap contributors (ODbL), 기준 ${osmDate}`,
   `소방용수시설: 소방청 전국소방용수시설표준데이터 (data.go.kr), 기준 ${data.hydrants.meta.referenceDate}`,
   `어린이보호구역: 전국어린이보호구역표준데이터 (data.go.kr), 기준 ${data.schoolzones.meta.referenceDates[0]}~${data.schoolzones.meta.referenceDate}`,
+  `소방서·안전센터: 소방청 전국소방서 좌표현황(${data.stations.meta.referenceDate.stations}) + 인천광역시 119안전센터 위치(${data.stations.meta.referenceDate.centers}) (data.go.kr)`,
 ].join(' · ');
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들

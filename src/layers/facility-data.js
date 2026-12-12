@@ -51,3 +51,28 @@ export function schoolzoneCard(z) {
     ]),
   };
 }
+
+const vehicleList = (v) => Object.entries(v).map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join(', ');
+
+// 차량 정보가 없으면(vehicles·vehicleCount 모두 없음) 차량 항목을 숨긴다.
+export function stationCard(s) {
+  let count = null;
+  if (s.vehicleCount !== undefined) count = s.vehicles ? `${s.vehicleCount}대` : `${s.vehicleCount}대 (종류 미기재)`;
+  const origin = s.coordSource === 'centers'
+    ? `인천 119안전센터 위치${s.referenceDate ? ` (${s.referenceDate})` : ''}`
+    : `소방청 전국소방서 좌표현황${s.registeredAt ? ` (${s.registeredAt} 등록)` : ''}`;
+  return {
+    kind: '소방서·119안전센터',
+    title: s.name,
+    rows: compact([
+      row('구분', s.kind === '안전센터' ? '119안전센터' : s.kind),
+      row('소속', s.parent),
+      row('주소', s.address),
+      row('전화', s.phone),
+      s.vehicles ? row('배치 차량', vehicleList(s.vehicles)) : null,
+      row('차량 대수', count),
+      s.aliases?.length ? row('옛 이름', s.aliases.join(', ')) : null,
+      row('위치 출처', origin),
+    ]),
+  };
+}

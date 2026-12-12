@@ -192,12 +192,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 소방 레드 마커(소방서와 안전센터 모양 구분)를 올리고 토글을 연결한다. 정보 카드에는 이름, 소속, 주소, 차량 종류·대수를 넣는다. `vehicles`가 `null`이면 차량 항목을 숨긴다.
 
 **Acceptance criteria:**
-- [ ] 패널 개수가 `stations.json` 건수와 같다.
-- [ ] 차량 정보가 있는 센터와 없는 센터(예: 간석) 카드가 각각 올바르게 나온다.
+- [x] 패널 개수가 `stations.json` 건수와 같다.
+- [x] 차량 정보가 있는 센터와 없는 센터(예: 간석) 카드가 각각 올바르게 나온다.
 
 **Verification:**
-- [ ] `node scripts/build.mjs`
-- [ ] 브라우저 확인, 스크린샷
+- [x] `node scripts/build.mjs`
+- [x] 브라우저 확인, 스크린샷
 
 **Dependencies:** Task 7, Task 9
 **Files:** `src/layers/stations.js`, `src/app.js`
