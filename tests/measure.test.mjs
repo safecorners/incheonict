@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, resultLine } from '../scripts/measure.mjs';
+import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, resultLine, perfUrl } from '../scripts/measure.mjs';
 import { createCdpClient } from '../scripts/lib/cdp.mjs';
 
 describe('parseMeasureArgs', () => {
@@ -83,10 +83,11 @@ describe('resultLine', () => {
     gpuBytes: 1234,
     webgl: { renderer: 'ANGLE (Apple, M3 Pro)', vendor: 'Google Inc. (Apple)' },
     display: { screen: [1512, 982], availLeft: 0, idleFrame_ms: 8.33 },
+    techniques: { mesh: 'merge' },
   };
   const line = resultLine({
     perf, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'),
-    build: { commit: 'abc123', dirty: false, region: 'namdong' }, flags: '', run: 1,
+    build: { commit: 'abc123', dirty: false, region: 'namdong' }, flags: 'naive, worker=off', run: 1,
     env: { device: 'Apple M3 Pro', os: 'darwin 25.6.0', chrome: 'Chrome/158.0' }, consoleErrors: 0, at: '2026-12-12T22:00:00+09:00',
   });
 
@@ -101,7 +102,17 @@ describe('resultLine', () => {
     assert.equal(line.env.webglRenderer, 'ANGLE (Apple, M3 Pro)');
     assert.equal(line.condition.load, 'file');
     assert.equal(line.build.commit, 'abc123');
-    assert.deepEqual(line.techniques, []);
+  });
+
+  test('켜진 기법은 앱이 실제로 쓴 상태이고, 넘긴 플래그는 따로 남긴다', () => {
+    assert.deepEqual(line.techniques, { mesh: 'merge' });
+    assert.deepEqual(line.flags, ['naive', 'worker=off']);
+  });
+
+  test('앱이 기법 상태를 남기지 않은 옛 빌드면 techniques는 null', () => {
+    const old = resultLine({ perf: { ...perf, techniques: undefined }, url: 'file:///x.html', condition: line.condition, build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: '' });
+    assert.equal(old.techniques, null);
+    assert.deepEqual(old.flags, []);
   });
 
   test('측정 창이 뜬 디스플레이와 유휴 프레임 간격(주사율)을 남긴다', () => {
@@ -110,6 +121,20 @@ describe('resultLine', () => {
 
   test('JSON 한 줄로 직렬화된다', () => {
     assert.ok(!JSON.stringify(line).includes('\n'));
+  });
+});
+
+describe('perfUrl (측정할 주소)', () => {
+  test('플래그를 URL 쿼리로 넣고 #perf로 연다', () => {
+    assert.equal(perfUrl('file:///d/incheon-map.html', 'naive, worker=off'), 'file:///d/incheon-map.html?naive&worker=off#perf');
+  });
+
+  test('플래그가 없으면 쿼리 없이, 원래 해시는 버린다', () => {
+    assert.equal(perfUrl('http://localhost:8768/#x', ''), 'http://localhost:8768/#perf');
+  });
+
+  test('이미 쿼리가 있으면 이어 붙인다', () => {
+    assert.equal(perfUrl('http://localhost:8768/?a', 'naive'), 'http://localhost:8768/?a&naive#perf');
   });
 });
 

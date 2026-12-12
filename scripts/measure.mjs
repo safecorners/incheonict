@@ -64,12 +64,22 @@ export function conditionOf(url, throttle, vsync) {
   return { load: isFile ? 'file' : 'network', throttle: throttle === 'none' ? null : THROTTLE[throttle], vsync, viewport: VIEWPORT, dpr: DPR };
 }
 
+const flagList = (flags) => (flags ? flags.split(',').map((s) => s.trim()).filter(Boolean) : []);
+
+export function perfUrl(url, flags) {
+  const [base] = url.split('#');
+  const list = flagList(flags);
+  const query = list.length ? `${base.includes('?') ? '&' : '?'}${list.join('&')}` : '';
+  return `${base}${query}#perf`;
+}
+
 export function resultLine({ perf, url, condition, build, flags, run, env, consoleErrors, at }) {
   return {
     at,
     url,
     build,
-    techniques: flags ? flags.split(',').map((s) => s.trim()).filter(Boolean) : [],
+    techniques: perf.techniques ?? null,
+    flags: flagList(flags),
     condition,
     env: { ...env, webglRenderer: perf.webgl?.renderer ?? null, webglVendor: perf.webgl?.vendor ?? null, display: perf.display ?? null },
     run,
@@ -122,7 +132,7 @@ async function measureOnce(o, url, run) {
       await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: t.latency_ms, downloadThroughput: t.download_Bps, uploadThroughput: t.upload_Bps });
     }
     await cdp.send('Page.bringToFront');
-    await cdp.send('Page.navigate', { url: `${url.split('#')[0]}#perf` });
+    await cdp.send('Page.navigate', { url: perfUrl(url, o.flags) });
 
     const deadline = Date.now() + o.timeout_s * 1000;
     let perf = null;

@@ -17,6 +17,27 @@ import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads } from './data/decode.js';
 import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes } from './perf.js';
+import { TECHNIQUES } from './techniques/registry.js';
+import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
+import { createTechniquePanel } from './ui/technique-panel.js';
+
+const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, TECHNIQUES);
+const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시했습니다: ${unknownFlags.join(', ')}` : null;
+if (unknownFlagNotice) console.warn(unknownFlagNotice);
+
+const runtimeTechniques = {};
+createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES, techniques), {
+  notice: unknownFlagNotice,
+  onChange(id, value) {
+    const technique = TECHNIQUES.find((t) => t.id === id);
+    if (technique.apply === 'reload') {
+      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, TECHNIQUES));
+      return;
+    }
+    techniques[id] = value;
+    runtimeTechniques[id]?.(value);
+  },
+});
 
 const feed = window.__feed;
 const perfMark = (name) => performance.mark(name);
@@ -230,7 +251,7 @@ const labelCandidates = [...stationLabelCandidates(data.stations.stations), ...r
 const labels = createLabelLayer(document.getElementById('labels'), labelCandidates, {
   isShown: (kind) => (kind === 'station' ? layerById.stations : layerById.roads).object3d.visible,
 });
-const panels = ['title', 'layers', 'info', 'source'].map((id) => document.getElementById(id));
+const panels = ['title', 'layers', 'techniques', 'info', 'source'].map((id) => document.getElementById(id));
 let obstacles = [];
 function measureObstacles() {
   obstacles = panels.filter((p) => !p.hidden).map((p) => {
@@ -281,6 +302,7 @@ if (window.location.hash === '#perf') {
       viewport: [container.clientWidth, container.clientHeight],
       layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),
       labels: labels.placed().length,
+      techniques: { ...techniques },
     };
     window.__incheonMap.perf = result;
     card.show({
@@ -305,5 +327,6 @@ window.__incheonMap = {
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   credits,
+  techniques,
   perf: null,
 };

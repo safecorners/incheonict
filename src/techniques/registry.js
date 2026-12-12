@@ -1,0 +1,12 @@
+export const TECHNIQUES = [
+  {
+    id: 'mesh',
+    label: '건물 형상',
+    apply: 'reload',
+    choices: [
+      { value: 'naive', label: '건물마다 메시' },
+      { value: 'merge', label: '전체 병합' },
+    ],
+    default: 'merge',
+  },
+];
