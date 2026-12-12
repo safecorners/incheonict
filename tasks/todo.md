@@ -8,6 +8,10 @@ Source: [`SPEC-incheon-perf.md`](../SPEC-incheon-perf.md), [`plan.md`](plan.md) 
 - 디버그 출력이 남아 있지 않다. 인증키 문자열이 어떤 파일·로그에도 없다.
 - 결정·문제·해결을 `docs/process-log.md`에 남긴다.
 - **기법 작업**(T9, T11~T19)은 같은 측정 틀로 전후를 재고 `docs/perf/results.jsonl`에 남긴다. 수치 없이 «빨라졌다»고 쓰지 않는다.
+- **Phase 3부터는 구현과 측정을 나눈다**(2026-12-13 사용자 결정, plan.md «Phase 3»).
+  - 구현 작업은 잴 실행을 측정 목록 `docs/perf/runs-phase3.json`에 더하고, 측정 칸은 비워 둔다.
+  - 측정은 코드 리뷰(Task R3) 뒤에 Task M3에서 한꺼번에 한다. 측정 전까지 그 기법은 끝나지 않은 것이다.
+  - 구현 중 브라우저 확인은 기본 모드에서 값(기법 상태, `renderer.info`, 콘솔)을 읽는 가벼운 확인만 한다. `naive`처럼 무거운 모드는 앱 안 브라우저에 띄우지 않는다.
 - 작업 단위로 커밋한다.
 
 공통 검증 명령:
@@ -192,6 +196,8 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 ## Phase 3: 기법 탐험
 
+구현 순서: T10 → T11 → T13 → T12 → T14 → T15 → T16 → R3 → M3. 각 작업에서 «(M3)»를 붙인 수용 기준과 검증 명령은 Task M3에서 한다.
+
 ### Task 10: 기법 등록 표와 기법 패널
 **Description:** `src/techniques/registry.js` 하나에 기법을 선언한다. 패널(아직 V1 스타일), URL 플래그 변환, 측정 기록의 «켜진 기법» 필드가 이 표를 읽는다.
 - 실행 중 기법(`runtime`)은 즉시 바뀐다.
@@ -216,11 +222,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [ ] `?naive`에서 draw call이 건물 수에 비례한다(또는 컷오프 기록이 남는다).
-- [ ] `naive`와 `merge`를 같은 조건으로 잰 줄이 `results.jsonl`에 있다.
+- [ ] (M3) `naive`와 `merge`를 같은 조건으로 잰 줄이 `results.jsonl`에 있다.
 
 **Verification:**
 - [ ] `node --test tests/`
-- [ ] `node scripts/measure.mjs --flags naive --vsync off --repeat 3`
+- [ ] (M3) `node scripts/measure.mjs --flags naive --vsync off --repeat 3`
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/techniques/naive.js`, `src/layers/buildings.js`, `tests/naive.test.mjs`
@@ -232,11 +238,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Acceptance criteria:**
 - [ ] 워커와 메인 스레드 디코딩 결과가 같다(테스트).
 - [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL).
-- [ ] 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다.
+- [ ] (M3) 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다.
 
 **Verification:**
 - [ ] `node --test tests/`
-- [ ] `node scripts/measure.mjs --flags worker=off` vs 기본, 두 조건
+- [ ] (M3) `node scripts/measure.mjs --flags worker=off` vs 기본, 두 조건
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/loader/worker.js`, `src/data/decode.js`, `scripts/build.mjs`, `tests/worker-decode.test.mjs`
@@ -248,11 +254,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Acceptance criteria:**
 - [ ] 조각 나누기가 모든 건물을 정확히 한 번씩 담는다(테스트).
 - [ ] 확대한 시점에서 그리는 삼각형 수가 `chunk=off`보다 줄어든다(`renderer.info`).
-- [ ] 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다.
+- [ ] (M3) 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다.
 
 **Verification:**
 - [ ] `node --test tests/`
-- [ ] `node scripts/measure.mjs --flags chunk=off` vs 기본, vsync 해제
+- [ ] (M3) `node scripts/measure.mjs --flags merge` vs 기본, vsync 해제
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/techniques/chunk.js`, `src/layers/building-mesh.js`, `scripts/build.mjs`, `src/geo/codec.js`, `tests/chunk.test.mjs`
@@ -262,13 +268,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 건물 조각이 도착·디코딩되는 대로 프레임당 예산 안에서 GPU에 올린다. 먼저 와이어로 보이고(단계 3), 면이 채워진다(단계 4). `?stream=off`면 모든 조각을 받은 뒤 한꺼번에 올린다.
 
 **Acceptance criteria:**
-- [ ] Fast 4G에서 첫 건물 와이어(`stage-3`)가 마지막 건물 블록 도착보다 앞선다.
-- [ ] 업로드 중 회전이 멈추지 않는다(로딩 구간 긴 작업 수 기록, 하한은 없음).
-- [ ] 켬·끔 전후 단계 시각이 두 조건 모두 기록되어 있다.
+- [ ] (M3) Fast 4G에서 첫 건물 와이어(`stage-3`)가 마지막 건물 블록 도착보다 앞선다.
+- [ ] (M3) 업로드 중 회전이 멈추지 않는다(로딩 구간 긴 작업 수 기록, 하한은 없음).
+- [ ] (M3) 켬·끔 전후 단계 시각이 두 조건 모두 기록되어 있다.
 
 **Verification:**
 - [ ] `node --test tests/` (프레임 예산 스케줄러 테스트)
-- [ ] 두 조건 측정 + 단계 3·4 스크린샷
+- [ ] (M3) 두 조건 측정 + 단계 3·4 스크린샷
 
 **Dependencies:** Task 12, 13
 **Files likely touched:** `src/loader/upload-scheduler.js`, `src/techniques/stream.js`, `src/layers/buildings.js`, `tests/upload-scheduler.test.mjs`
@@ -279,12 +285,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [ ] 거리 슬라이더를 바꾸면 그리는 삼각형 수가 즉시 바뀐다.
-- [ ] 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다.
+- [ ] (M3) 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다.
 - [ ] 기본 거리에서 첫 화면이 눈에 띄게 달라지지 않는다(스크린샷 비교).
 
 **Verification:**
 - [ ] `node --test tests/`
-- [ ] vsync 해제 측정: `lod=off` vs 기본
+- [ ] (M3) vsync 해제 측정: `lod=off` vs 기본
 
 **Dependencies:** Task 13
 **Files likely touched:** `src/techniques/lod.js`, `src/layers/building-mesh.js`, `src/ui/technique-panel.js`, `tests/lod.test.mjs`
@@ -295,15 +301,42 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [ ] 시설 코덱 왕복 오차가 0.05 m 이하이고 속성이 보존된다(테스트).
-- [ ] 두 빌드의 용량(원본, gzip)과 파싱·디코딩 시간이 기록되어 있다.
+- [ ] 두 빌드의 용량(원본, gzip)이 기록되어 있다. (M3) 파싱·디코딩 시간
 - [ ] 배포 스크립트가 변형 파일을 `variants/`로 함께 올린다.
 
 **Verification:**
 - [ ] `node --test tests/`
-- [ ] `node scripts/build.mjs --region incheon --variant codec-json` + 두 조건 측정
+- [ ] `node scripts/build.mjs --region incheon --variant codec-json`, (M3) 두 조건 측정
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `scripts/deploy.mjs`, `tests/codec.test.mjs`
+**Estimated scope:** M
+
+### Task R3: Phase 3 코드 리뷰
+**Description:** Task 10~16에서 바뀐 src·scripts·tests를 맥락 없이 새로 띄운 리뷰 에이전트가 읽기만 하며 본다(Phase 2 리뷰와 같은 방식). 지적 사항은 테스트 먼저 고친다. 측정은 리뷰를 반영한 코드로 하므로 이 작업이 M3보다 앞선다.
+
+**Acceptance criteria:**
+- [ ] 리뷰 범위·발견·고친 것·그대로 둔 것과 이유가 process-log에 있다.
+- [ ] 고친 지적 사항마다 실패를 재현한 테스트가 있다(재현하지 못한 것은 그렇다고 적는다).
+
+**Verification:**
+- [ ] `node --test tests/`, 공통 검증 명령
+
+**Dependencies:** Task 16
+**Estimated scope:** S
+
+### Task M3: Phase 3 측정
+**Description:** 측정 목록 `docs/perf/runs-phase3.json`을 `node scripts/measure.mjs --plan docs/perf/runs-phase3.json`으로 한 번에 돌린다. Chrome은 한 번에 하나만 띄우고 실행마다 닫는다. `naive`는 맨 마지막에 따로 돌린다. 사용자가 기기를 쓰지 않는 때에 사용자 확인 후 시작한다.
+
+**Acceptance criteria:**
+- [ ] 3a 작업의 «(M3)» 항목이 모두 `results.jsonl` 줄로 채워진다.
+- [ ] 기법별 전후 표(기계와 무관한 지표, 기계마다 다른 지표)와 해석이 process-log에 있다.
+- [ ] 조각 크기·단순화 방식·프레임 예산처럼 측정으로 고르기로 한 값을 정하고 이유를 적는다.
+
+**Verification:**
+- [ ] `results.jsonl`의 새 줄 수 = 측정 목록의 실행 수 × 반복 + 중앙값 줄
+
+**Dependencies:** Task R3
 **Estimated scope:** M
 
 ### Checkpoint 3: 기법
