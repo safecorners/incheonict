@@ -127,12 +127,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 `hydrants`를 `ctprvnNm=인천광역시`(약 10,848건)와 `signguNm=시흥시`(약 1,029건)로 받아 데이터 창으로 거른다. 결과는 `hydrants.json`(`id`, `type`, `center?`, 좌표)이다.
 
 **Acceptance criteria:**
-- [ ] 원본 페이지 JSON이 `maps/raw/datago/hydrants/`에 있다. manifest에 지역별 건수, 창 안 건수, 버린 사유별 건수가 있다.
-- [ ] 응답 파싱과 정제 로직을 실제 응답 형태의 픽스처로 테스트한다.
+- [x] 원본 페이지 JSON이 `maps/raw/datago/hydrants/`에 있다. manifest에 지역별 건수, 창 안 건수, 버린 사유별 건수가 있다.
+- [x] 응답 파싱과 정제 로직을 실제 응답 형태의 픽스처로 테스트한다.
 
 **Verification:**
-- [ ] `node scripts/collect-datago.mjs hydrants && node scripts/process.mjs hydrants`
-- [ ] `node --test tests/hydrants.test.mjs`
+- [x] `node scripts/collect-datago.mjs hydrants && node scripts/process.mjs hydrants`
+- [x] `node --test tests/hydrants.test.mjs`
 
 **Dependencies:** Task 2, Task 3
 **Files:** `scripts/collect-datago.mjs`, `scripts/lib/datago-standard.mjs`, `scripts/process/hydrants.mjs`, `tests/hydrants.test.mjs`, `tests/fixtures/datago-standard-page.json`
@@ -142,12 +142,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 앱에 레이어 공통 인터페이스(`object3d`, `count`, `pick`)를 만든다. 레이어 패널(토글, 개수)과 정보 카드도 만든다. 소화전·급수탑을 진한 파랑 `InstancedMesh`로 올리고, 도로 레이어도 패널에 연결한다.
 
 **Acceptance criteria:**
-- [ ] 패널에 표시된 소화전 개수가 `hydrants.json` 건수와 같다.
-- [ ] 소화전을 클릭하면 유형과 관할 센터 카드가 뜬다. 도로와 소화전 토글이 동작한다.
+- [x] 패널에 표시된 소화전 개수가 `hydrants.json` 건수와 같다.
+- [x] 소화전을 클릭하면 유형과 관할 센터 카드가 뜬다. 도로와 소화전 토글이 동작한다.
 
 **Verification:**
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-- [ ] 브라우저에서 클릭·토글 확인, 스크린샷
+- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
+- [x] 브라우저에서 클릭·토글 확인, 스크린샷
 
 **Dependencies:** Task 4, Task 6
 **Files:** `src/layers/hydrants.js`, `src/ui/panel.js`, `src/ui/card.js`, `src/app.js`, `scripts/build.mjs`

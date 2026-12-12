@@ -5,6 +5,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { toLocal } from './geo/project.js';
 import { createBaseLayers } from './layers/base.js';
 import { cameraOffset, fitDistance } from './camera-fit.js';
+import { createHydrantLayer } from './layers/hydrants.js';
+import { markerRadius, quantizeScale } from './layers/facility-data.js';
+import { createLayerPanel } from './ui/panel.js';
+import { createInfoCard } from './ui/card.js';
 
 const readData = (id) => JSON.parse(document.getElementById(id).textContent);
 
@@ -14,6 +18,7 @@ const data = {
   water: readData('data-water'),
   roads: readData('data-roads'),
   nodes: readData('data-nodes'),
+  hydrants: readData('data-hydrants'),
 };
 
 const container = document.getElementById('map');
@@ -31,6 +36,14 @@ scene.add(sun);
 
 const base = createBaseLayers(data);
 scene.add(base.group);
+
+// 레이어 공통 인터페이스: { id, label, color, object3d, count, pick?(hit) → card | null, setMarkerScale?(m) }
+const layers = [
+  { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
+  createHydrantLayer(data.hydrants),
+];
+for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
+const pickable = layers.filter((l) => l.pick);
 
 // 첫 화면: 집중구역(간석오거리역)을 초점으로, 남동구 경계 전체가 화면 90% 안에 들어오는 비스듬한 시점
 const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 5, 200000);
@@ -62,15 +75,100 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
+// 선택 표시: 고른 시설 바닥에 고리 하나
+const halo = new THREE.Mesh(
+  new THREE.RingGeometry(1.35, 1.75, 40).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#2b2f36', depthTest: false, transparent: true, opacity: 0.85 }),
+);
+halo.renderOrder = 10;
+halo.visible = false;
+scene.add(halo);
+
+const card = createInfoCard(document.getElementById('info'));
+let selected = null; // { layer, card }
+
+function select(hitInfo, pin) {
+  if (!hitInfo) {
+    if (pin) { selected = null; card.hide(true); halo.visible = false; } else if (!card.isPinned()) { card.hide(); halo.visible = false; }
+    return;
+  }
+  if (card.isPinned() && !pin) return;
+  card.show(hitInfo.card, { pin });
+  if (pin) selected = hitInfo;
+  halo.position.set(hitInfo.card.at[0], 0.05, hitInfo.card.at[1]);
+  halo.scale.setScalar(hitInfo.card.radius_m);
+  halo.visible = true;
+}
+
+createLayerPanel(document.getElementById('layers'), layers, {
+  onToggle: (layer, on) => {
+    if (!on && selected?.layer === layer) select(null, true);
+  },
+});
+
+// 피킹: Raycaster + instanceId. 마우스를 올리면 잠깐, 클릭하면 고정.
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function pickAt(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const visible = pickable.filter((l) => l.object3d.visible);
+  const hits = raycaster.intersectObjects(visible.map((l) => l.object3d), false);
+  for (const hit of hits) {
+    for (const layer of visible) {
+      const c = layer.pick(hit);
+      if (c) return { layer, card: c };
+    }
+  }
+  return null;
+}
+
+let down = null;
+let hoverFrame = 0;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]);
+  down = null;
+  if (moved < 5) select(pickAt(e.clientX, e.clientY), true);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.buttons || hoverFrame) return;
+  hoverFrame = requestAnimationFrame(() => {
+    hoverFrame = 0;
+    const hit = pickAt(e.clientX, e.clientY);
+    renderer.domElement.style.cursor = hit ? 'pointer' : '';
+    select(hit, false);
+  });
+});
+renderer.domElement.addEventListener('pointerleave', () => { renderer.domElement.style.cursor = ''; select(null, false); });
+
+// 마커 크기: 화면에서 약 2.5 px 반경, 가까이 가도 1.5 m 아래로는 작아지지 않는다.
+let markerScale = 0;
+function updateMarkerScale() {
+  const r = quantizeScale(markerRadius(camera.position.distanceTo(controls.target), { fov_deg: camera.fov, viewportH_px: container.clientHeight, px: 2.5, min_m: 1.5 }));
+  if (r === markerScale) return;
+  markerScale = r;
+  for (const layer of layers) layer.setMarkerScale?.(r);
+}
+
 renderer.setAnimationLoop(() => {
   controls.update();
+  updateMarkerScale();
   renderer.render(scene, camera);
 });
 
 // 출처·기준일
 const osmDate = (data.roads.meta.osmBase ?? '').slice(0, 10);
-document.getElementById('attribution').textContent = `지도 데이터 © OpenStreetMap contributors (ODbL), 기준 ${osmDate}`;
-document.getElementById('counts').textContent = `도로 ${base.counts.roads.toLocaleString('ko-KR')} · 수계 ${base.counts.water.toLocaleString('ko-KR')}`;
+document.getElementById('attribution').textContent = [
+  `지도 데이터 © OpenStreetMap contributors (ODbL), 기준 ${osmDate}`,
+  `소방용수시설: 소방청 전국소방용수시설표준데이터 (data.go.kr), 기준 ${data.hydrants.meta.referenceDate}`,
+].join(' · ');
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들
-window.__namdongMap = { scene, camera, controls, renderer, counts: base.counts };
+window.__namdongMap = {
+  scene, camera, controls, renderer, counts: base.counts,
+  layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
+  card: { current: () => card.current(), pinned: () => card.isPinned() },
+};
