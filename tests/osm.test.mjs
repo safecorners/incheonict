@@ -314,7 +314,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache, mirrorsFor, MIRRORS } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache, mirrorsFor, MIRRORS, describePart } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -525,5 +525,35 @@ describe('mirrorsFor (네트워크에 따른 Overpass 서버 목록)', () => {
 
   test('VPN이면 overpass-api.de를 맨 앞에 두고 미러를 뒤에 잇는다', () => {
     assert.deepEqual(mirrorsFor({ viaVpn: true }), ['https://overpass-api.de/api/interpreter', ...MIRRORS]);
+  });
+});
+
+describe('describePart (조각마다 어디서·언제 받았는지)', () => {
+  const base = { file: 'maps/raw/osm/roads-r1c1-aa.json', hash: 'aa', osmBase: '2026-12-12T15:40:35Z', elements: 3 };
+  const now = { network: 'VPN', fetchedAt: '2026-12-13T06:00:00+09:00' };
+
+  test('이번에 받은 조각은 받은 서버와 이번 네트워크·시각이다', () => {
+    const d = describePart({ ...base, cached: false, server: 'https://overpass-api.de/api/interpreter' }, undefined, now);
+    assert.deepEqual(d, { ...base, server: 'https://overpass-api.de/api/interpreter', network: 'VPN', fetchedAt: '2026-12-13T06:00:00+09:00' });
+  });
+
+  test('캐시 조각은 이전 manifest 기록을 잇는다', () => {
+    const prev = { server: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', network: '직접 연결 (VPN 없음)', fetchedAt: '2026-12-13T00:50:09+09:00' };
+    assert.deepEqual(describePart({ ...base, cached: true, server: null }, prev, now), { ...base, ...prev });
+  });
+
+  test('실패로 끝난 실행에서 받아 manifest에 없던 조각은 옆에 남긴 출처 파일을 쓴다', () => {
+    const saved = { server: 'https://overpass.private.coffee/api/interpreter', network: '직접 연결 (VPN 없음)', fetchedAt: '2026-12-13T02:31:00+09:00' };
+    assert.deepEqual(describePart({ ...base, cached: true, server: null, saved }, undefined, now), { ...base, ...saved });
+  });
+
+  test('이전 manifest 기록이 비어 있으면(null) 출처 파일을 쓴다', () => {
+    const emptyPrev = { server: null, network: null, fetchedAt: null };
+    const saved = { server: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', network: '직접 연결 (VPN 없음)', fetchedAt: '2026-12-13T01:00:00+09:00' };
+    assert.deepEqual(describePart({ ...base, cached: true, server: null, saved }, emptyPrev, now), { ...base, ...saved });
+  });
+
+  test('어디에도 기록이 없으면 null로 둔다', () => {
+    assert.deepEqual(describePart({ ...base, cached: true, server: null }, undefined, now), { ...base, server: null, network: null, fetchedAt: null });
   });
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { writeFile, mkdir, readdir } from 'node:fs/promises';
+import { writeFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -62,7 +62,19 @@ out geom;`,
   }),
 };
 
-async function runQuery(name, query, mirrors) {
+export const sourcePathOf = (rawFile) => rawFile.replace(/\.json$/, '.source.json');
+
+export function describePart(r, prev, current) {
+  const known = r.cached ? (prev?.server ? prev : (r.saved ?? prev)) : { server: r.server, ...current };
+  return {
+    file: r.file, hash: r.hash, osmBase: r.osmBase, elements: r.elements,
+    server: r.server ?? known?.server ?? null,
+    network: known?.network ?? null,
+    fetchedAt: known?.fetchedAt ?? null,
+  };
+}
+
+async function runQuery(name, query, { mirrors, network }) {
   const hash = createHash('sha1').update(query).digest('hex').slice(0, 10);
   const file = join(RAW_DIR, `${name}-${hash}.json`);
   await mkdir(RAW_DIR, { recursive: true });
@@ -85,9 +97,12 @@ async function runQuery(name, query, mirrors) {
     tries = r.tries;
     return r.body;
   });
+  const sourcePath = sourcePathOf(file);
+  if (!cached) await writeFile(sourcePath, `${JSON.stringify({ server, network, fetchedAt: nowKst() }, null, 2)}\n`);
+  const saved = cached && existsSync(sourcePath) ? JSON.parse(await readFile(sourcePath, 'utf8')) : undefined;
   const json = parseOverpass(body);
   console.log(`✓ ${name}: ${json.elements.length}개 요소${cached ? ' (캐시)' : ` ← ${new URL(server).host}`}`);
-  return { json, record: { file: relative(ROOT, file), hash, cached, server, osmBase: json.osm3s?.timestamp_osm_base, elements: json.elements.length, tries } };
+  return { json, record: { file: relative(ROOT, file), hash, cached, server, saved, osmBase: json.osm3s?.timestamp_osm_base, elements: json.elements.length, tries } };
 }
 
 export function focusBbox({ focus, origin }) {
@@ -180,7 +195,7 @@ async function main(args) {
 
   const results = {};
   try {
-    const boundary = await runQuery('boundary', boundaryQuery(region), mirrors);
+    const boundary = await runQuery('boundary', boundaryQuery(region), { mirrors, network });
     results.boundary = boundary.record;
     const b = buildAoiBoundary(boundary.json, region.aoi, region.title);
     const window = { ...computeWindow(b.geometry, region.buffer_m), origin: region.origin, focus: { ...region.focus, bbox: focusBbox(region) }, generatedAt: nowKst() };
@@ -194,7 +209,7 @@ async function main(args) {
         for (const [base, queryFor] of kinds) {
           const rawNames = existsSync(RAW_DIR) ? await readdir(RAW_DIR) : [];
           const splitFirst = (t) => hasSplitCache(rawNames, tiledName(base, t));
-          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox), mirrors)).record, { maxDepth: region.osmTiles ? 2 : 0, splitFirst });
+          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox), { mirrors, network })).record, { maxDepth: region.osmTiles ? 2 : 0, splitFirst });
           for (const { tile: t, result } of parts) results[tiledName(base, t)] = result;
         }
       }
@@ -209,15 +224,7 @@ async function main(args) {
 
   const previousRecord = previous?.regions?.[region.id];
   const prevQuery = (r) => Object.values(previousRecord?.queries ?? {}).flat().find((p) => p.file === r.file);
-  const describe = (r) => {
-    const prev = r.cached ? prevQuery(r) : undefined;
-    return {
-      file: r.file, hash: r.hash, osmBase: r.osmBase, elements: r.elements,
-      server: r.server ?? prev?.server ?? null,
-      network: r.cached ? (prev?.network ?? null) : network,
-      fetchedAt: r.cached ? (prev?.fetchedAt ?? null) : fetchedAt,
-    };
-  };
+  const describe = (r) => describePart(r, r.cached ? prevQuery(r) : undefined, { network, fetchedAt });
   const all = Object.values(results);
   const record = {
     endpoint: [...new Set(all.map((r) => describe(r).server).filter(Boolean))].join(', '),
