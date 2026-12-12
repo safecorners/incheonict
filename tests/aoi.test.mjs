@@ -82,3 +82,34 @@ describe('createAoi (포함 중 하나 안 + 제외 어디에도 없음)', () =>
     }
   });
 });
+
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from '../scripts/lib/common.mjs';
+
+const INCHEON_BOUNDARY = join(ROOT, 'maps', 'processed', 'incheon', 'boundary.json');
+
+describe('인천 내륙 AOI (maps/processed/incheon/boundary.json)', { skip: !existsSync(INCHEON_BOUNDARY) && '정제 결과 없음' }, () => {
+  const boundary = () => JSON.parse(readFileSync(INCHEON_BOUNDARY, 'utf8'));
+  const aoiOf = (b) => createAoi({ include: [b.geometry], exclude: b.exclude.map((e) => e.geometry) });
+
+  test('남동구청·부평역·인천시청·송도는 안이다', () => {
+    const aoi = aoiOf(boundary());
+    for (const [name, p] of Object.entries({ 남동구청: [126.7313, 37.4475], 부평역: [126.7236, 37.4895], 인천시청: [126.7052, 37.4563], 송도: [126.6563, 37.3925] })) {
+      assert.equal(aoi.contains(p), true, name);
+    }
+  });
+
+  test('영종도 공항·강화읍·서울시청·부천시청은 밖이다', () => {
+    const aoi = aoiOf(boundary());
+    for (const [name, p] of Object.entries({ 인천공항: [126.4407, 37.4602], 강화읍: [126.4880, 37.7470], 서울시청: [126.9780, 37.5665], 부천시청: [126.7660, 37.5035] })) {
+      assert.equal(aoi.contains(p), false, name);
+    }
+  });
+
+  test('포함은 강화·옹진·영종을 뺀 8개 구, 제외는 영종구다', () => {
+    const b = boundary();
+    assert.deepEqual(b.districts.map((d) => d.name).sort(), ['검단구', '계양구', '남동구', '미추홀구', '부평구', '서해구', '연수구', '제물포구'].sort());
+    assert.deepEqual(b.exclude.map((d) => d.name), ['영종구']);
+  });
+});

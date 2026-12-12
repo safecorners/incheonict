@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { assembleRings, buildBoundary, computeWindow, buildRoads, buildWater, clipLineToBbox, clipRingToBbox, parseOverpass, mergeOverpass } from '../scripts/process/osm.mjs';
+import { assembleRings, buildBoundary, buildAoiBoundary, computeWindow, buildRoads, buildWater, clipLineToBbox, clipRingToBbox, parseOverpass, mergeOverpass } from '../scripts/process/osm.mjs';
 import { pointInGeometry } from '../src/geo/polygon.js';
 import { ROOT } from '../scripts/lib/common.mjs';
 
@@ -62,12 +62,65 @@ describe('경계', () => {
     assert.throws(() => buildBoundary(fixture.boundary), /경계 이름/);
   });
 
+  test('computeWindow: 버퍼 0이면 창이 AOI bbox 그 자체다 (소수 6자리 바깥쪽 올림)', () => {
+    const b = buildBoundary(fixture.boundary, '남동구');
+    const w = computeWindow(b.geometry, 0);
+    assert.deepEqual(w.bbox, [126.70, 37.42, 126.76, 37.47]);
+    assert.equal(w.buffer_m, 0);
+  });
+
   test('computeWindow: AOI bbox + 2 km', () => {
     const b = buildBoundary(fixture.boundary, '남동구');
     const w = computeWindow(b.geometry, 2000);
     assert.deepEqual(w.aoiBbox, [126.70, 37.42, 126.76, 37.47]);
     assert.equal(w.buffer_m, 2000);
     assert.ok(w.bbox[0] < 126.70 - 0.02 && w.bbox[3] > 37.47 + 0.017);
+  });
+});
+
+const relation = (id, name, ring, role = 'outer') => ({
+  type: 'relation', id, tags: { boundary: 'administrative', admin_level: '6', name, 'name:en': `${name}-en` },
+  members: [{ type: 'way', ref: id * 10, role, geometry: ring.map(([lon, lat]) => ({ lon, lat })) }],
+});
+const sq = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+const THREE_DISTRICTS = {
+  elements: [
+    relation(1, '가구', sq(0, 0, 1, 1)),
+    relation(2, '나구', sq(1, 0, 2, 1)),
+    relation(3, '섬구', sq(5, 5, 6, 6)),
+  ],
+};
+
+describe('buildAoiBoundary (여러 구 경계 → 한 경계 파일)', () => {
+  const aoi = { include: [{ name: '가구', adminLevel: 6 }, { name: '나구', adminLevel: 6 }], exclude: [{ name: '섬구', adminLevel: 6 }] };
+
+  test('포함 구들의 폴리곤을 MultiPolygon 하나로 모으고 구 목록을 남긴다', () => {
+    const b = buildAoiBoundary(THREE_DISTRICTS, aoi, '테스트 내륙');
+    assert.equal(b.name, '테스트 내륙');
+    assert.equal(b.geometry.type, 'MultiPolygon');
+    assert.equal(b.geometry.coordinates.length, 2);
+    assert.deepEqual(b.districts, [
+      { name: '가구', nameEn: '가구-en', osmId: 1, adminLevel: 6 },
+      { name: '나구', nameEn: '나구-en', osmId: 2, adminLevel: 6 },
+    ]);
+  });
+
+  test('제외 경계는 이름·id·도형을 함께 남긴다 (정제의 AOI 판정이 읽는다)', () => {
+    const b = buildAoiBoundary(THREE_DISTRICTS, aoi, '테스트 내륙');
+    assert.equal(b.exclude.length, 1);
+    assert.equal(b.exclude[0].name, '섬구');
+    assert.equal(b.exclude[0].osmId, 3);
+    assert.equal(b.exclude[0].geometry.type, 'Polygon');
+  });
+
+  test('포함 경계 하나, 제외 없음이면 V1 buildBoundary 결과 그대로다 (남동구 재생성 유지)', () => {
+    const one = { include: [{ name: '남동구', adminLevel: 6 }], exclude: [] };
+    assert.deepEqual(buildAoiBoundary(fixture.boundary, one, '아무 제목'), buildBoundary(fixture.boundary, '남동구'));
+  });
+
+  test('응답에 없는 구가 있으면 그 이름으로 실패한다', () => {
+    const missing = { include: [{ name: '가구', adminLevel: 6 }, { name: '없는구', adminLevel: 6 }], exclude: [] };
+    assert.throws(() => buildAoiBoundary(THREE_DISTRICTS, missing, 't'), /없는구/);
   });
 });
 
@@ -196,7 +249,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -205,10 +258,34 @@ describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
     assert.equal(`${boundaryQuery(await loadRegion('namdong'))}\n`, v1);
   });
 
+  test('incheon 경계 쿼리는 포함·제외 구를 모두 한 번에 받는다', async () => {
+    const q = boundaryQuery(await loadRegion('incheon'));
+    for (const name of ['부평구', '계양구', '미추홀구', '남동구', '연수구', '제물포구', '서해구', '검단구', '영종구']) {
+      assert.match(q, new RegExp(`\\["name"="${name}"\\]`), name);
+    }
+    assert.doesNotMatch(q, /강화군|옹진군/);
+    assert.match(q, /out geom;$/);
+  });
+
   test('namdong 집중구역 bbox는 V1 window.json의 focus.bbox와 같다', async () => {
     const region = await loadRegion('namdong');
     const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8'));
     assert.deepEqual(focusBbox(region), win.focus.bbox);
+  });
+});
+
+describe('parseCollectArgs', () => {
+  test('기본은 경계·도로·수계 모두, VPN 아님', () => {
+    assert.deepEqual(parseCollectArgs([]), { onlyBoundary: false, viaVpn: false });
+  });
+
+  test('--only boundary면 경계만 받는다', () => {
+    assert.deepEqual(parseCollectArgs(['--only', 'boundary', '--via-vpn']), { onlyBoundary: true, viaVpn: true });
+  });
+
+  test('모르는 --only 값이나 인자는 실패한다', () => {
+    assert.throws(() => parseCollectArgs(['--only', 'roads']), /--only/);
+    assert.throws(() => parseCollectArgs(['--fast']), /--fast/);
   });
 });
 

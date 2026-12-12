@@ -100,6 +100,25 @@
             }
           },
           "processedAt": "2026-12-13T00:33:34+09:00"
+        },
+        "incheon": {
+          "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+          "network": "직접 연결 (VPN 없음)",
+          "fetchedAt": "2026-12-13T00:35:23+09:00",
+          "rawFiles": [
+            "maps/raw/osm/boundary-8ea191a731.json"
+          ],
+          "queries": {
+            "boundary": {
+              "file": "maps/raw/osm/boundary-8ea191a731.json",
+              "hash": "8ea191a731",
+              "osmBase": "2026-12-12T15:34:35Z",
+              "elements": 9,
+              "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+              "network": "직접 연결 (VPN 없음)",
+              "fetchedAt": "2026-12-13T00:35:23+09:00"
+            }
+          }
         }
       }
     },
@@ -454,5 +473,5 @@
       "rawFiles": []
     }
   ],
-  "updatedAt": "2026-12-13T00:33:37+09:00"
+  "updatedAt": "2026-12-13T00:36:34+09:00"
 }

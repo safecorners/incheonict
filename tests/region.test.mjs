@@ -18,6 +18,23 @@ describe('지역 설정', () => {
     assert.equal(r.output, 'namdong-map.html');
   });
 
+  test('incheon 설정: 강화·옹진·영종을 뺀 8개 구를 포함하고, 영종구를 제외 경계로 두며, 버퍼 없이 AOI로 자른다', async () => {
+    const r = await loadRegion('incheon');
+    assert.equal(r.id, 'incheon');
+    assert.deepEqual(r.aoi.within, { name: '인천광역시', adminLevel: 4 });
+    assert.deepEqual(r.aoi.include.map((d) => d.name).sort(), ['검단구', '계양구', '남동구', '미추홀구', '부평구', '서해구', '연수구', '제물포구'].sort());
+    assert.ok(r.aoi.include.every((d) => d.adminLevel === 6));
+    assert.deepEqual(r.aoi.exclude, [{ name: '영종구', adminLevel: 6 }]);
+    assert.equal(r.buffer_m, 0);
+    assert.equal(r.clipTo, 'aoi');
+    assert.equal(r.output, 'incheon-map.html');
+    assert.ok(Number.isFinite(r.origin.lon) && Number.isFinite(r.origin.lat));
+  });
+
+  test('clipTo가 없으면 V1처럼 데이터 창(직사각형)으로 자른다', async () => {
+    assert.equal((await loadRegion('namdong')).clipTo, undefined);
+  });
+
   test('없는 지역은 가능한 지역 목록과 함께 실패한다', async () => {
     await assert.rejects(loadRegion('seoul'), /알 수 없는 지역: seoul .*namdong/);
   });

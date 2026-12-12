@@ -1,0 +1,23 @@
+{
+  "id": "incheon",
+  "title": "인천 내륙",
+  "aoi": {
+    "within": { "name": "인천광역시", "adminLevel": 4 },
+    "include": [
+      { "name": "제물포구", "adminLevel": 6 },
+      { "name": "미추홀구", "adminLevel": 6 },
+      { "name": "연수구", "adminLevel": 6 },
+      { "name": "남동구", "adminLevel": 6 },
+      { "name": "부평구", "adminLevel": 6 },
+      { "name": "계양구", "adminLevel": 6 },
+      { "name": "서해구", "adminLevel": 6 },
+      { "name": "검단구", "adminLevel": 6 }
+    ],
+    "exclude": [{ "name": "영종구", "adminLevel": 6 }]
+  },
+  "clipTo": "aoi",
+  "buffer_m": 0,
+  "origin": { "lon": 126.66, "lat": 37.485 },
+  "focus": { "name": "인천광역시청", "center": [126.7052, 37.4563], "size_m": [2000, 1500] },
+  "output": "incheon-map.html"
+}

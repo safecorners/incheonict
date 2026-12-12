@@ -97,6 +97,20 @@ export function buildBoundary(json, name) {
   };
 }
 
+const polygonsOf = (geometry) => (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates);
+const boundaryIdentity = ({ name, nameEn, osmId, adminLevel }) => ({ name, nameEn, osmId, adminLevel });
+
+export function buildAoiBoundary(json, aoi, title) {
+  if (aoi.include.length === 1 && aoi.exclude.length === 0) return buildBoundary(json, aoi.include[0].name);
+  const included = aoi.include.map((d) => buildBoundary(json, d.name));
+  return {
+    name: title,
+    districts: included.map(boundaryIdentity),
+    geometry: { type: 'MultiPolygon', coordinates: included.flatMap((b) => polygonsOf(b.geometry)) },
+    exclude: aoi.exclude.map((d) => buildBoundary(json, d.name)).map((b) => ({ ...boundaryIdentity(b), geometry: b.geometry })),
+  };
+}
+
 export function computeWindow(geometry, buffer_m = 2000) {
   const aoiBbox = bboxOf(geometry);
   const [w, s, e, n] = bufferBbox(aoiBbox, buffer_m);
@@ -286,22 +300,34 @@ export function osmRecordFor(entry, region) {
   return regionView(entry, region.id);
 }
 
+function describeBoundary(b) {
+  if (!b.districts) return `경계: ${b.name} (relation ${b.osmId}), ${b.geometry.type}`;
+  const list = (ds) => ds.map((d) => `${d.name} ${d.osmId}`).join(', ');
+  return `경계: ${b.name} = 구 ${b.districts.length}개 (relation ${list(b.districts)}), 폴리곤 ${b.geometry.coordinates.length}개. 제외: ${list(b.exclude) || '없음'}`;
+}
+
 export async function processOsm({ dir, region }) {
   const manifestEntry = await readManifestEntry('osm');
   const entry = osmRecordFor(manifestEntry, region);
   const q = entry.queries;
   const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
-  const meta = (count) => ({ source: 'osm', sourceName: 'OpenStreetMap (Overpass API), ODbL', osmBase: q.roads.osmBase, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count });
+  const meta = (count, osmBase) => ({ source: 'osm', sourceName: 'OpenStreetMap (Overpass API), ODbL', osmBase, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count });
 
-  const boundary = buildBoundary(await readRaw(q.boundary.file), region.aoi.include[0].name);
+  const boundary = buildAoiBoundary(await readRaw(q.boundary.file), region.aoi, region.title);
+  await writeJson(dir, 'boundary.json', { meta: meta(1, q.boundary.osmBase), ...boundary });
+  if (!q.roads) {
+    const summary = [describeBoundary(boundary), '도로·수계: 아직 수집하지 않음 (collect-osm --only boundary)'];
+    await appendProcessLog('OSM 경계 정제', summary);
+    return summary;
+  }
+
   const { roads, nodes, stats: roadStats } = buildRoads(await readRaw(q.roads.file), window.bbox);
   const waterRaw = mergeOverpass(await Promise.all(q.water.map((part) => readRaw(part.file))));
   const { features, stats: waterStats } = buildWater(waterRaw, window.bbox);
 
-  await writeJson(dir, 'boundary.json', { meta: { ...meta(1), osmBase: q.boundary.osmBase }, ...boundary });
-  await writeJson(dir, 'roads.json', { meta: meta(roads.length), roads });
-  await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes), nodes });
-  await writeJson(dir, 'water.json', { meta: { ...meta(features.length), osmBase: waterRaw.osm3s.timestamp_osm_base }, features });
+  await writeJson(dir, 'roads.json', { meta: meta(roads.length, q.roads.osmBase), roads });
+  await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes, q.roads.osmBase), nodes });
+  await writeJson(dir, 'water.json', { meta: meta(features.length, waterRaw.osm3s.timestamp_osm_base), features });
 
   await writeRegionRecord('osm', region.id, {
     ...manifestEntry.regions[region.id],
@@ -314,7 +340,7 @@ export async function processOsm({ dir, region }) {
   });
 
   const summary = [
-    `경계: ${boundary.name} (relation ${boundary.osmId}), ${boundary.geometry.type}`,
+    describeBoundary(boundary),
     `도로: 원본 way ${roadStats.rawWays} → 창 안 ${roads.length}개 (나뉜 way ${roadStats.split}, oneway=-1 뒤집음 ${roadStats.reversed}, 창 밖 제외 ${roadStats.dropped.outOfWindow}, 노드 누락 제외 ${roadStats.dropped.missingNode})`,
     `도로 노드: ${roadStats.nodes}개`,
     `수계: 원본 ${waterStats.rawElements} → ${features.length}개 ${JSON.stringify(waterStats.byKind)} (창 밖 제외 ${waterStats.dropped.outOfWindow}, 닫히지 않은 링 ${waterStats.dropped.openRing})`,

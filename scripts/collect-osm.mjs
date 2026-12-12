@@ -3,7 +3,7 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { ROOT, runMain, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
-import { parseOverpass, buildBoundary, computeWindow, VEHICLE_HIGHWAY } from './process/osm.mjs';
+import { parseOverpass, buildAoiBoundary, computeWindow, VEHICLE_HIGHWAY } from './process/osm.mjs';
 import { loadRegion, parseRegionArgs, processedDir } from './lib/region.mjs';
 import { toLocal, fromLocal } from '../src/geo/project.js';
 
@@ -18,11 +18,12 @@ const RAW_DIR = join(ROOT, 'maps', 'raw', 'osm');
 const bboxFilter = ([w, s, e, n]) => `(${s},${w},${n},${e})`;
 
 export function boundaryQuery({ aoi }) {
-  if (aoi.include.length !== 1) throw new Error('경계 쿼리는 아직 포함 경계 하나만 지원합니다 (인천 내륙은 Task 5)');
-  const [inc] = aoi.include;
+  const relationLine = (d) => `rel(area.inc)["boundary"="administrative"]["admin_level"="${d.adminLevel}"]["name"="${d.name}"];`;
+  const boundaries = [...aoi.include, ...aoi.exclude];
+  const select = boundaries.length === 1 ? relationLine(boundaries[0]) : `(\n${boundaries.map((d) => `  ${relationLine(d)}`).join('\n')}\n);`;
   return `[out:json][timeout:180];
 area["boundary"="administrative"]["admin_level"="${aoi.within.adminLevel}"]["name"="${aoi.within.name}"]->.inc;
-rel(area.inc)["boundary"="administrative"]["admin_level"="${inc.adminLevel}"]["name"="${inc.name}"];
+${select}
 out geom;`;
 }
 
@@ -92,6 +93,18 @@ export function focusBbox({ focus, origin }) {
   return [w, s, e, n].map((v) => Math.round(v * 1e6) / 1e6);
 }
 
+export function parseCollectArgs(args) {
+  const opts = { onlyBoundary: false, viaVpn: false };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--via-vpn') opts.viaVpn = true;
+    else if (a === '--only' && args[i + 1] === 'boundary') { opts.onlyBoundary = true; i++; }
+    else if (a === '--only') throw new Error(`--only는 boundary만 받습니다 (받은 값: ${args[i + 1]})`);
+    else throw new Error(`알 수 없는 인자: ${a}`);
+  }
+  return opts;
+}
+
 export function recordFetchedAt(results, previousRecord, now) {
   const allCached = results.every((r) => r.cached);
   return allCached && previousRecord?.fetchedAt ? previousRecord.fetchedAt : now;
@@ -101,7 +114,7 @@ async function main(args) {
   const { region: id, rest } = parseRegionArgs(args);
   const region = await loadRegion(id);
   const dir = processedDir(region);
-  const viaVpn = rest.includes('--via-vpn');
+  const { viaVpn, onlyBoundary } = parseCollectArgs(rest);
   const network = viaVpn ? 'VPN' : '직접 연결 (VPN 없음)';
   const fetchedAt = nowKst();
   const previous = await readManifestEntry('osm');
@@ -110,15 +123,17 @@ async function main(args) {
   try {
     const boundary = await runQuery('boundary', boundaryQuery(region));
     results.boundary = boundary.record;
-    const b = buildBoundary(boundary.json, region.aoi.include[0].name);
+    const b = buildAoiBoundary(boundary.json, region.aoi, region.title);
     const window = { ...computeWindow(b.geometry, region.buffer_m), origin: region.origin, focus: { ...region.focus, bbox: focusBbox(region) }, generatedAt: nowKst() };
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'window.json'), `${JSON.stringify(window, null, 2)}\n`);
     console.log(`✓ 데이터 창: [${window.bbox.join(', ')}] (AOI + ${region.buffer_m} m)`);
 
-    results.roads = (await runQuery('roads', QUERIES.roads(window.bbox))).record;
-    for (const [name, query] of Object.entries(QUERIES.water(window.bbox))) {
-      results[name] = (await runQuery(name, query)).record;
+    if (!onlyBoundary) {
+      results.roads = (await runQuery('roads', QUERIES.roads(window.bbox))).record;
+      for (const [name, query] of Object.entries(QUERIES.water(window.bbox))) {
+        results[name] = (await runQuery(name, query)).record;
+      }
     }
   } catch (e) {
     if (e.attempts) {
@@ -147,8 +162,10 @@ async function main(args) {
     rawFiles: all.map((r) => r.file),
     queries: {
       boundary: describe(results.boundary),
-      roads: describe(results.roads),
-      water: Object.keys(results).filter((k) => k.startsWith('water-')).map((k) => ({ part: k, ...describe(results[k]) })),
+      ...(results.roads ? {
+        roads: describe(results.roads),
+        water: Object.keys(results).filter((k) => k.startsWith('water-')).map((k) => ({ part: k, ...describe(results[k]) })),
+      } : {}),
     },
   };
   await writeManifestEntry({
