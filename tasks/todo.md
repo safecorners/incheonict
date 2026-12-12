@@ -23,12 +23,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 - bbox 계산과 m 단위 버퍼
 
 **Acceptance criteria:**
-- [ ] EPSG:5186 → WGS84 변환이 알려진 기준점 3곳 이상에서 오차 1 m 미만이다. 기준점은 국토지리정보원 기준점 또는 SHP 건물과 OSM 공통 지물에서 고른다.
-- [ ] `normalizeLonLat`이 정상, 뒤바뀜, 빈 값, 범위 밖 네 경우를 처리한다.
-- [ ] point-in-polygon이 구멍 안의 점을 밖으로 판정한다.
+- [x] EPSG:5186 → WGS84 변환이 알려진 기준점 3곳 이상에서 오차 1 m 미만이다. 기준점은 국토지리정보원 기준점 또는 SHP 건물과 OSM 공통 지물에서 고른다.
+- [x] `normalizeLonLat`이 정상, 뒤바뀜, 빈 값, 범위 밖 네 경우를 처리한다.
+- [x] point-in-polygon이 구멍 안의 점을 밖으로 판정한다.
 
 **Verification:**
-- [ ] `node --test tests/geo.test.mjs`
+- [x] `node --test tests/geo.test.mjs`
 
 **Dependencies:** None
 **Files:** `src/geo/project.js`, `src/geo/tm.js`, `src/geo/polygon.js`, `tests/geo.test.mjs`
@@ -44,12 +44,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 - `appendProcessLog(section, lines)`
 
 **Acceptance criteria:**
-- [ ] `maskUrl`이 인코딩된 키, 디코딩된 키, 여러 파라미터 경우 모두 키를 가린다.
-- [ ] `fetchWithRetry`가 가짜 fetch로 "첫 서버 실패 → 둘째 서버 성공"과 "전부 실패 → 시도 내역 오류"를 처리한다.
-- [ ] manifest가 같은 id를 덮어쓰고 다른 id는 보존한다.
+- [x] `maskUrl`이 인코딩된 키, 디코딩된 키, 여러 파라미터 경우 모두 키를 가린다.
+- [x] `fetchWithRetry`가 가짜 fetch로 "첫 서버 실패 → 둘째 서버 성공"과 "전부 실패 → 시도 내역 오류"를 처리한다.
+- [x] manifest가 같은 id를 덮어쓰고 다른 id는 보존한다.
 
 **Verification:**
-- [ ] `node --test tests/common.test.mjs`
+- [x] `node --test tests/common.test.mjs`
 
 **Dependencies:** None
 **Files:** `scripts/lib/common.mjs`, `tests/common.test.mjs`, `docs/process-log.md`
@@ -64,13 +64,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 미러가 모두 실패하면 시도한 서버와 오류를 출력하고, "VPN을 켠 뒤 다시 실행하세요" 안내와 함께 0이 아닌 코드로 멈춘다.
 
 **Acceptance criteria:**
-- [ ] 원본이 `maps/raw/osm/`에 있고, manifest에 사용한 서버와 네트워크 경로(VPN 여부)가 기록되어 있다.
-- [ ] `roads`의 모든 노드 id가 `nodes`에 있다. `oneway`와 `name`이 보존되어 있다.
-- [ ] 경계 폴리곤이 닫혀 있고 남동구청(126.7320, 37.4463)을 포함한다.
+- [x] 원본이 `maps/raw/osm/`에 있고, manifest에 사용한 서버와 네트워크 경로(VPN 여부)가 기록되어 있다.
+- [x] `roads`의 모든 노드 id가 `nodes`에 있다. `oneway`와 `name`이 보존되어 있다.
+- [x] 경계 폴리곤이 닫혀 있고 남동구청(126.7320, 37.4463)을 포함한다.
 
 **Verification:**
-- [ ] `node scripts/collect-osm.mjs && node scripts/process.mjs osm`
-- [ ] `node --test tests/osm.test.mjs` (정제 로직은 작은 Overpass 응답 픽스처로 테스트)
+- [x] `node scripts/collect-osm.mjs && node scripts/process.mjs osm`
+- [x] `node --test tests/osm.test.mjs` (정제 로직은 작은 Overpass 응답 픽스처로 테스트)
 
 **Dependencies:** Task 1, Task 2
 **Files:** `scripts/collect-osm.mjs`, `scripts/process.mjs`, `scripts/process/osm.mjs`, `tests/osm.test.mjs`, `tests/fixtures/overpass-small.json`
@@ -84,13 +84,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 - three.js 0.187.0과 Pretendard 버전을 고정한다.
 
 **Acceptance criteria:**
-- [ ] `file://`로 열었을 때 콘솔 에러가 0건이고, 남동구 지도가 보이고 회전·확대된다.
-- [ ] `verify.mjs`가 통과하고, 일부러 키 문자열을 넣은 파일에는 실패한다.
+- [x] `file://`로 열었을 때 콘솔 에러가 0건이고, 남동구 지도가 보이고 회전·확대된다.
+- [x] `verify.mjs`가 통과하고, 일부러 키 문자열을 넣은 파일에는 실패한다.
 
 **Verification:**
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-- [ ] `node --test tests/verify.test.mjs`
-- [ ] in-app 브라우저로 `file://` 열기, 콘솔 확인, 스크린샷
+- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
+- [x] `node --test tests/verify.test.mjs`
+- [x] in-app 브라우저로 `file://` 열기, 콘솔 확인, 스크린샷 — 패널이 2 MB 넘는 file://을 못 열어 headless Chrome(file://)과 패널(localhost)로 나눠 확인 (process-log Task 4)
 
 **Dependencies:** Task 3
 **Files:** `scripts/build.mjs`, `scripts/verify.mjs`, `src/index.html`, `src/app.js`, `src/layers/base.js`
@@ -100,19 +100,19 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 뼈대 HTML을 Claude 아티팩트로 비공개 게시한다. importmap ESM, 폰트, 인라인 데이터가 CSP 아래에서 동작하는지 확인하고 결과를 process-log에 기록한다. 막히면 three.js를 인라인으로 넣는 방식으로 `build.mjs`를 고친다.
 
 **Acceptance criteria:**
-- [ ] 게시한 페이지에서 바탕 지도가 렌더링되고 회전된다.
-- [ ] 실패가 있었다면 대체안을 적용해 재게시한 뒤 통과한다.
+- [x] 게시한 페이지에서 바탕 지도가 렌더링되고 회전된다.
+- [x] 실패가 있었다면 대체안을 적용해 재게시한 뒤 통과한다.
 
 **Verification:**
-- [ ] 아티팩트 URL 열기, 스크린샷, 콘솔 확인
+- [x] 아티팩트 URL 열기, 스크린샷, 콘솔 확인
 
 **Dependencies:** Task 4
 **Files:** `scripts/build.mjs` (필요할 때만), `docs/process-log.md`
 **Scope:** XS
 
 ### ✅ Checkpoint 1: 뼈대
-- [ ] 테스트와 `verify.mjs`가 통과한다.
-- [ ] `file://`과 아티팩트 양쪽에서 동작한다.
+- [x] 테스트와 `verify.mjs`가 통과한다.
+- [x] `file://`과 아티팩트 양쪽에서 동작한다.
 - [ ] **사람 검토:** 화이트톤과 첫 화면 구도
 
 ---

@@ -71,15 +71,15 @@ T14, T16 ── T17 라벨·출처 ── T18 성능 ── T19 최종 검증·�
 ## Task List
 
 ### Phase 1: 기반과 걷는 뼈대 (키 불필요)
-- [ ] Task 1: `geo` 라이브러리 (로컬 투영, EPSG:5186 TM, 좌표 순서 판별, point-in-polygon)
-- [ ] Task 2: 수집 공용 모듈 (키 처리·마스킹, 재시도·미러 순환, 원본 캐시, manifest·process-log)
-- [ ] Task 3: OSM 수집·정제 (경계, 데이터 창, 도로, 수계)
-- [ ] Task 4: 단일 HTML 빌드 + 바탕 지도 렌더링 + `verify.mjs`
-- [ ] Task 5: 아티팩트 게시 스모크 테스트
+- [x] Task 1: `geo` 라이브러리 (로컬 투영, EPSG:5186 TM, 좌표 순서 판별, point-in-polygon)
+- [x] Task 2: 수집 공용 모듈 (키 처리·마스킹, 재시도·미러 순환, 원본 캐시, manifest·process-log)
+- [x] Task 3: OSM 수집·정제 (경계, 데이터 창, 도로, 수계)
+- [x] Task 4: 단일 HTML 빌드 + 바탕 지도 렌더링 + `verify.mjs`
+- [x] Task 5: 아티팩트 게시 스모크 테스트
 
 ### Checkpoint 1: 뼈대
-- [ ] `node --test tests/` 통과, `verify.mjs` 통과
-- [ ] `file://`과 아티팩트 양쪽에서 화이트톤 남동구 바탕 지도가 회전·확대된다
+- [x] `node --test tests/` 통과, `verify.mjs` 통과
+- [x] `file://`과 아티팩트 양쪽에서 화이트톤 남동구 바탕 지도가 회전·확대된다
 - [ ] 사람 검토: 톤과 첫 화면 구도
 
 ### Phase 2: 소방 데이터 레이어
