@@ -377,4 +377,4 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 
 ### ✅ Checkpoint: Complete
 - [x] SPEC 성공 기준 1~10 충족 (위성 관련 항목은 약관상 제외로 해당 없음)
-- [ ] **사람 검토** → V1 종료, V2 delta spec 착수
+- [x] **사람 검토** → V1 종료, V2 delta spec 착수 (2026-12-12: 라벨 규칙·출처 패널 접힘·깨진 글자 표시 모두 승인)
