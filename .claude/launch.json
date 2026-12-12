@@ -41,6 +41,17 @@
       ],
       "port": 8768,
       "url": "http://localhost:8768"
+    },
+    {
+      "name": "dist-phase3-csp",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve.mjs",
+        "8769",
+        "--artifact-csp"
+      ],
+      "port": 8769,
+      "url": "http://localhost:8769"
     }
   ]
 }

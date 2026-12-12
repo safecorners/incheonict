@@ -319,8 +319,8 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Scope:** S
 
 ### ✅ Checkpoint 3: 건물·위성
-- [ ] HTML이 16 MiB 미만이고 예산 표가 process-log에 있다.
-- [ ] 위성과 벡터의 정합이 5 m 이하다 (위성 제외 시 그 근거).
+- [x] HTML이 16 MiB 미만이고 예산 표가 process-log에 있다. (8.25 MiB)
+- [x] 위성과 벡터의 정합이 5 m 이하다 (위성 제외 시 그 근거). — 약관 제19조로 제외, 근거는 process-log Task 15
 - [ ] **사람 검토:** 건물 표현과 위성 정합
 
 ---
