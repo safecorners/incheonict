@@ -1,380 +1,415 @@
-# Tasks: 인천 남동구 소방 공공데이터 3D 지도 — V1
+# Tasks: 인천 내륙 3D 지도 — three.js 성능 탐험 (V2)
 
-Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
+Source: [`SPEC-incheon-perf.md`](../SPEC-incheon-perf.md), [`plan.md`](plan.md) (21개 작업, 체크포인트 5개)
 
 **공통 완료 조건** (모든 작업)
 - 실패하는 테스트를 먼저 쓴다(RED). 그다음 통과시키고(GREEN) 정리한다.
-- `node --test tests/`가 전부 통과한다.
-- 디버그 출력이 남아 있지 않다.
-- 인증키 문자열이 어떤 파일·로그에도 없다.
-- 수집·정제 작업은 `maps/manifest.json`과 `docs/process-log.md`를 갱신한다.
+- `node --test tests/`가 전부 통과한다(V1 테스트 포함).
+- 디버그 출력이 남아 있지 않다. 인증키 문자열이 어떤 파일·로그에도 없다.
+- 결정·문제·해결을 `docs/process-log.md`에 남긴다.
+- **기법 작업**(T9, T11~T19)은 같은 측정 틀로 전후를 재고 `docs/perf/results.jsonl`에 남긴다. 수치 없이 «빨라졌다»고 쓰지 않는다.
 - 작업 단위로 커밋한다.
 
+공통 검증 명령:
+```bash
+node --test tests/
+node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region>-map.html
+```
+
 ---
 
-## Phase 1: 기반과 걷는 뼈대
+## Phase 1: 걷는 뼈대 (남동구 데이터로)
 
-### Task 1: `geo` 라이브러리
-**Description:** 스크립트와 앱이 함께 쓰는 순수 좌표 함수를 만든다.
-- 로컬 투영: `toLocal` / `fromLocal`
-- EPSG:5186 TM 정·역변환 (GRS80)
-- `normalizeLonLat(a, b)`: 값의 범위로 위경도 순서를 판별하고, 판별 불가면 `null`
-- point-in-polygon: 구멍 있는 MultiPolygon 포함
-- bbox 계산과 m 단위 버퍼
+### Task 1: 지역 설정과 지역별 정제 폴더
+**Description:** 지역마다 다른 값(AOI 정의, 버퍼, 투영 원점, 초점, 출력 이름)을 `regions/*.json`으로 모은다. 정제·빌드가 `--region`을 받게 한다. V1 정제 결과를 `maps/processed/namdong/`으로 옮긴다. 이 작업에서는 남동구만 동작하면 된다.
 
 **Acceptance criteria:**
-- [x] EPSG:5186 → WGS84 변환이 알려진 기준점 3곳 이상에서 오차 1 m 미만이다. 기준점은 국토지리정보원 기준점 또는 SHP 건물과 OSM 공통 지물에서 고른다.
-- [x] `normalizeLonLat`이 정상, 뒤바뀜, 빈 값, 범위 밖 네 경우를 처리한다.
-- [x] point-in-polygon이 구멍 안의 점을 밖으로 판정한다.
+- [ ] `node scripts/process.mjs --region namdong` 결과가 옮기기 전 V1 파일과 `meta.generatedAt`만 빼고 바이트 단위로 같다.
+- [ ] `node scripts/build.mjs --region namdong`이 V1과 같은 화면을 만든다(레이어 개수 일치, 콘솔 0건).
+- [ ] 투영 원점을 `window.json`에서 읽고, 코드 안의 남동구 고정값(`ORIGIN`, OSM 쿼리 속 구 이름, 출력 이름)이 지역 설정으로 옮겨졌다.
 
 **Verification:**
-- [x] `node --test tests/geo.test.mjs`
+- [ ] 공통 검증 명령 (`--region namdong`)
+- [ ] 옮기기 전후 `processed/` 비교 스크립트 결과를 process-log에 기록
 
 **Dependencies:** None
-**Files:** `src/geo/project.js`, `src/geo/tm.js`, `src/geo/polygon.js`, `tests/geo.test.mjs`
-**Scope:** S
+**Files likely touched:** `regions/namdong.json`, `scripts/lib/common.mjs`, `scripts/process.mjs`, `scripts/build.mjs`, `src/geo/project.js`
+**Estimated scope:** M
 
-### Task 2: 수집 공용 모듈
-**Description:** 모든 수집기가 쓰는 네트워크·기록 계층을 만든다.
-- `readKey(name)`: 환경변수 확인, 한 번 `decodeURIComponent`. 없으면 한 줄 안내와 함께 종료
-- `maskUrl(url)`: `serviceKey`, `key`, `apiKey` 값을 `***`로 가림
-- `fetchWithRetry(urls[], opts)`: 서버 목록을 돌며 3회씩 재시도. 모두 실패하면 시도 내역을 담은 오류를 던짐
-- `cachedFetch(rawPath, fetcher)`: 원본 파일이 있으면 네트워크를 건너뜀
-- `writeManifestEntry(entry)`: id 기준으로 병합
-- `appendProcessLog(section, lines)`
+### Task 2: 스트리밍 HTML과 단계 0~1 표시
+**Description:** 데이터 블록을 가벼운 순서로 배치하고, 블록마다 classic 인라인 도착 신호를 붙인다. 문서 맨 앞에 classic 부트스트랩을 둔다. 부트스트랩은 0단계(모눈종이, 제목, 로딩 %)를 그리고, `import()`로 three.js와 앱을 불러온 뒤 도착한 블록부터 처리한다. 1단계는 경계·해안선 와이어다. 단계마다 `performance.mark('stage-N')`을 남긴다. **첫 단계는 이 구조가 실제로 파싱 도중에 그려지는지 확인하는 실측이다**(plan 위험 1).
 
 **Acceptance criteria:**
-- [x] `maskUrl`이 인코딩된 키, 디코딩된 키, 여러 파라미터 경우 모두 키를 가린다.
-- [x] `fetchWithRetry`가 가짜 fetch로 "첫 서버 실패 → 둘째 서버 성공"과 "전부 실패 → 시도 내역 오류"를 처리한다.
-- [x] manifest가 같은 id를 덮어쓰고 다른 id는 보존한다.
+- [ ] 빌드된 HTML의 블록 순서가 경계 → 수계 → 도로 → 시설 → 건물이고, 블록마다 도착 신호가 뒤따른다(빌드 테스트). `verify.mjs`도 이 순서를 검사한다.
+- [ ] 네트워크를 느리게 걸고 열었을 때 `stage-1` 시각이 마지막 블록 도착 시각보다 앞선다.
+- [ ] 이후 단계는 지금처럼 한 번에 그려도 된다. 최종 화면과 기능(토글, 카드, 라벨, `#perf`)은 V1과 같다.
 
 **Verification:**
-- [x] `node --test tests/common.test.mjs`
-
-**Dependencies:** None
-**Files:** `scripts/lib/common.mjs`, `tests/common.test.mjs`, `docs/process-log.md`
-**Scope:** S
-
-### Task 3: OSM 수집·정제
-**Description:** Overpass 미러 목록(주 서버 `overpass-api.de`는 차단되어 제외)을 `fetchWithRetry`로 돌며 받는다.
-1. 남동구 행정경계(admin_level=6)를 받아 AOI와 데이터 창(bbox + 2 km)을 정하고 `maps/processed/window.json`에 저장한다.
-2. 창 안의 도로(`highway`)와 수계·해안선을 받는다.
-3. `boundary.json`, `roads.json`, `nodes.json`, `water.json`을 만든다.
-
-미러가 모두 실패하면 시도한 서버와 오류를 출력하고, "VPN을 켠 뒤 다시 실행하세요" 안내와 함께 0이 아닌 코드로 멈춘다.
-
-**Acceptance criteria:**
-- [x] 원본이 `maps/raw/osm/`에 있고, manifest에 사용한 서버와 네트워크 경로(VPN 여부)가 기록되어 있다.
-- [x] `roads`의 모든 노드 id가 `nodes`에 있다. `oneway`와 `name`이 보존되어 있다.
-- [x] 경계 폴리곤이 닫혀 있고 남동구청(126.7320, 37.4463)을 포함한다.
-
-**Verification:**
-- [x] `node scripts/collect-osm.mjs && node scripts/process.mjs osm`
-- [x] `node --test tests/osm.test.mjs` (정제 로직은 작은 Overpass 응답 픽스처로 테스트)
-
-**Dependencies:** Task 1, Task 2
-**Files:** `scripts/collect-osm.mjs`, `scripts/process.mjs`, `scripts/process/osm.mjs`, `tests/osm.test.mjs`, `tests/fixtures/overpass-small.json`
-**Scope:** M
-
-### Task 4: 단일 HTML 빌드 + 바탕 지도 렌더링 + `verify.mjs`
-**Description:** 걷는 뼈대를 만든다.
-- `build.mjs`는 템플릿에 JS와 데이터를 인라인으로 넣는다. 이 단계에서는 압축하지 않은 JSON을 쓴다.
-- 앱은 화이트톤 지면, 남동구 밖 회색, 구 경계, 등급별 도로, 수계를 그리고 OrbitControls를 붙인다.
-- `verify.mjs`는 크기(16 MiB), 외부 호스트(jsdelivr만), 키 문자열(두 환경변수 값), 외부 `fetch(`를 검사하고 레이어별 바이트를 출력한다.
-- three.js 0.187.0과 Pretendard 버전을 고정한다.
-
-**Acceptance criteria:**
-- [x] `file://`로 열었을 때 콘솔 에러가 0건이고, 남동구 지도가 보이고 회전·확대된다.
-- [x] `verify.mjs`가 통과하고, 일부러 키 문자열을 넣은 파일에는 실패한다.
-
-**Verification:**
-- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-- [x] `node --test tests/verify.test.mjs`
-- [x] in-app 브라우저로 `file://` 열기, 콘솔 확인, 스크린샷 — 패널이 2 MB 넘는 file://을 못 열어 headless Chrome(file://)과 패널(localhost)로 나눠 확인 (process-log Task 4)
-
-**Dependencies:** Task 3
-**Files:** `scripts/build.mjs`, `scripts/verify.mjs`, `src/index.html`, `src/app.js`, `src/layers/base.js`
-**Scope:** M
-
-### Task 5: 아티팩트 게시 스모크 테스트
-**Description:** 뼈대 HTML을 Claude 아티팩트로 비공개 게시한다. importmap ESM, 폰트, 인라인 데이터가 CSP 아래에서 동작하는지 확인하고 결과를 process-log에 기록한다. 막히면 three.js를 인라인으로 넣는 방식으로 `build.mjs`를 고친다.
-
-**Acceptance criteria:**
-- [x] 게시한 페이지에서 바탕 지도가 렌더링되고 회전된다.
-- [x] 실패가 있었다면 대체안을 적용해 재게시한 뒤 통과한다.
-
-**Verification:**
-- [x] 아티팩트 URL 열기, 스크린샷, 콘솔 확인
-
-**Dependencies:** Task 4
-**Files:** `scripts/build.mjs` (필요할 때만), `docs/process-log.md`
-**Scope:** XS
-
-### ✅ Checkpoint 1: 뼈대
-- [x] 테스트와 `verify.mjs`가 통과한다.
-- [x] `file://`과 아티팩트 양쪽에서 동작한다.
-- [x] **사람 검토:** 화이트톤과 첫 화면 구도 (2026-12-12 승인: 구도·수계 선 색·톤 모두 현행 유지)
-
----
-
-## Phase 2: 소방 데이터 레이어
-
-### Task 6: 소화전·급수탑 데이터
-**Description:** 표준데이터 API 공용 수집기(`datago-standard.mjs`)를 만든다.
-- 응답은 `response` 래퍼 없이 `header`·`body`가 최상위에 있다.
-- `numOfRows=1000`으로 페이지를 넘기고, 중단 지점부터 재개한다.
-
-`hydrants`를 `ctprvnNm=인천광역시`(약 10,848건)와 `signguNm=시흥시`(약 1,029건)로 받아 데이터 창으로 거른다. 결과는 `hydrants.json`(`id`, `type`, `center?`, 좌표)이다.
-
-**Acceptance criteria:**
-- [x] 원본 페이지 JSON이 `maps/raw/datago/hydrants/`에 있다. manifest에 지역별 건수, 창 안 건수, 버린 사유별 건수가 있다.
-- [x] 응답 파싱과 정제 로직을 실제 응답 형태의 픽스처로 테스트한다.
-
-**Verification:**
-- [x] `node scripts/collect-datago.mjs hydrants && node scripts/process.mjs hydrants`
-- [x] `node --test tests/hydrants.test.mjs`
-
-**Dependencies:** Task 2, Task 3
-**Files:** `scripts/collect-datago.mjs`, `scripts/lib/datago-standard.mjs`, `scripts/process/hydrants.mjs`, `tests/hydrants.test.mjs`, `tests/fixtures/datago-standard-page.json`
-**Scope:** M
-
-### Task 7: 소화전·급수탑 레이어 + 레이어 패널·정보 카드 틀
-**Description:** 앱에 레이어 공통 인터페이스(`object3d`, `count`, `pick`)를 만든다. 레이어 패널(토글, 개수)과 정보 카드도 만든다. 소화전·급수탑을 진한 파랑 `InstancedMesh`로 올리고, 도로 레이어도 패널에 연결한다.
-
-**Acceptance criteria:**
-- [x] 패널에 표시된 소화전 개수가 `hydrants.json` 건수와 같다.
-- [x] 소화전을 클릭하면 유형과 관할 센터 카드가 뜬다. 도로와 소화전 토글이 동작한다.
-
-**Verification:**
-- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-- [x] 브라우저에서 클릭·토글 확인, 스크린샷
-
-**Dependencies:** Task 4, Task 6
-**Files:** `src/layers/hydrants.js`, `src/ui/panel.js`, `src/ui/card.js`, `src/app.js`, `scripts/build.mjs`
-**Scope:** M
-
-### Task 8: 어린이보호구역
-**Description:** 표준데이터 수집기에 `schoolzones` 어댑터를 추가한다. 시도·시군구 필터가 거부되므로 전국 14,613건(15회 호출)을 받아 데이터 창으로 거른다. 결과는 `schoolzones.json`(`id`, `facility`, `radius_m`=300)이고, 앰버 반투명 원 레이어와 토글, 카드(대상 시설명)를 붙인다.
-
-**Acceptance criteria:**
-- [x] 원본과 manifest가 있고 processed가 계약을 만족한다.
-- [x] 패널 개수가 processed 건수와 같다. 토글과 카드가 동작한다.
-
-**Verification:**
-- [x] `node scripts/collect-datago.mjs schoolzones && node scripts/process.mjs schoolzones && node scripts/build.mjs`
-- [x] `node --test tests/`
-- [x] 브라우저 확인
-
-**Dependencies:** Task 6, Task 7
-**Files:** `scripts/process/schoolzones.mjs`, `src/layers/schoolzones.js`, `tests/schoolzones.test.mjs`
-**Scope:** S
-
-### Task 9: 소방서·안전센터 데이터
-**Description:** odcloud 공용 수집기(`datago-odcloud.mjs`)를 만든다. Swagger에서 최신 uddi를 찾고 `page`/`perPage`로 받으며, 기준일과 uddi를 manifest에 기록한다. `stations`(1,216건)와 `centers`(57건)를 받아 다음 규칙으로 `stations.json`을 만든다.
-- 좌표는 `normalizeLonLat`으로 판별한다. `stations`는 `X좌표`=위도이고, `centers`는 7건이 뒤바뀌어 있다.
-- 이름은 `공단소방서-논현-119 안전센터`, `공단_고잔` 형식에서 센터명을 뽑아 정규화하고 두 데이터를 결합한다.
-- 좌표는 `centers`가 유효하면 그것을, 아니면 `stations`를 쓰고 `coordSource`에 남긴다.
-- 남동소방서 산하(간석·만수·구월·담방)는 `vehicles: null`로 둔다 (V3).
-
-**Acceptance criteria:**
-- [x] 센터명 추출·정규화·매칭에 단위 테스트가 있다. 매칭되지 않은 이름 목록이 process-log에 있다.
-- [x] 뒤바뀐 좌표 건수와 `coordSource` 분포가 manifest에 있다. 모든 점이 데이터 창 안에 있다.
-
-**Verification:**
-- [x] `node scripts/collect-datago.mjs stations centers && node scripts/process.mjs stations`
-- [x] `node --test tests/stations.test.mjs`
-
-**Dependencies:** Task 1, Task 2, Task 3
-**Files:** `scripts/lib/datago-odcloud.mjs`, `scripts/process/stations.mjs`, `tests/stations.test.mjs`, `tests/fixtures/odcloud-page.json`
-**Scope:** M
-
-### Task 10: 소방서·안전센터 레이어
-**Description:** 소방 레드 마커(소방서와 안전센터 모양 구분)를 올리고 토글을 연결한다. 정보 카드에는 이름, 소속, 주소, 차량 종류·대수를 넣는다. `vehicles`가 `null`이면 차량 항목을 숨긴다.
-
-**Acceptance criteria:**
-- [x] 패널 개수가 `stations.json` 건수와 같다.
-- [x] 차량 정보가 있는 센터와 없는 센터(예: 간석) 카드가 각각 올바르게 나온다.
-
-**Verification:**
-- [x] `node scripts/build.mjs`
-- [x] 브라우저 확인, 스크린샷
-
-**Dependencies:** Task 7, Task 9
-**Files:** `src/layers/stations.js`, `src/app.js`
-**Scope:** S
-
-### ✅ Checkpoint 2: 소방 데이터
-- [x] data.go.kr 4종이 manifest에 기록되어 있고 계약 테스트를 통과한다.
-- [x] 토글 4종(도로, 소화전, 보호구역, 센터)이 동작한다.
-- [x] **사람 검토:** 버린 레코드 사유와 건수, 좌표 뒤바뀜 처리 결과 (2026-12-12 승인)
-
----
-
-## Phase 3: 브이월드 건물·위성
-
-### Task 11: 무의존성 SHP/DBF 스트리밍 파서
-**Description:** 큰 파일을 메모리에 올리지 않고 레코드 단위로 읽는 파서를 만든다.
-- `.shp`: Polygon(다중 링, 구멍)을 읽는다. 레코드 bbox로 빠르게 거른다.
-- `.dbf`: 헤더의 필드 정의대로 읽는다. CP949로 디코딩하고 NUL과 공백을 잘라낸다.
-- `.prj`: WKT에서 TM 파라미터를 추출한다.
-
-테스트 픽스처는 손으로 만든 작은 SHP/DBF를 쓴다.
-
-**Acceptance criteria:**
-- [x] 픽스처에서 링, 구멍, 한글 속성, NUL로 채운 빈 필드가 정확히 읽힌다.
-- [x] 실제 `AL_D010_28_20261209.prj`에서 EPSG:5186 파라미터를 추출한다.
-- [x] 실제 파일 앞 1,000건을 읽을 때 메모리 증가가 100 MB 미만이다 (측정값을 process-log에 기록).
-
-**Verification:**
-- [x] `node --test tests/shp.test.mjs`
+- [ ] 공통 검증 명령 (`--region namdong`)
+- [ ] `scripts/serve.mjs`에 느린 전송 옵션을 더하거나 CDP 스로틀로 열어 단계 시각 확인, 스크린샷 두 장(0단계, 1단계)
 
 **Dependencies:** Task 1
-**Files:** `scripts/lib/shp.mjs`, `scripts/lib/dbf.mjs`, `tests/shp.test.mjs`, `tests/fixtures/mini.shp|shx|dbf`
-**Scope:** S
+**Files likely touched:** `src/index.html`, `scripts/build.mjs`, `scripts/verify.mjs`, `src/loader/bootstrap.js`, `src/loader/feed.js`, `src/app.js`
+**Estimated scope:** M
 
-### Task 12: 건물 정제 → `buildings.json`
-**Description:** 인천 SHP 310,214건을 스트리밍으로 읽어 데이터 창에 걸리는 건물만 남긴다. EPSG:5186 → WGS84로 변환하고, SPEC의 속성 매핑을 적용한다.
-- `A1` → `id`, `A9` → `use`, `A16` → 높이, `A26` → 층수
-- `A4` + `A5` → `address`, `A24` + `A25` → `name`
-- `A12` → `area_m2`, `A2` → `pnu`
-
-높이는 `A16 > 0`이면 그대로 쓰고, 아니면 `A26 × 3 m`, 그것도 없으면 3 m로 채운다. `collect-vworld.mjs`는 SHP 4개 파일이 있는지 확인하고 manifest에 기록한다.
+### Task 3: CDP 측정 스크립트
+**Description:** `scripts/measure.mjs`가 Chrome을 임시 프로필로 띄운다. 그다음 CDP(Node 내장 `WebSocket`)로 주소를 열고, 조건을 걸고, 앱이 남긴 측정 JSON을 받아 `docs/perf/results.jsonl`에 한 줄로 쌓는다.
+- 조건: `file://` / Fast 4G 스로틀, vsync 켬 / 해제(`--disable-gpu-vsync --disable-frame-rate-limit`)
+- 앱 측정(`src/perf.js`)에 더할 것: 단계 시각, 긴 작업(50 ms 초과), JS 힙, `renderer.info`, GPU 버퍼 바이트 추정
 
 **Acceptance criteria:**
-- [x] 모든 건물의 `height_m`이 0보다 크다. `heightSource` 분포와 시군구별 건수가 manifest에 있다.
-- [x] 데이터 창 밖 건물이 0건이다. 시흥 구역이 비어 있음을 기록했다.
-- [x] 샘플 5개 건물의 속성이 원본 DBF와 일치한다 (테스트).
+- [ ] 한 번 실행하면 회전 지표(평균·p95·최대 프레임 시간, 50 ms 초과 횟수)와 로딩 지표(단계 시각, 긴 작업, 힙)가 한 줄에 담긴다.
+- [ ] 각 줄에 기기, Chrome 버전, WebGL 렌더러 문자열, 조건(스로틀 실제 값 포함), 빌드 커밋, 켜진 기법이 들어간다.
+- [ ] `--repeat 3`이면 3회 재고 중앙값 줄을 따로 남긴다.
 
 **Verification:**
-- [x] `node scripts/collect-vworld.mjs buildings && node scripts/process.mjs buildings`
-- [x] `node --test tests/buildings.test.mjs`
-
-**Dependencies:** Task 3, Task 11
-**Files:** `scripts/collect-vworld.mjs`, `scripts/process/buildings.mjs`, `tests/buildings.test.mjs`
-**Scope:** S
-
-### Task 13: 압축 인코딩 + 용량 예산 리포트
-**Description:** 빌드의 데이터 인라인을 압축 형식으로 바꾼다. 로컬 0.1 m 정수, 차분, 문자열 사전을 쓰고, 정수 배열은 base64로 묶는다. 앱 쪽 디코더도 만든다. 레이어별 바이트 예산 표를 출력하고, 16 MiB를 넘으면 SPEC 순서대로 축소 옵션을 적용한다.
-- `--min-area 20`: 20 m² 미만 건물 제외
-- `--buffer 500`: 데이터 창 축소
-
-**Acceptance criteria:**
-- [x] 인코딩 → 디코딩 왕복 테스트가 통과한다 (좌표 오차 0.05 m 이하, 속성 동일).
-- [x] 건물을 포함한 HTML이 16 MiB 미만이다. 적용한 축소 단계와 크기가 process-log에 있다.
-
-**Verification:**
-- [x] `node --test tests/codec.test.mjs`
-- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-
-**Dependencies:** Task 4, Task 12
-**Files:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `tests/codec.test.mjs`
-**Scope:** M
-
-### Task 14: 3D 건물 렌더링 + 피킹
-**Description:** 디코딩한 외곽선을 three.js `ShapeUtils`로 삼각분할해 돌출하고, 병합 `BufferGeometry` 1~2개로 만든다. 흰 매트 재질과 방향광으로 음영을 넣는다. 삼각형 범위 → 건물 id 표로 피킹해 정보 카드(용도, 층수, 높이, 주소, 건물명)를 띄우고 토글을 연결한다.
-
-**Acceptance criteria:**
-- [x] 패널 건물 개수가 축소 적용 후 `buildings.json` 건수와 같다.
-- [x] 클릭한 건물 5개의 카드가 원본과 일치한다.
-- [x] 건물 레이어 draw call이 2회 이하다 (`renderer.info`).
-
-**Verification:**
-- [x] `node scripts/build.mjs`
-- [x] 브라우저 클릭 확인, 스크린샷
-
-**Dependencies:** Task 7, Task 13
-**Files:** `src/layers/buildings.js`, `src/app.js`
-**Scope:** M
-
-### Task 15: 위성 타일 수집
-**Description:**
-1. 브이월드 이용약관에서 타일 저장·재배포 허용 여부를 확인한다. 키로 Satellite 레이어 타일 1장이 열리는지도 확인한다. 둘 다 근거를 process-log에 남긴다. 둘 중 하나라도 막히면 위성 레이어를 제외하고 T16을 건너뛴다.
-2. 허용이면 집중구역(간석오거리역 중심 2 km × 1.5 km)을 덮는 z17 타일(약 60장)을 받아 `maps/raw/vworld/satellite/z17/`에 저장하고 `satellite.json`을 만든다.
-
-**Acceptance criteria:**
-- [x] 약관과 레이어 접근 확인 결과가 기록되어 있다. (약관 제19조로 제외, 타일 접근은 200 OK)
-- [x] ~~(허용 시) 타일 색인이 집중구역을 빈틈없이 덮는다~~ — 허용되지 않아 해당 없음
-
-**Verification:**
-- [x] `node scripts/collect-vworld.mjs satellite` (접근 확인과 판단 기록. 받을 타일이 없어 정제 단계는 없음)
-- [x] `node --test tests/satellite.test.mjs`
+- [ ] `node --test tests/` (통계·결과 줄 형식·인자 파싱 테스트)
+- [ ] 남동구 빌드로 두 조건 실측 → `results.jsonl` 줄 확인
 
 **Dependencies:** Task 2
-**Files:** `scripts/collect-vworld.mjs`, `scripts/process/satellite.mjs`, `tests/satellite.test.mjs`
-**Scope:** S
+**Files likely touched:** `scripts/measure.mjs`, `scripts/lib/cdp.mjs`, `src/perf.js`, `tests/measure.test.mjs`
+**Estimated scope:** M
 
-### Task 16: 위성 바닥 텍스처 렌더링 — 건너뜀 (Task 15에서 약관상 제외)
-**Description:** 타일 data URI를 canvas로 이어 붙여 텍스처 한 장으로 만든다. EPSG:3857 타일 경계를 로컬 좌표로 매핑한 평면에 입히고, 가장자리는 흰 지면으로 페이드한다. 토글을 연결하고 출처를 표기한다.
+### Task 4: GitHub Pages 배포
+**Description:** `scripts/deploy.mjs`가 빌드 → `verify.mjs` → `gh-pages` 브랜치(git worktree)에 `index.html`(+ `variants/*.html`)을 올린다. 배포 커밋에는 빌드에 쓴 `main` 커밋을 적는다. Pages 소스는 `gh-pages` 브랜치 루트로 설정한다. **첫 push와 Pages 켜기 직전에 사람에게 확인한다**(공개 게시).
 
 **Acceptance criteria:**
-- [x] ~~기준 교차로 3곳에서 OSM 도로와 사진의 어긋남이 5 m 이하다 (측정값을 process-log에 기록).~~ — 위성 제외로 해당 없음
-- [x] ~~토글이 동작하고 「ⓒ 브이월드」가 표시된다.~~ — 위성 제외로 해당 없음
+- [ ] `verify.mjs`가 실패하면 아무것도 올리지 않고 멈춘다(테스트).
+- [ ] `https://safecorners.github.io/incheonict/`에서 남동구 뼈대가 콘솔 0건으로 열리고 출처 표기가 보인다.
+- [ ] 같은 주소를 Fast 4G로 측정한 줄이 `results.jsonl`에 있다.
 
 **Verification:**
-- [x] ~~`node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`~~ — 위성 제외로 해당 없음
-- [x] ~~브라우저에서 확대해 정합 확인, 스크린샷~~ — 위성 제외로 해당 없음
+- [ ] `node --test tests/`
+- [ ] 배포 후 Pages 주소 스모크 + `node scripts/measure.mjs --url <Pages> --throttle fast4g`
 
-**Dependencies:** Task 4, Task 15
-**Files:** `src/layers/satellite.js`, `scripts/build.mjs`, `src/app.js`
-**Scope:** S
+**Dependencies:** Task 2 (측정 확인은 Task 3)
+**Files likely touched:** `scripts/deploy.mjs`, `scripts/verify.mjs`, `tests/deploy.test.mjs`
+**Estimated scope:** S
 
-### ✅ Checkpoint 3: 건물·위성
-- [x] HTML이 16 MiB 미만이고 예산 표가 process-log에 있다. (8.25 MiB)
-- [x] 위성과 벡터의 정합이 5 m 이하다 (위성 제외 시 그 근거). — 약관 제19조로 제외, 근거는 process-log Task 15
-- [x] **사람 검토:** 건물 표현과 위성 정합 — 2026-12-12 사용자 승인(건물 표현 승인, 위성 제외 수용, 경계 315동 버림 유지)
+### Checkpoint 1: 뼈대
+- [ ] 테스트 전부 통과, 빌드·검증 통과
+- [ ] Pages 주소에서 0→1단계가 쌓이고, Fast 4G 측정에서 `stage-1`이 마지막 블록 도착보다 앞선다
+- [ ] `file://`과 Pages + Fast 4G 측정이 `results.jsonl`에 있다
+- [ ] **사람 검토**
 
 ---
 
-## Phase 4: 마감
+## Phase 2: 인천 내륙 데이터
 
-### Task 17: 라벨, 출처·기준일 표기, 첫 화면 카메라
-**Description:** 센터 이름과 주요 도로 이름 라벨을 붙이고, 확대 수준에 따라 개수를 조절한다. 출처 패널에는 7개 소스와 기준일, 「ⓒ 브이월드」, OSM 기여자, 시흥 구역 건물 없음을 표기한다. 첫 화면은 남동구 전체가 들어오는 비스듬한 시점에 초점을 간석오거리에 둔다.
+### Task 5: OSM 경계 확인과 인천 AOI
+**Description:** 먼저 OSM에 2026 개편 구(제물포·영종·서해·검단) 경계가 있는지 확인한다. 그 결과로 `regions/incheon.json`의 포함·제외 경계를 정한다.
+- 포함: 강화·옹진을 뺀 구 경계들
+- 제외: 영종구 경계, 없으면 «영종도» 섬 폴리곤
 
-**Acceptance criteria:**
-- [x] 라벨끼리 겹치지 않는다. 확대할수록 라벨이 늘어난다. (브라우저 4단계 20→25→31→43개, 겹침 0)
-- [x] 출처 패널의 기준일이 manifest와 일치한다 (빌드 시 manifest에서 주입).
-
-**Verification:**
-- [x] 브라우저에서 줌 3단계 스크린샷 (4단계, process-log Task 17)
-- [x] `node --test tests/`
-
-**Dependencies:** Task 10, Task 14, Task 16
-**Files:** `src/layers/labels.js`, `src/ui/credits.js`, `src/app.js`, `scripts/build.mjs`
-**Scope:** S
-
-### Task 18: 성능 측정·튜닝
-**Description:** 전체 레이어를 켜고 10초 자동 회전하며 평균 fps를 재는 `#perf` 모드를 만든다. 50 fps에 못 미치면 그림자 → 픽셀 비율 상한 → 건물 구역 분할 컬링 → 라벨 수 순서로 튜닝한다.
+AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만들고, 인천 `boundary.json`과 `window.json`을 만든다.
 
 **Acceptance criteria:**
-- [x] 측정값과 적용한 튜닝이 process-log에 있다. (튜닝 불필요, 근거 기록)
-- [x] 평균 50 fps 이상이다. (M3 Pro, 픽셀 비율 2: vsync 60.0 fps, 제한 해제 422 fps)
+- [ ] OSM 확인 결과(어떤 relation·way를 썼는지, id 포함)와 영종 처리 방식이 process-log에 있다.
+- [ ] AOI 판정이 구멍, 여러 조각, 제외 경계를 처리한다(테스트). 남동구청·부평역은 안, 영종도 공항·강화읍·서울시청은 밖이다.
+- [ ] 수집이 Overpass 미러 순환·캐시·VPN 안내 규칙(V1)을 따른다.
 
 **Verification:**
-- [x] in-app 브라우저에서 `#perf` 결과 확인 — 패널이 숨겨져 rAF 1 Hz로 묶여, 같은 Mac의 Chrome(Metal GPU)을 CDP로 띄워 측정 (process-log Task 18)
+- [ ] `node --test tests/`
+- [ ] `node scripts/collect-osm.mjs --region incheon --only boundary` 실행 기록
+
+**Dependencies:** Task 1
+**Files likely touched:** `regions/incheon.json`, `scripts/collect-osm.mjs`, `src/geo/aoi.js`, `tests/aoi.test.mjs`
+**Estimated scope:** M
+
+### Task 6: 인천 도로·수계 수집·정제
+**Description:** 인천 내륙 bbox로 도로·수계를 받는다. 필요하면 bbox를 타일로 나눠 질의한다. 정제는 직사각형 창이 아니라 AOI로 자른다. 인천대교 같은 경계를 넘는 도로는 경계에서 끊는다.
+
+**Acceptance criteria:**
+- [ ] 모든 도로 노드와 수계 좌표가 AOI 안이고, `roads`의 노드 id가 모두 `nodes`에 있다(데이터 테스트).
+- [ ] 버린 way·노드 수가 사유별로 manifest에 있다.
+- [ ] 받은 원본이 `maps/raw/osm/`에 캐시되어 다시 실행해도 질의하지 않는다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/collect-osm.mjs --region incheon && node scripts/process.mjs --region incheon --only osm`
+
+**Dependencies:** Task 5
+**Files likely touched:** `scripts/collect-osm.mjs`, `scripts/process/osm.mjs`, `tests/osm.test.mjs`
+**Estimated scope:** M
+
+### Task 7: 인천 시설 다시 거르기
+**Description:** 이미 받은 원본을 AOI로 다시 거른다. 소화전은 인천 원본만 쓰고, 어린이보호구역은 전국 원본을 쓴다. 소방서·센터는 인천 전체를 결합한다(V1 규칙: 좌표 판별, 이름 정규화, `vehicles: null`).
+
+**Acceptance criteria:**
+- [ ] 세 파일 모두 건수 > 0이고 모든 좌표가 AOI 안이다.
+- [ ] 영종·강화·옹진 안의 시설이 0건이다.
+- [ ] 버린 건수가 사유별로 manifest에 있다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/process.mjs --region incheon --only hydrants,schoolzones,stations`
+
+**Dependencies:** Task 5
+**Files likely touched:** `scripts/process/hydrants.mjs`, `scripts/process/schoolzones.mjs`, `scripts/process/stations.mjs`, `tests/facility-filter.test.mjs`
+**Estimated scope:** M
+
+### Task 8: 인천 건물 정제
+**Description:** 같은 SHP를 AOI로 거른다. 결과가 V1의 약 2배라서 메모리에 모아 쓰지 않고 스트리밍으로 쓴다.
+
+**Acceptance criteria:**
+- [ ] 결과 건물 중 `28155`(영종구)는 0건이다. 나머지 구의 건수는 SPEC 규모 실측 표와 같다(28140 제외, 경계에 걸친 건물 차이는 process-log에 수를 적는다).
+- [ ] 정제 중 최대 메모리와 걸린 시간이 process-log에 있다.
+- [ ] `--region namdong` 건물 결과는 V1과 같다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/process.mjs --region incheon --only buildings`
+
+**Dependencies:** Task 5
+**Files likely touched:** `scripts/process/buildings.mjs`, `tests/buildings.test.mjs`
+**Estimated scope:** S
+
+### Task 9: 인천 빌드와 출발점 측정
+**Description:** 인천 데이터를 V1 렌더링 방식(전체 병합) 그대로 빌드한다. 이것이 `merge` 기법의 상태이자 비교의 출발점이다. 첫 화면 초점과 카메라 범위를 인천에 맞추고, 두 조건으로 측정한다. 인천 빌드는 16 MiB를 넘을 수 있으므로 `verify.mjs`의 16 MiB 상한 검사를 빼고, 크기는 레이어별 바이트 표로 기록만 한다(SPEC 절별 변경 «용량 예산»). V1의 나머지 검사는 유지한다.
+
+**Acceptance criteria:**
+- [ ] `dist/incheon-map.html`이 `file://`에서 콘솔 0건으로 열리고, 패널의 레이어별 개수가 `processed/incheon/` 건수와 같다.
+- [ ] 출발점 측정(용량 표, 단계 시각, vsync 켬·해제 회전 프레임 시간, 힙)이 `results.jsonl`에 있다.
+- [ ] 피킹(건물·시설 클릭 카드)이 인천 범위에서도 동작한다.
+
+**Verification:**
+- [ ] 공통 검증 명령 (`--region incheon`)
+- [ ] `node scripts/measure.mjs --url file://… --vsync on|off --repeat 3`
+
+**Dependencies:** Task 3, 6, 7, 8
+**Files likely touched:** `scripts/build.mjs`, `scripts/verify.mjs`, `regions/incheon.json`, `src/camera-fit.js`, `src/app.js`
+**Estimated scope:** S
+
+### Checkpoint 2: 인천 데이터
+- [ ] 소스별 건수 > 0, 모든 좌표 AOI 안, 건물 `28155` 0건
+- [ ] 인천 지도가 전체 레이어로 뜬다(아직 V1 화면)
+- [ ] 출발점 수치가 기록되어 있다
+- [ ] Pages에 인천 빌드를 다시 올리고 Fast 4G로 측정한다
+- [ ] **사람 검토**: AOI 모양, 영종 제외, 출발점 수치
+
+---
+
+## Phase 3: 기법 탐험
+
+### Task 10: 기법 등록 표와 기법 패널
+**Description:** `src/techniques/registry.js` 하나에 기법을 선언한다. 패널(아직 V1 스타일), URL 플래그 변환, 측정 기록의 «켜진 기법» 필드가 이 표를 읽는다.
+- 실행 중 기법(`runtime`)은 즉시 바뀐다.
+- 새로고침 기법(`reload`)은 URL을 바꿔 다시 연다.
+- 빌드 변형(`build`)은 변형 파일 링크로 연다.
+
+**Acceptance criteria:**
+- [ ] 등록 표 ↔ URL 플래그가 왕복 변환된다(테스트). 모르는 플래그는 무시하고 경고 한 줄을 띄운다.
+- [ ] 패널에서 바꾼 상태가 `window.__incheonMap.perf`의 기법 필드와 같다.
+- [ ] 등록 표에 시험용 항목 하나를 더하면 패널·플래그·기록에 함께 나타난다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] 브라우저에서 토글 → `renderer.info`와 기록 필드 확인
+
+**Dependencies:** Task 9
+**Files likely touched:** `src/techniques/registry.js`, `src/techniques/flags.js`, `src/ui/technique-panel.js`, `src/perf.js`, `tests/techniques.test.mjs`
+**Estimated scope:** M
+
+### Task 11: `naive` — 건물마다 메시
+**Description:** `?naive`면 건물마다 `Mesh` 하나를 만든다. 60초 안에 단계 3을 넘지 못하면 그때까지의 수치를 기록하고 멈춘다.
+
+**Acceptance criteria:**
+- [ ] `?naive`에서 draw call이 건물 수에 비례한다(또는 컷오프 기록이 남는다).
+- [ ] `naive`와 `merge`를 같은 조건으로 잰 줄이 `results.jsonl`에 있다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/measure.mjs --flags naive --vsync off --repeat 3`
+
+**Dependencies:** Task 10
+**Files likely touched:** `src/techniques/naive.js`, `src/layers/buildings.js`, `tests/naive.test.mjs`
+**Estimated scope:** S
+
+### Task 12: `worker` — Blob 워커 디코딩
+**Description:** 인라인 소스를 Blob URL 워커로 띄워 건물·도로 압축 데이터를 풀고, 타입 배열을 transferable로 넘긴다. `?worker=off`면 메인 스레드에서 같은 디코더를 쓴다.
+
+**Acceptance criteria:**
+- [ ] 워커와 메인 스레드 디코딩 결과가 같다(테스트).
+- [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL).
+- [ ] 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/measure.mjs --flags worker=off` vs 기본, 두 조건
+
+**Dependencies:** Task 10
+**Files likely touched:** `src/loader/worker.js`, `src/data/decode.js`, `scripts/build.mjs`, `tests/worker-decode.test.mjs`
+**Estimated scope:** M
+
+### Task 13: `chunk` — 공간 조각 병합 + 시야 밖 컬링
+**Description:** 건물을 격자 조각으로 나눠 조각마다 병합 지오메트리를 만든다. 빌드도 건물 블록을 조각 단위로 나눠 HTML에 넣는다. 조각별 bounding sphere로 시야 밖 조각을 그리지 않는다. 피킹 대응 표도 조각 단위로 바꾼다.
+
+**Acceptance criteria:**
+- [ ] 조각 나누기가 모든 건물을 정확히 한 번씩 담는다(테스트).
+- [ ] 확대한 시점에서 그리는 삼각형 수가 `chunk=off`보다 줄어든다(`renderer.info`).
+- [ ] 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/measure.mjs --flags chunk=off` vs 기본, vsync 해제
+
+**Dependencies:** Task 10
+**Files likely touched:** `src/techniques/chunk.js`, `src/layers/building-mesh.js`, `scripts/build.mjs`, `src/geo/codec.js`, `tests/chunk.test.mjs`
+**Estimated scope:** M
+
+### Task 14: `stream` — 조각 단위 단계 업로드
+**Description:** 건물 조각이 도착·디코딩되는 대로 프레임당 예산 안에서 GPU에 올린다. 먼저 와이어로 보이고(단계 3), 면이 채워진다(단계 4). `?stream=off`면 모든 조각을 받은 뒤 한꺼번에 올린다.
+
+**Acceptance criteria:**
+- [ ] Fast 4G에서 첫 건물 와이어(`stage-3`)가 마지막 건물 블록 도착보다 앞선다.
+- [ ] 업로드 중 회전이 멈추지 않는다(로딩 구간 긴 작업 수 기록, 하한은 없음).
+- [ ] 켬·끔 전후 단계 시각이 두 조건 모두 기록되어 있다.
+
+**Verification:**
+- [ ] `node --test tests/` (프레임 예산 스케줄러 테스트)
+- [ ] 두 조건 측정 + 단계 3·4 스크린샷
+
+**Dependencies:** Task 12, 13
+**Files likely touched:** `src/loader/upload-scheduler.js`, `src/techniques/stream.js`, `src/layers/buildings.js`, `tests/upload-scheduler.test.mjs`
+**Estimated scope:** M
+
+### Task 15: `lod` — 먼 조각 단순화
+**Description:** 카메라에서 먼 조각은 단순화한 형상으로 그린다. 후보는 지붕면만 남기기 또는 건물 bbox 상자이고, Task에서 비교해 고른다. 거리는 패널 슬라이더로 바꾼다.
+
+**Acceptance criteria:**
+- [ ] 거리 슬라이더를 바꾸면 그리는 삼각형 수가 즉시 바뀐다.
+- [ ] 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다.
+- [ ] 기본 거리에서 첫 화면이 눈에 띄게 달라지지 않는다(스크린샷 비교).
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] vsync 해제 측정: `lod=off` vs 기본
+
+**Dependencies:** Task 13
+**Files likely touched:** `src/techniques/lod.js`, `src/layers/building-mesh.js`, `src/ui/technique-panel.js`, `tests/lod.test.mjs`
+**Estimated scope:** M
+
+### Task 16: `codec` — JSON 빌드 변형과 시설 압축
+**Description:** `--variant codec-json`이면 V1 코덱 대신 JSON을 넣은 변형 HTML을 만든다(`dist/variants/`). 지금 JSON 그대로인 소화전·구역 같은 시설에도 코덱을 적용한다. 기법 패널에서 변형 링크를 연다.
+
+**Acceptance criteria:**
+- [ ] 시설 코덱 왕복 오차가 0.05 m 이하이고 속성이 보존된다(테스트).
+- [ ] 두 빌드의 용량(원본, gzip)과 파싱·디코딩 시간이 기록되어 있다.
+- [ ] 배포 스크립트가 변형 파일을 `variants/`로 함께 올린다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/build.mjs --region incheon --variant codec-json` + 두 조건 측정
+
+**Dependencies:** Task 10
+**Files likely touched:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `scripts/deploy.mjs`, `tests/codec.test.mjs`
+**Estimated scope:** M
+
+### Checkpoint 3: 기법
+- [ ] `merge`, `naive`, `worker`, `chunk`, `stream`, `lod`, `codec`이 토글로 동작하고 각각 전후 측정이 있다
+- [ ] 0→4단계가 실제 로딩으로 쌓인다(Pages + Fast 4G)
+- [ ] Pages 다시 배포
+- [ ] **사람 검토**: 쌓여 가는 화면, 기법별 수치
+
+---
+
+## Phase 4: 화면 완성
+
+### Task 17: 테마(A안)와 단계 화면 다듬기
+**Description:** `src/theme.js`에 A안의 색, 재질, 후처리 묶음, 글래스 바탕색을 모은다. 0~3단계 화면을 이 프로젝트의 디자인으로 다듬는다(모눈종이, 제목, 바이트 기준 로딩 %). 단계 4→5 전환을 정리한다. 레퍼런스의 색값·글꼴 조합·레이아웃은 옮기지 않는다.
+
+**Acceptance criteria:**
+- [ ] 색·재질 값이 `theme.js` 밖에 하드코딩되어 있지 않다(검색 테스트).
+- [ ] 로딩 %가 받은·처리한 바이트에서 계산된다(흉내 내는 진행률 없음).
+- [ ] 제목은 클릭을 받지 않고(그 위 드래그로 회전), 링크는 클릭된다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] 단계 0~5 스크린샷 (Pages + Fast 4G)
+
+**Dependencies:** Task 14
+**Files likely touched:** `src/theme.js`, `src/loader/bootstrap.js`, `src/index.html`, `src/layers/base.js`, `tests/theme.test.mjs`
+**Estimated scope:** M
+
+### Task 18: `shadow`·`ao` — 5단계 완성과 회전 하한 판정
+**Description:** 그림자(방향광 shadow map)와 AO 후처리(0.187.0 addons)를 5단계에 더하고 패널 토글로 둔다. 기본 설정에서 SPEC 성공 기준 7의 회전 하한을 판정한다.
+
+**Acceptance criteria:**
+- [ ] 두 토글이 실행 중에 바로 바뀌고, 각각 켬·끔 프레임 시간이 기록되어 있다.
+- [ ] 기본 설정이 vsync 60 Hz에서 평균 50 fps 이상, p95 33 ms 이하다. 못 넘으면 기본값을 끄거나 품질을 낮추고 그 결정과 수치를 기록한다.
+
+**Verification:**
+- [ ] `node --test tests/`
+- [ ] `node scripts/measure.mjs --vsync on --repeat 3` (기본값), `--vsync off` (토글별)
 
 **Dependencies:** Task 17
-**Files:** `src/perf.js`, `src/app.js`
-**Scope:** S
+**Files likely touched:** `src/techniques/shadow.js`, `src/techniques/ao.js`, `src/app.js`, `src/theme.js`
+**Estimated scope:** M
 
-### Task 19: 최종 검증, 게시, process-log 마무리
-**Description:**
-1. 정제부터 전체 파이프라인을 다시 실행한다 (원본 캐시 사용).
-2. 테스트, `verify.mjs`, `file://` 스모크를 돌린다.
-3. 아티팩트로 게시하고 게시본에서 스모크를 다시 돌린다.
-4. SPEC 성공 기준 1~10 대조표를 process-log에 작성한다.
+### Task 19: `glass`·`dpr` — 프로스티드 글래스 패널
+**Description:** 레이어 패널, 기법 패널, 측정 카드, 정보 카드, 출처 패널, 원형 버튼을 프로스티드 글래스로 바꾼다. 그 내용은 흐림+채도, 테마 바탕색의 반투명 그라디언트, 안쪽 하이라이트, 부드러운 그림자, 값이 막대 안에 든 슬라이더다. `backdrop-filter`를 지원하지 않으면 불투명 바탕으로 대체한다. `glass`·`dpr` 토글을 둔다.
 
 **Acceptance criteria:**
-- [x] 성공 기준 10개에 각각 근거(명령 출력, 스크린샷, URL)가 있다. (process-log 대조표)
-- [x] 아티팩트 URL이 기록되어 있다. (https://claude.ai/artifact/XaLtnsbgTm5SE9ntDaByGB, 버전 1797057958-a201)
+- [ ] 모든 패널에 `backdrop-filter`가 적용되고, 미지원 시 대체 스타일이 적용된다.
+- [ ] 키보드 조작과 대비(WCAG AA 텍스트 4.5:1)가 V1 수준을 유지한다.
+- [ ] `glass` 켬·끔, `dpr` 1/1.5/2의 프레임 시간이 기록되어 있다.
 
 **Verification:**
-- [x] `node scripts/process.mjs && node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html && node --test tests/`
-- [x] 아티팩트 스모크
+- [ ] `node --test tests/`
+- [ ] 스크린샷(패널 열림), 측정 `--flags glass=off`, `dpr=1|1.5|2`
 
-**Dependencies:** Task 18
-**Files:** `docs/process-log.md`
-**Scope:** S
+**Dependencies:** Task 17
+**Files likely touched:** `src/ui/glass.css`, `src/ui/panel.js`, `src/ui/technique-panel.js`, `src/ui/card.js`, `src/ui/credits.js`
+**Estimated scope:** M
 
-### ✅ Checkpoint: Complete
-- [x] SPEC 성공 기준 1~10 충족 (위성 관련 항목은 약관상 제외로 해당 없음)
-- [x] **사람 검토** → V1 종료, V2 delta spec 착수 (2026-12-12: 라벨 규칙·출처 패널 접힘·깨진 글자 표시 모두 승인)
+### Checkpoint 4: 화면
+- [ ] 기법 11개 모두 토글·측정 완료
+- [ ] 회전 하한 충족 또는 기본값 조정 기록
+- [ ] Pages 다시 배포
+- [ ] **사람 검토**: 완성 화면, 글래스 패널
+
+---
+
+## Phase 5: 기록과 마무리
+
+### Task 20: README
+**Description:** 저장소 루트 `README.md`에 다음을 쓴다.
+- 한 줄 소개와 Pages 링크
+- How: 기법마다 파일 경로와 무엇을 왜 했는지
+- 결과 표: 기계와 무관한 지표 / 기계마다 다른 지표, 측정 기기
+- Learned, 플래그 목록, 재생성 명령, 모델 표기
+
+결과 표는 `results.jsonl`에서 만드는 작은 스크립트로 옮겨, 손으로 옮겨 적지 않는다.
+
+**Acceptance criteria:**
+- [ ] 결과 표의 모든 수치가 `results.jsonl`의 줄로 추적된다(스크립트 출력과 README가 같다).
+- [ ] 기법 11개 모두 How 항목과 결과 표 행이 있다.
+- [ ] 재생성 명령을 새 셸에서 그대로 따라 하면 빌드가 된다(원본 SHP 필요 표기 포함).
+
+**Verification:**
+- [ ] `node scripts/perf-table.mjs` 출력과 README 표 비교
+- [ ] README 명령 따라 하기
+
+**Dependencies:** Checkpoint 4
+**Files likely touched:** `README.md`, `scripts/perf-table.mjs`, `tests/perf-table.test.mjs`
+**Estimated scope:** S
+
+### Task 21: 최종 검증, 배포, SPEC 반영
+**Description:** SPEC-incheon-perf 성공 기준 1~11 대조표를 process-log에 쓰고 최종 빌드를 Pages에 올린다. SPEC.md에 V2 결과를 반영하고(V1/V2/V3 구분 갱신), delta spec의 `Status`를 `implemented`로 바꾼다.
+
+**Acceptance criteria:**
+- [ ] 성공 기준 11개 각각에 근거(파일, 측정 줄, 스크린샷, 주소)가 있는 대조표가 있다.
+- [ ] 전체 파이프라인(`process → build → verify → test`)을 처음부터 다시 실행해 통과한 기록이 있다.
+- [ ] SPEC.md가 현재 시스템(V2)을 설명한다.
+
+**Verification:**
+- [ ] 공통 검증 명령 (두 지역)
+- [ ] Pages 최종 스모크 + 두 조건 측정
+
+**Dependencies:** Task 20
+**Files likely touched:** `docs/process-log.md`, `SPEC.md`, `SPEC-incheon-perf.md`
+**Estimated scope:** S
+
+### Checkpoint: Complete
+- [ ] SPEC-incheon-perf 성공 기준 1~11 전부 충족 (대조표)
+- [ ] **사람 검토** 후 V2 종료
