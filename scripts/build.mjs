@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
 import { DATA_BLOCK_ORDER, BUILDING_CHUNK_BLOCKS, blockKind, feedSignal } from './verify.mjs';
-import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
+import { encodeBuildings, encodeRoads, encodePoints } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
 import { osmRecordFor } from './process/osm.mjs';
@@ -106,14 +106,37 @@ const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && 
 
 const withoutExcludedGeometry = ({ exclude, ...boundary }) => boundary;
 
-function buildingBlocks(buildings, meta, { origin, focus, chunk_m }) {
-  const chunks = chunkBuildings(buildings, { origin, size_m: chunk_m, focus: focus ? toLocal(focus, origin) : [0, 0] });
-  const index = { meta, chunk_m, chunks: chunks.map((c, i) => ({ id: chunkBlockId(i), col: c.col, row: c.row, count: c.buildings.length })) };
-  return { index, chunks: chunks.map((c, i) => [chunkBlockId(i), encodeBuildings(c.buildings, origin)]) };
+export const VARIANTS = ['codec-json'];
+
+export const variantOutputPath = (region, variant) => join(ROOT, 'dist', 'variants', region.output.replace(/\.html$/, `-${variant}.html`));
+
+const usesCodec = (variant) => variant !== 'codec-json';
+
+function buildingChunkPayload(buildings, origin, variant) {
+  if (usesCodec(variant)) return encodeBuildings(buildings, origin);
+  return { format: 'json', origin: [origin.lon, origin.lat], buildings };
 }
 
-export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_m = DEFAULT_CHUNK_M } = {}) {
-  const steps = ['1. 인코딩 압축'];
+function roadsPayload(meta, roads, nodes, origin, variant) {
+  if (usesCodec(variant)) return { meta, ...encodeRoads(roads, nodes, origin) };
+  const used = {};
+  for (const r of roads) for (const id of r.nodes) used[id] = nodes[id];
+  return { meta, format: 'json', roads, nodes: used };
+}
+
+function facilityPayload(block, key, items, origin, variant) {
+  return { ...block, [key]: usesCodec(variant) ? encodePoints(items, origin) : items };
+}
+
+function buildingBlocks(buildings, meta, { origin, focus, chunk_m, variant }) {
+  const chunks = chunkBuildings(buildings, { origin, size_m: chunk_m, focus: focus ? toLocal(focus, origin) : [0, 0] });
+  const index = { meta, chunk_m, chunks: chunks.map((c, i) => ({ id: chunkBlockId(i), col: c.col, row: c.row, count: c.buildings.length })) };
+  return { index, chunks: chunks.map((c, i) => [chunkBlockId(i), buildingChunkPayload(c.buildings, origin, variant)]) };
+}
+
+export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_m = DEFAULT_CHUNK_M, variant = null } = {}) {
+  if (variant !== null && !VARIANTS.includes(variant)) throw new Error(`알 수 없는 빌드 변형: ${variant} (가능: ${VARIANTS.join(', ')})`);
+  const steps = [usesCodec(variant) ? '1. 인코딩 압축' : '1. JSON 그대로 (codec-json 변형)'];
   let win = d.window;
   const { origin } = win;
   if (!origin) throw new Error('window.json에 투영 원점(origin)이 없습니다 (regions/<지역>.json의 origin)');
@@ -143,17 +166,17 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_
     steps.push(`3. 데이터 창 축소: ${region?.title ?? '경계'} + ${buffer_m} m (건물 ${before.buildings}→${buildings.length}, 도로 ${before.roads}→${roads.length}, 소방용수 ${before.hydrants}→${hydrants.length})`);
   }
   bMeta.count = buildings.length;
-  const building = buildingBlocks(buildings, bMeta, { origin, focus: win.focus?.center, chunk_m });
+  const building = buildingBlocks(buildings, bMeta, { origin, focus: win.focus?.center, chunk_m, variant });
 
   const byId = {
     'data-window': win,
     'data-credits': d.manifest ? buildCredits(d.manifest, region) : undefined,
     'data-boundary': withoutExcludedGeometry(d.boundary),
     'data-water': d.water,
-    'data-roads': { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes, origin) },
-    'data-hydrants': { ...d.hydrants, hydrants },
-    'data-schoolzones': { ...d.schoolzones, zones },
-    'data-stations': { ...d.stations, stations },
+    'data-roads': roadsPayload({ ...d.roads.meta, count: roads.length }, roads, d.nodes.nodes, origin, variant),
+    'data-hydrants': facilityPayload(d.hydrants, 'hydrants', hydrants, origin, variant),
+    'data-schoolzones': facilityPayload(d.schoolzones, 'zones', zones, origin, variant),
+    'data-stations': facilityPayload(d.stations, 'stations', stations, origin, variant),
     'data-buildings-index': building.index,
   };
   const blocks = DATA_BLOCK_ORDER.flatMap((id) => {
@@ -236,7 +259,8 @@ export function parseBuildArgs(args) {
     if (rest[i] === '--min-area') opts.minArea_m2 = Number(rest[++i]);
     else if (rest[i] === '--buffer') opts.buffer_m = Number(rest[++i]);
     else if (rest[i] === '--chunk') opts.chunk_m = Number(rest[++i]);
-    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>, --chunk <m>)`);
+    else if (rest[i] === '--variant') opts.variant = rest[++i];
+    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>, --chunk <m>, --variant ${VARIANTS.join('|')})`);
   }
   return opts;
 }
@@ -261,9 +285,9 @@ async function build(args) {
   const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);
   const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
   const boot = bootScript(expect);
-  const build = { ...sourceCommit(), region: region.id };
+  const build = { ...sourceCommit(), region: region.id, output: region.output, variant: opts.variant ?? null };
   const html = assembleHtml(template, { boot, app, worker, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
-  const outPath = outputPath(region);
+  const outPath = opts.variant ? variantOutputPath(region, opts.variant) : outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
 

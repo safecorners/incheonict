@@ -1,5 +1,8 @@
-import { decodeInts, TEXT_SEP } from '../geo/codec.js';
-import { fromLocal } from '../geo/project.js';
+import { decodeInts, openRing, TEXT_SEP } from '../geo/codec.js';
+import { fromLocal, toLocal } from '../geo/project.js';
+
+const isJsonBlock = (p) => p.format === 'json';
+const originOf = (p) => ({ lon: p.origin[0], lat: p.origin[1] });
 
 function decodeDict({ dict, idx }) {
   const ids = decodeInts(idx);
@@ -20,7 +23,48 @@ function decodeCoords(b64, quantum_m) {
   return out;
 }
 
+function polygonsOfRecord(b) {
+  return [[b.ring, ...(b.holes ?? [])], ...(b.parts ?? [])];
+}
+
+function geometryFromJson(p) {
+  const origin = originOf(p);
+  const count = p.buildings.length;
+  const xz = [];
+  const ringVert = [0];
+  const polyRing = [0];
+  const buildingPoly = new Uint32Array(count + 1);
+  p.buildings.forEach((b, i) => {
+    for (const rings of polygonsOfRecord(b)) {
+      for (const ring of rings) {
+        for (const lonLat of openRing(ring)) xz.push(...toLocal(lonLat, origin));
+        ringVert.push(xz.length / 2);
+      }
+      polyRing.push(ringVert.length - 1);
+    }
+    buildingPoly[i + 1] = polyRing.length - 1;
+  });
+  return withPolygons({ count, xz: Float64Array.from(xz), heights: Float32Array.from(p.buildings, (b) => b.height_m), buildingPoly, polyRing, ringVert });
+}
+
+function withPolygons(g) {
+  const { xz, buildingPoly, polyRing, ringVert } = g;
+  return {
+    ...g,
+    polygons(i) {
+      const out = [];
+      for (let k = buildingPoly[i]; k < buildingPoly[i + 1]; k++) {
+        const rings = [];
+        for (let r = polyRing[k]; r < polyRing[k + 1]; r++) rings.push(xz.subarray(ringVert[r] * 2, ringVert[r + 1] * 2));
+        out.push(rings);
+      }
+      return out;
+    },
+  };
+}
+
 export function decodeBuildingGeometry(p) {
+  if (isJsonBlock(p)) return geometryFromJson(p);
   const { count } = p;
   const xz = decodeCoords(p.coords, p.quantum_m);
   const shape = decodeInts(p.shape);
@@ -55,26 +99,22 @@ export function decodeBuildingGeometry(p) {
   const heights = new Float32Array(count);
   for (let i = 0; i < count; i++) heights[i] = height[i] / 100;
 
-  return {
-    count,
-    xz,
-    heights,
-    buildingPoly,
-    polyRing,
-    ringVert,
-    polygons(i) {
-      const out = [];
-      for (let k = buildingPoly[i]; k < buildingPoly[i + 1]; k++) {
-        const rings = [];
-        for (let r = polyRing[k]; r < polyRing[k + 1]; r++) rings.push(xz.subarray(ringVert[r] * 2, ringVert[r + 1] * 2));
-        out.push(rings);
-      }
-      return out;
-    },
-  };
+  return withPolygons({ count, xz, heights, buildingPoly, polyRing, ringVert });
+}
+
+function attributesOfRecord(b) {
+  const a = { height_m: b.height_m, heightSource: b.heightSource };
+  if (b.floors) a.floors = b.floors;
+  if (b.use) a.use = b.use;
+  if (b.address) a.address = b.address;
+  if (b.name) a.name = b.name;
+  a.area_m2 = b.area_m2;
+  a.pnu = b.pnu;
+  return a;
 }
 
 export function decodeBuildingAttributes(p) {
+  if (isJsonBlock(p)) return (i) => attributesOfRecord(p.buildings[i]);
   const height = decodeInts(p.height_cm);
   const floors = decodeInts(p.floors);
   const area = decodeInts(p.area_cm2);
@@ -106,6 +146,7 @@ export function decodeBuildings(p) {
 }
 
 export function decodeRoads(p) {
+  if (isJsonBlock(p)) return { roads: p.roads, nodes: p.nodes };
   const head = decodeInts(p.head);
   const refs = decodeInts(p.refs);
   const xz = decodeCoords(p.coords, p.quantum_m);
@@ -127,4 +168,23 @@ export function decodeRoads(p) {
     roads[i] = road;
   }
   return { roads, nodes };
+}
+
+export function decodePoints(p) {
+  const xz = decodeCoords(p.coords, p.quantum_m);
+  const origin = originOf(p);
+  const columns = Object.entries(p.columns).map(([key, { dict, idx }]) => [key, dict, decodeInts(idx)]);
+  return Array.from({ length: p.count }, (_, i) => {
+    const item = {};
+    for (const [key, dict, ids] of columns) if (ids[i]) item[key] = dict[ids[i] - 1];
+    item.coord = fromLocal([xz[2 * i], xz[2 * i + 1]], origin);
+    return item;
+  });
+}
+
+const isEncodedPoints = (v) => v !== null && typeof v === 'object' && v.codec === 'points';
+
+export function decodeFacilityBlock(block) {
+  if (!Object.values(block).some(isEncodedPoints)) return block;
+  return Object.fromEntries(Object.entries(block).map(([key, v]) => [key, isEncodedPoints(v) ? decodePoints(v) : v]));
 }

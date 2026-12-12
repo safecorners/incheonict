@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { encodeInts, decodeInts, encodeBuildings, encodeRoads, QUANTUM_M } from '../src/geo/codec.js';
-import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
+import { encodeInts, decodeInts, encodeBuildings, encodeRoads, encodePoints, QUANTUM_M } from '../src/geo/codec.js';
+import { decodeBuildings, decodeRoads, decodePoints, decodeFacilityBlock, decodeBuildingGeometry, decodeBuildingAttributes } from '../src/data/decode.js';
 import { toLocal, setOrigin } from '../src/geo/project.js';
 import { ROOT } from '../scripts/lib/common.mjs';
 
@@ -164,5 +164,78 @@ describe('실데이터 왕복', { skip: !existsSync(join(PROCESSED, 'buildings.j
       });
     });
     assert.ok(worst <= 0.05 + 1e-6, `최대 오차 ${worst}`);
+  });
+});
+
+describe('점 시설 코덱 (소화전·구역·소방서)', () => {
+  const items = [
+    { id: 'h1', type: '지상식', coord: [126.7123456, 37.4512345], protector: true, installYear: 2009, pressure: 0.35, subtype: '단구' },
+    { id: 'h2', type: '지하식', coord: [126.7401234, 37.4398765], protector: false, installYear: 1998, location: '' },
+    { id: 's1', name: '남동소방서', coord: [126.7299, 37.4471], vehicles: { 펌프: 2, 물탱크: 1 }, sources: ['a', 'b'], phone: null },
+  ];
+  const encoded = JSON.parse(JSON.stringify(encodePoints(items, ORIGIN)));
+  const decoded = decodePoints(encoded);
+
+  test('좌표 왕복 오차가 0.05 m 이하다', () => {
+    for (const [i, item] of items.entries()) {
+      const [x0, z0] = toLocal(item.coord);
+      const [x1, z1] = toLocal(decoded[i].coord);
+      assert.ok(Math.hypot(x1 - x0, z1 - z0) <= 0.05, `${item.id}: ${Math.hypot(x1 - x0, z1 - z0)}`);
+    }
+  });
+
+  test('속성이 그대로 돌아온다 (없는 키, null, 빈 문자열, 참·거짓, 중첩 객체·배열)', () => {
+    const withoutCoord = ({ coord, ...rest }) => rest;
+    assert.deepEqual(decoded.map(withoutCoord), items.map(withoutCoord));
+    assert.equal('location' in decoded[0], false);
+    assert.equal(decoded[1].location, '');
+    assert.equal(decoded[2].phone, null);
+  });
+
+  test('같은 값은 사전에 한 번만 들어간다', () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ id: `h${i}`, type: '지상식', coord: [126.71 + i * 1e-4, 37.45] }));
+    const e = encodePoints(many, ORIGIN);
+    assert.deepEqual(e.columns.type.dict, ['지상식']);
+  });
+
+  test('decodeFacilityBlock은 코덱 열만 풀고 나머지(meta 등)와 JSON 그대로인 블록은 건드리지 않는다', () => {
+    const block = { meta: { count: 3 }, hydrants: encoded };
+    const out = decodeFacilityBlock(block);
+    assert.deepEqual(out.meta, { count: 3 });
+    assert.equal(out.hydrants.length, 3);
+    const plain = { meta: {}, hydrants: items };
+    assert.equal(decodeFacilityBlock(plain).hydrants, items);
+  });
+});
+
+describe('JSON 그대로인 블록 (codec-json 변형)', () => {
+  const hole = [[126.70503, 37.45003], [126.70506, 37.45003], [126.70506, 37.45006], [126.70503, 37.45006], [126.70503, 37.45003]];
+  const part = [[[126.7060, 37.4510], [126.7061, 37.4510], [126.7061, 37.4511], [126.7060, 37.4510]]];
+  const buildings = [B(), B({ id: 'y', holes: [hole], parts: [part], name: undefined, use: undefined, floors: 0 })];
+  const codecChunk = JSON.parse(JSON.stringify(encodeBuildings(buildings, ORIGIN)));
+  const jsonChunk = JSON.parse(JSON.stringify({ format: 'json', origin: [ORIGIN.lon, ORIGIN.lat], buildings }));
+
+  test('건물 형상은 코덱 블록과 같은 링 구조이고 좌표는 양자화 오차 안이다', () => {
+    const a = decodeBuildingGeometry(codecChunk);
+    const b = decodeBuildingGeometry(jsonChunk);
+    assert.equal(b.count, 2);
+    for (const key of ['ringVert', 'polyRing', 'buildingPoly']) assert.deepEqual([...b[key]], [...a[key]], key);
+    assert.equal(b.xz.length, a.xz.length);
+    for (let k = 0; k < a.xz.length; k++) assert.ok(Math.abs(a.xz[k] - b.xz[k]) <= QUANTUM_M / 2 + 1e-9);
+    assert.deepEqual([...b.heights], [...a.heights]);
+  });
+
+  test('건물 속성은 코덱 블록과 같은 모양이다', () => {
+    const a = decodeBuildingAttributes(codecChunk);
+    const b = decodeBuildingAttributes(jsonChunk);
+    for (const i of [0, 1]) assert.deepEqual(b(i), a(i));
+  });
+
+  test('도로는 처리된 도로·노드를 그대로 돌려주고, 노드는 도로가 가리키는 id로 찾는다', () => {
+    const roads = [{ id: 'r1', highway: 'primary', oneway: false, nodes: [11, 12], name: '경인로' }];
+    const nodes = { 11: [126.71, 37.41], 12: [126.72, 37.42] };
+    const out = decodeRoads(JSON.parse(JSON.stringify({ format: 'json', roads, nodes })));
+    assert.equal(out.roads[0].name, '경인로');
+    assert.deepEqual(out.roads[0].nodes.map((id) => out.nodes[id]), [[126.71, 37.41], [126.72, 37.42]]);
   });
 });

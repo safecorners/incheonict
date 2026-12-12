@@ -1,6 +1,7 @@
 import { getOrigin, toLocal } from './project.js';
 
 export const QUANTUM_M = 0.1;
+export const POINT_QUANTUM_M = 0.05;
 export const TEXT_SEP = '|';
 
 function bytesToBase64(bytes) {
@@ -57,12 +58,12 @@ export function encodeText(values) {
   return values.map((v) => v ?? '').join(TEXT_SEP);
 }
 
-const openRing = (ring) => {
+export const openRing = (ring) => {
   const [a, b] = [ring[0], ring.at(-1)];
   return ring.length > 1 && a[0] === b[0] && a[1] === b[1] ? ring.slice(0, -1) : ring;
 };
 
-function coordWriter(origin) {
+function coordWriter(origin, quantum_m = QUANTUM_M) {
   const out = [];
   let px = 0;
   let pz = 0;
@@ -70,8 +71,8 @@ function coordWriter(origin) {
     out,
     push(lonLat) {
       const [x, z] = toLocal(lonLat, origin);
-      const qx = Math.round(x / QUANTUM_M);
-      const qz = Math.round(z / QUANTUM_M);
+      const qx = Math.round(x / quantum_m);
+      const qz = Math.round(z / quantum_m);
       out.push(qx - px, qz - pz);
       px = qx;
       pz = qz;
@@ -161,5 +162,35 @@ export function encodeRoads(roads, nodes, origin = getOrigin()) {
     coords: encodeInts(coords.out),
     highway: encodeDict(roads.map((r) => r.highway)),
     name: encodeDict(roads.map((r) => r.name)),
+  };
+}
+
+function encodeColumn(items, key) {
+  const dict = [];
+  const slot = new Map();
+  const idx = items.map((item) => {
+    if (!(key in item)) return 0;
+    const text = JSON.stringify(item[key]);
+    if (!slot.has(text)) {
+      dict.push(item[key]);
+      slot.set(text, dict.length);
+    }
+    return slot.get(text);
+  });
+  return { dict, idx: encodeInts(idx) };
+}
+
+export function encodePoints(items, origin = getOrigin()) {
+  const coords = coordWriter(origin, POINT_QUANTUM_M);
+  for (const item of items) coords.push(item.coord);
+  const keys = [...new Set(items.flatMap(Object.keys))].filter((key) => key !== 'coord');
+  return {
+    codec: 'points',
+    v: 1,
+    count: items.length,
+    origin: [origin.lon, origin.lat],
+    quantum_m: POINT_QUANTUM_M,
+    coords: encodeInts(coords.out),
+    columns: Object.fromEntries(keys.map((key) => [key, encodeColumn(items, key)])),
   };
 }

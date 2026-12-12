@@ -1,14 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 import { verifyHtml, repoFileProblems } from './verify.mjs';
+import { VARIANTS, variantOutputPath } from './build.mjs';
 
 export const PAGES_BRANCH = 'gh-pages';
+export const GITHUB_FILE_LIMIT_BYTES = 100 * 1024 * 1024;
+
+export const regionOutputs = (region) => [outputPath(region), ...VARIANTS.map((variant) => variantOutputPath(region, variant))];
+
+const fmtLimit = (bytes) => (bytes >= 1024 * 1024 ? `${bytes / 1024 / 1024} MiB` : `${bytes} B`);
 
 export function pagesFiles(mainPath, variantPaths) {
   return [
@@ -25,7 +30,20 @@ function buildInfo(html) {
   return JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
 }
 
-export async function deploy({ region, push, steps }) {
+function oversizedProblems(outputs, limit) {
+  return outputs
+    .filter(({ html }) => Buffer.byteLength(html) > limit)
+    .map(({ from, html }) => `${relative(ROOT, from) || from}: ${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB가 GitHub 파일 한도 ${fmtLimit(limit)}를 넘습니다`);
+}
+
+function staleVariantProblems(outputs, main) {
+  return outputs.slice(1).flatMap(({ from, html }) => {
+    const b = buildInfo(html);
+    return b.commit === main.commit && b.dirty === main.dirty && b.region === main.region ? [] : [`${relative(ROOT, from) || from}: 본 빌드(${main.commit.slice(0, 7)})와 다른 빌드입니다(${String(b.commit).slice(0, 7)}, ${b.region})`];
+  });
+}
+
+export async function deploy({ region, push, steps, fileLimitBytes = GITHUB_FILE_LIMIT_BYTES }) {
   await steps.build(region);
   const outputs = await steps.readOutputs(region);
   const problems = [];
@@ -33,6 +51,8 @@ export async function deploy({ region, push, steps }) {
   if (problems.length) throw new Error(`검증 실패, 배포하지 않습니다\n${problems.map((p) => `  - ${p}`).join('\n')}`);
 
   const build = buildInfo(outputs[0].html);
+  const mismatched = [...staleVariantProblems(outputs, build), ...oversizedProblems(outputs, fileLimitBytes)];
+  if (mismatched.length) throw new Error(`올릴 수 없는 파일이 있습니다\n${mismatched.map((p) => `  - ${p}`).join('\n')}`);
   if (build.dirty) throw new Error(`커밋하지 않은 변경으로 만든 빌드입니다(소스 ${build.commit.slice(0, 7)}). 커밋한 뒤 다시 배포하세요`);
   if (push && !(await steps.sourceOnRemote(build.commit))) {
     throw new Error(`소스 커밋 ${build.commit.slice(0, 7)}이 원격에 없습니다. 공개 버전에서 소스를 찾아갈 수 있도록 먼저 push하세요`);
@@ -50,11 +70,13 @@ export const gitOk = (args) => {
 };
 
 const realSteps = {
-  build: (region) => execFileSync(process.execPath, [join(ROOT, 'scripts', 'build.mjs'), '--region', region.id], { cwd: ROOT, stdio: 'inherit' }),
+  build(region) {
+    const build = (extra) => execFileSync(process.execPath, [join(ROOT, 'scripts', 'build.mjs'), '--region', region.id, ...extra], { cwd: ROOT, stdio: 'inherit' });
+    build([]);
+    for (const variant of VARIANTS) build(['--variant', variant]);
+  },
   async readOutputs(region) {
-    const variantsDir = join(ROOT, 'dist', 'variants');
-    const variants = existsSync(variantsDir) ? (await readdir(variantsDir)).filter((f) => f.endsWith('.html')).sort().map((f) => join(variantsDir, f)) : [];
-    return Promise.all([outputPath(region), ...variants].map(async (from) => ({ from, html: await readFile(from, 'utf8') })));
+    return Promise.all(regionOutputs(region).map(async (from) => ({ from, html: await readFile(from, 'utf8') })));
   },
   async verify(html) {
     return [...verifyHtml(html).problems, ...await repoFileProblems()];

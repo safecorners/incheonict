@@ -23,4 +23,5 @@ export const TECHNIQUES = [
     ],
     default: 'box',
   },
+  { id: 'codec', label: '압축 코덱', apply: 'build', default: true, variant: 'codec-json' },
 ];

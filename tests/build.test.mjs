@@ -73,7 +73,8 @@ describe('jsonScript', () => {
 });
 
 import { prepareData, layerByteLines } from '../scripts/build.mjs';
-import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
+import { decodeBuildings, decodeRoads, decodeFacilityBlock } from '../src/data/decode.js';
+import { variantOutputPath } from '../scripts/build.mjs';
 
 const ring = (lon, lat, d = 0.0002) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
 const building = (lon, lat, area_m2) => ({ id: `b${lon}`, ring: ring(lon, lat), height_m: 9, heightSource: 'floors', floors: 3, area_m2, pnu: '2820010300101230001' });
@@ -102,7 +103,7 @@ describe('prepareData (인라인 데이터 준비)', () => {
     assert.equal(buildingIndex(blocks).meta.count, 3);
     const r = blocks.find(([id]) => id === 'data-roads')[1];
     assert.equal(decodeRoads(r).roads.length, 2);
-    assert.deepEqual(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 2);
+    assert.equal(decodeFacilityBlock(blocks.find(([id]) => id === 'data-hydrants')[1]).hydrants.length, 2);
     assert.deepEqual(report.steps, ['1. 인코딩 압축']);
   });
 
@@ -141,7 +142,7 @@ describe('prepareData (인라인 데이터 준비)', () => {
     const win = blocks.find(([id]) => id === 'data-window')[1];
     assert.equal(win.buffer_m, 500);
     assert.ok(win.bbox[0] > 126.69 && win.bbox[0] < 126.70);
-    assert.equal(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 1);
+    assert.equal(decodeFacilityBlock(blocks.find(([id]) => id === 'data-hydrants')[1]).hydrants.length, 1);
     assert.equal(decodedBuildingCount(blocks), 2);
     assert.equal(decodeRoads(blocks.find(([id]) => id === 'data-roads')[1]).roads.length, 1);
     assert.match(report.steps.at(-1), /^3\. 데이터 창 축소/);
@@ -163,6 +164,33 @@ describe('prepareData (인라인 데이터 준비)', () => {
     d.window.focus = { center: [126.685, 37.385] };
     const first = buildingChunks(prepareData(d, { chunk_m: 1000 }).blocks)[0];
     assert.equal(decodeBuildings(first).attributes(0).area_m2, 300);
+  });
+
+  test('시설(소화전·구역·소방서)은 점 코덱으로 넣고, 풀면 속성이 그대로다', () => {
+    const d = PROCESSED();
+    const { blocks } = prepareData(d);
+    const hydrants = blocks.find(([id]) => id === 'data-hydrants')[1];
+    assert.equal(hydrants.hydrants.codec, 'points');
+    const back = decodeFacilityBlock(JSON.parse(JSON.stringify(hydrants)));
+    assert.deepEqual(back.hydrants.map(({ coord, ...rest }) => rest), d.hydrants.hydrants.map(({ coord, ...rest }) => rest));
+    assert.equal(decodeFacilityBlock(blocks.find(([id]) => id === 'data-stations')[1]).stations[0].id, 's1');
+  });
+
+  test('codec-json 변형은 건물·도로·시설을 JSON 그대로 넣는다', () => {
+    const d = PROCESSED();
+    const { blocks } = prepareData(d, { variant: 'codec-json' });
+    const chunks = buildingChunks(blocks);
+    assert.ok(chunks.every((c) => c.format === 'json' && Array.isArray(c.buildings)));
+    assert.equal(decodedBuildingCount(blocks), 3);
+    const roads = blocks.find(([id]) => id === 'data-roads')[1];
+    assert.equal(roads.format, 'json');
+    const net = decodeRoads(roads);
+    assert.ok(net.roads.every((r) => r.nodes.every((id) => Array.isArray(net.nodes[id]))));
+    assert.deepEqual(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants, d.hydrants.hydrants);
+  });
+
+  test('모르는 변형은 거부한다', () => {
+    assert.throws(() => prepareData(PROCESSED(), { variant: 'zip' }), /변형/);
   });
 
   test('--buffer 기록은 지역 제목을 쓴다', () => {
@@ -204,6 +232,11 @@ import { parseBuildArgs } from '../scripts/build.mjs';
 describe('parseBuildArgs', () => {
   test('--region과 축소 옵션을 함께 받는다', () => {
     assert.deepEqual(parseBuildArgs(['--region', 'namdong', '--min-area', '20']), { region: 'namdong', minArea_m2: 20 });
+  });
+
+  test('--variant codec-json을 받고, 변형 HTML은 dist/variants/에 쓴다', () => {
+    assert.equal(parseBuildArgs(['--variant', 'codec-json']).variant, 'codec-json');
+    assert.match(variantOutputPath({ output: 'incheon-map.html' }, 'codec-json'), /dist\/variants\/incheon-map-codec-json\.html$/);
   });
 
   test('--chunk로 건물 조각 크기(m)를 받는다', () => {

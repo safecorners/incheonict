@@ -300,13 +300,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** `--variant codec-json`이면 V1 코덱 대신 JSON을 넣은 변형 HTML을 만든다(`dist/variants/`). 지금 JSON 그대로인 소화전·구역 같은 시설에도 코덱을 적용한다. 기법 패널에서 변형 링크를 연다.
 
 **Acceptance criteria:**
-- [ ] 시설 코덱 왕복 오차가 0.05 m 이하이고 속성이 보존된다(테스트).
-- [ ] 두 빌드의 용량(원본, gzip)이 기록되어 있다. (M3) 파싱·디코딩 시간
-- [ ] 배포 스크립트가 변형 파일을 `variants/`로 함께 올린다.
+- [x] 시설 코덱 왕복 오차가 0.05 m 이하이고 속성이 보존된다(테스트).
+- [ ] 두 빌드의 용량(원본, gzip)이 기록되어 있다. (M3) 파싱·디코딩 시간 — 용량 기록함, 시간은 M3
+- [x] 배포 스크립트가 변형 파일을 `variants/`로 함께 올린다. (같은 커밋 확인, 100 MiB 한도 확인)
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] `node scripts/build.mjs --region incheon --variant codec-json`, (M3) 두 조건 측정
+- [x] `node --test tests/`
+- [ ] `node scripts/build.mjs --region incheon --variant codec-json`, (M3) 두 조건 측정 — 빌드 확인함, 측정은 M3
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `scripts/deploy.mjs`, `tests/codec.test.mjs`

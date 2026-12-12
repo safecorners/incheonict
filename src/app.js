@@ -15,7 +15,7 @@ import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
-import { decodeRoads, decodeBuildingAttributes } from './data/decode.js';
+import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './data/decode.js';
 import { prepareChunk } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
@@ -23,14 +23,30 @@ import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBuffer
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
+import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 
-const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, TECHNIQUES);
+function readBuildMeta() {
+  const content = document.querySelector('meta[name="build"]')?.content;
+  try {
+    return content ? JSON.parse(content) : null;
+  } catch {
+    return null;
+  }
+}
+const buildMeta = readBuildMeta();
+const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, TECHNIQUES, techniquesFromBuild(buildMeta));
+function linkForTechnique(row) {
+  if (row.id !== 'codec') return null;
+  const link = variantLink(buildMeta, window.location.protocol);
+  return link && { ...link, href: `${link.href}${window.location.search}` };
+}
 const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시했습니다: ${unknownFlags.join(', ')}` : null;
 if (unknownFlagNotice) console.warn(unknownFlagNotice);
 
 const runtimeTechniques = {};
 createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES, techniques), {
   notice: unknownFlagNotice,
+  linkFor: linkForTechnique,
   onChange(id, value) {
     const technique = TECHNIQUES.find((t) => t.id === id);
     if (technique.apply === 'reload') {
@@ -176,9 +192,9 @@ await afterNextRender();
 perfMark('stage-2');
 
 const data = {
-  hydrants: await readData('data-hydrants'),
-  schoolzones: await readData('data-schoolzones'),
-  stations: await readData('data-stations'),
+  hydrants: decodeFacilityBlock(await readData('data-hydrants')),
+  schoolzones: decodeFacilityBlock(await readData('data-schoolzones')),
+  stations: decodeFacilityBlock(await readData('data-stations')),
 };
 const buildingIndex = await readData('data-buildings-index');
 const chunkIds = buildingIndex.chunks.map(({ id }) => id);

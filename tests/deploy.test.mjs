@@ -1,15 +1,17 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deploy, pagesFiles, deployMessage, parseDeployArgs } from '../scripts/deploy.mjs';
+import { deploy, pagesFiles, deployMessage, parseDeployArgs, regionOutputs } from '../scripts/deploy.mjs';
 
 const BUILD = { commit: '51ffefa0123456789abcdef0123456789abcdef0', dirty: false, region: 'namdong' };
 const PAGE = `<!DOCTYPE html><html><head><meta name="build" content="${JSON.stringify(BUILD).replace(/"/g, '&quot;')}"></head><body></body></html>`;
 
-function fakeSteps({ problems = [], html = PAGE, published = [], pushed = [], remoteHas = true } = {}) {
+const pageOf = (build) => PAGE.replace(/content="[^"]*"/, `content="${JSON.stringify(build).replace(/"/g, '&quot;')}"`);
+
+function fakeSteps({ problems = [], html = PAGE, variants = [], published = [], pushed = [], remoteHas = true } = {}) {
   return {
     build: async () => {},
-    readOutputs: async () => [{ from: '/dist/namdong-map.html', html }],
+    readOutputs: async () => [{ from: '/dist/namdong-map.html', html }, ...variants],
     verify: () => problems,
     sourceOnRemote: () => remoteHas,
     publish: async (files, message) => published.push({ files, message }),
@@ -56,10 +58,39 @@ describe('deploy', () => {
     assert.deepEqual(pushed, []);
   });
 
+  test('변형이 다른 커밋으로 만든 빌드면 올리지 않는다 (지난 빌드가 남은 경우)', async () => {
+    const published = [];
+    const stale = { from: '/dist/variants/namdong-map-codec-json.html', html: pageOf({ ...BUILD, commit: '0ldc0mm1t', variant: 'codec-json' }) };
+    await assert.rejects(deploy({ region: 'namdong', push: false, steps: fakeSteps({ variants: [stale], published }) }), /namdong-map-codec-json\.html.*0ldc0mm/s);
+    assert.deepEqual(published, []);
+  });
+
+  test('같은 커밋의 변형은 variants/로 함께 올린다', async () => {
+    const published = [];
+    const variant = { from: '/dist/variants/namdong-map-codec-json.html', html: pageOf({ ...BUILD, variant: 'codec-json' }) };
+    await deploy({ region: 'namdong', push: false, steps: fakeSteps({ variants: [variant], published }) });
+    assert.deepEqual(published[0].files.map((f) => f.to), ['index.html', 'variants/namdong-map-codec-json.html']);
+  });
+
+  test('GitHub 파일 한도(100 MiB)를 넘는 파일이 있으면 올리기 전에 멈춘다', async () => {
+    const published = [];
+    await assert.rejects(deploy({ region: 'namdong', push: false, fileLimitBytes: 100, steps: fakeSteps({ published }) }), /namdong-map\.html.*100 B/s);
+    assert.deepEqual(published, []);
+  });
+
   test('--push면 커밋 뒤에 올린다', async () => {
     const pushed = [];
     await deploy({ region: 'namdong', push: true, steps: fakeSteps({ pushed }) });
     assert.deepEqual(pushed, [true]);
+  });
+});
+
+describe('regionOutputs (올릴 파일: 이 지역의 본 빌드와 변형만)', () => {
+  test('본 빌드 다음에 변형마다 dist/variants/<결과물>-<변형>.html', () => {
+    const files = regionOutputs({ output: 'incheon-map.html' });
+    assert.match(files[0], /dist\/incheon-map\.html$/);
+    assert.match(files[1], /dist\/variants\/incheon-map-codec-json\.html$/);
+    assert.equal(files.length, 2);
   });
 });
 
