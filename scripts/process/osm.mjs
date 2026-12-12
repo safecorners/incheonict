@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { bboxOf, bufferBbox, pointInRing } from '../../src/geo/polygon.js';
+import { regionArea } from '../lib/region.mjs';
 import { ROOT, readManifestEntry, writeRegionRecord, regionView, appendProcessLog, nowKst, summarizeBody } from '../lib/common.mjs';
 
 export const VEHICLE_HIGHWAY = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road)(_link)?$/;
@@ -10,6 +11,7 @@ const round7 = (v) => Math.round(v * 1e7) / 1e7;
 const roundPt = ([lon, lat]) => [round7(lon), round7(lat)];
 const samePt = (a, b) => a[0] === b[0] && a[1] === b[1];
 const inBbox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
+const insideTestOf = (area) => (Array.isArray(area) ? (pt) => inBbox(pt, area) : area);
 
 export function parseOverpass(text) {
   let json;
@@ -129,12 +131,13 @@ function parseOneway(tags) {
 
 const intOrUndef = (v) => (v != null && /^\d+$/.test(v) ? Number(v) : undefined);
 
-export function buildRoads(json, bbox) {
+export function buildRoads(json, area) {
+  const inside = insideTestOf(area);
   const coords = new Map();
   for (const e of json.elements) if (e.type === 'node') coords.set(e.id, roundPt([e.lon, e.lat]));
   const roads = [];
   const used = new Set();
-  const stats = { rawWays: 0, dropped: { outOfWindow: 0, missingNode: 0 }, split: 0, reversed: 0, byHighway: {} };
+  const stats = { rawWays: 0, dropped: { outOfWindow: 0, missingNode: 0, outsideNodes: 0 }, split: 0, reversed: 0, byHighway: {} };
 
   for (const way of json.elements) {
     if (way.type !== 'way' || !way.tags?.highway) continue;
@@ -147,8 +150,8 @@ export function buildRoads(json, bbox) {
     const parts = [];
     let run = [];
     for (const id of ids) {
-      if (inBbox(coords.get(id), bbox)) run.push(id);
-      else { if (run.length >= 2) parts.push(run); run = []; }
+      if (inside(coords.get(id))) run.push(id);
+      else { stats.dropped.outsideNodes++; if (run.length >= 2) parts.push(run); run = []; }
     }
     if (run.length >= 2) parts.push(run);
     if (parts.length === 0) { stats.dropped.outOfWindow++; continue; }
@@ -234,6 +237,28 @@ export function clipRingToBbox(ring, [w, s, e, n]) {
   return [...pts, pts[0]].map(roundPt);
 }
 
+function insideRuns(points, inside) {
+  const runs = [];
+  let run = [];
+  for (const p of points) {
+    if (inside(p)) run.push(p);
+    else { runs.push(run); run = []; }
+  }
+  runs.push(run);
+  return runs;
+}
+
+export function clipLineToArea(line, inside) {
+  return insideRuns(line, inside).filter((run) => run.length >= 2);
+}
+
+export function clipRingToArea(ring, inside) {
+  const open = samePt(ring[0], ring.at(-1)) ? ring.slice(0, -1) : ring;
+  const kept = open.filter(inside);
+  if (kept.length < 3) return null;
+  return [...kept, kept[0]];
+}
+
 function waterKind(tags) {
   if (tags.natural === 'coastline') return 'coast';
   if (tags.waterway) return 'river';
@@ -241,9 +266,22 @@ function waterKind(tags) {
   return 'lake';
 }
 
-export function buildWater(json, bbox) {
+function waterClipper(area, stats) {
+  if (Array.isArray(area)) return { line: (l) => clipLineToBbox(l, area), ring: (r) => clipRingToBbox(r, area) };
+  return {
+    line: (l) => clipLineToArea(l, area),
+    ring: (r) => {
+      const clipped = clipRingToArea(r, area);
+      if (clipped && clipped.length < r.length) stats.trimmedPolygons++;
+      return clipped;
+    },
+  };
+}
+
+export function buildWater(json, area) {
   const features = [];
-  const stats = { rawElements: 0, dropped: { outOfWindow: 0, openRing: 0 }, byKind: {} };
+  const stats = { rawElements: 0, dropped: { outOfWindow: 0, openRing: 0 }, trimmedPolygons: 0, byKind: {} };
+  const clip = waterClipper(area, stats);
   const push = (el, kind, type, coordinates, k) => {
     const f = { id: `${el.type[0]}${el.id}${k ? `-${k}` : ''}`, osmId: el.id, kind, type, coordinates };
     if (el.tags?.name) f.name = el.tags.name;
@@ -261,9 +299,9 @@ export function buildWater(json, bbox) {
       const closed = line.length >= 4 && samePt(line[0], line.at(-1));
       const isLine = kind === 'coast' || (el.tags.waterway && el.tags.waterway !== 'riverbank') || !closed;
       if (isLine) {
-        clipLineToBbox(line, bbox).forEach((part, k, all) => push(el, kind, 'LineString', part.map(roundPt), all.length > 1 ? k + 1 : 0));
+        clip.line(line).forEach((part, k, all) => push(el, kind, 'LineString', part.map(roundPt), all.length > 1 ? k + 1 : 0));
       } else {
-        const ring = clipRingToBbox(line, bbox);
+        const ring = clip.ring(line);
         if (ring) push(el, kind, 'Polygon', [ring], 0);
       }
     } else {
@@ -271,9 +309,9 @@ export function buildWater(json, bbox) {
       if (open.length) stats.dropped.openRing += open.length;
       const polys = [];
       for (const o of outer) {
-        const ring = clipRingToBbox(o, bbox);
+        const ring = clip.ring(o);
         if (!ring) continue;
-        const holes = inner.filter((h) => pointInRing(h[0], o)).map((h) => clipRingToBbox(h, bbox)).filter(Boolean);
+        const holes = inner.filter((h) => pointInRing(h[0], o)).map((h) => clip.ring(h)).filter(Boolean);
         polys.push([ring, ...holes]);
       }
       polys.forEach((p, k) => push(el, kind, 'Polygon', p, polys.length > 1 ? k + 1 : 0));
@@ -310,7 +348,6 @@ export async function processOsm({ dir, region }) {
   const manifestEntry = await readManifestEntry('osm');
   const entry = osmRecordFor(manifestEntry, region);
   const q = entry.queries;
-  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const meta = (count, osmBase) => ({ source: 'osm', sourceName: 'OpenStreetMap (Overpass API), ODbL', osmBase, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count });
 
   const boundary = buildAoiBoundary(await readRaw(q.boundary.file), region.aoi, region.title);
@@ -321,12 +358,16 @@ export async function processOsm({ dir, region }) {
     return summary;
   }
 
-  const { roads, nodes, stats: roadStats } = buildRoads(await readRaw(q.roads.file), window.bbox);
+  const area = await regionArea(region);
+  const roadParts = [q.roads].flat();
+  const roadsRaw = roadParts.length === 1 ? await readRaw(roadParts[0].file) : mergeOverpass(await Promise.all(roadParts.map((part) => readRaw(part.file))));
+  const { roads, nodes, stats: roadStats } = buildRoads(roadsRaw, area);
   const waterRaw = mergeOverpass(await Promise.all(q.water.map((part) => readRaw(part.file))));
-  const { features, stats: waterStats } = buildWater(waterRaw, window.bbox);
+  const { features, stats: waterStats } = buildWater(waterRaw, area);
 
-  await writeJson(dir, 'roads.json', { meta: meta(roads.length, q.roads.osmBase), roads });
-  await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes, q.roads.osmBase), nodes });
+  const roadsOsmBase = roadsRaw.osm3s.timestamp_osm_base;
+  await writeJson(dir, 'roads.json', { meta: meta(roads.length, roadsOsmBase), roads });
+  await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes, roadsOsmBase), nodes });
   await writeJson(dir, 'water.json', { meta: meta(features.length, waterRaw.osm3s.timestamp_osm_base), features });
 
   await writeRegionRecord('osm', region.id, {
@@ -334,16 +375,16 @@ export async function processOsm({ dir, region }) {
     counts: {
       roads: { raw: roadStats.rawWays, inWindow: roads.length, split: roadStats.split, reversedOneway: roadStats.reversed, dropped: roadStats.dropped },
       nodes: roadStats.nodes,
-      water: { raw: waterStats.rawElements, features: features.length, byKind: waterStats.byKind, dropped: waterStats.dropped },
+      water: { raw: waterStats.rawElements, features: features.length, byKind: waterStats.byKind, dropped: waterStats.dropped, trimmedPolygons: waterStats.trimmedPolygons },
     },
     processedAt: nowKst(),
   });
 
   const summary = [
     describeBoundary(boundary),
-    `도로: 원본 way ${roadStats.rawWays} → 창 안 ${roads.length}개 (나뉜 way ${roadStats.split}, oneway=-1 뒤집음 ${roadStats.reversed}, 창 밖 제외 ${roadStats.dropped.outOfWindow}, 노드 누락 제외 ${roadStats.dropped.missingNode})`,
+    `도로: 원본 way ${roadStats.rawWays} → 창 안 ${roads.length}개 (나뉜 way ${roadStats.split}, oneway=-1 뒤집음 ${roadStats.reversed}, 창 밖 제외 ${roadStats.dropped.outOfWindow}, 노드 누락 제외 ${roadStats.dropped.missingNode}, 창 밖이라 뺀 노드 참조 ${roadStats.dropped.outsideNodes})`,
     `도로 노드: ${roadStats.nodes}개`,
-    `수계: 원본 ${waterStats.rawElements} → ${features.length}개 ${JSON.stringify(waterStats.byKind)} (창 밖 제외 ${waterStats.dropped.outOfWindow}, 닫히지 않은 링 ${waterStats.dropped.openRing})`,
+    `수계: 원본 ${waterStats.rawElements} → ${features.length}개 ${JSON.stringify(waterStats.byKind)} (창 밖 제외 ${waterStats.dropped.outOfWindow}, 닫히지 않은 링 ${waterStats.dropped.openRing}, 창 밖 꼭짓점을 뺀 면 ${waterStats.trimmedPolygons})`,
   ];
   await appendProcessLog('OSM 정제', summary);
   return summary;

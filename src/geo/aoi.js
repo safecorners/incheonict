@@ -50,3 +50,7 @@ export function createAoi({ include, exclude = [] }) {
     contains: (pt) => inIncluded.some((test) => test(pt)) && !inExcluded.some((test) => test(pt)),
   };
 }
+
+export function aoiFromBoundary(boundary) {
+  return createAoi({ include: [boundary.geometry], exclude: (boundary.exclude ?? []).map((e) => e.geometry) });
+}

@@ -81,6 +81,14 @@ describe('buildHydrants', () => {
     assert.equal(stats.suffixed, 1);
   });
 
+  test('AOI 판정 함수를 받으면 그 밖의 시설을 창 밖으로 센다', () => {
+    const westOfJemulpo = ([lon]) => lon < 126.62;
+    const { hydrants, stats } = buildHydrants(page.items, westOfJemulpo);
+    assert.ok(hydrants.every((h) => westOfJemulpo(h.coord)));
+    assert.equal(hydrants.length + stats.dropped.outOfWindow, buildHydrants(page.items, () => true).hydrants.length);
+    assert.ok(stats.dropped.outOfWindow > 0);
+  });
+
   test('유형별 건수를 센다', () => {
     const { stats } = buildHydrants([row({ fcltyNo: 'a' }), row({ fcltyNo: 'b', fcltySeCode: '6 ' })], WINDOW);
     assert.deepEqual(stats.byType, { 소화전: 1, 비상소화장치: 1 });

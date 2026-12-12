@@ -1,11 +1,12 @@
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFile, mkdir, open, rm } from 'node:fs/promises';
+import { existsSync, createReadStream } from 'node:fs';
+import { join, dirname } from 'node:path';
 
 import { ROOT, readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { readShpRecords, groupRings, parsePrj, signedArea } from '../lib/shp.mjs';
 import { openDbf } from '../lib/dbf.mjs';
-import { createIdAssigner } from '../lib/points.mjs';
+import { createIdAssigner, insideTestOf } from '../lib/points.mjs';
+import { regionArea } from '../lib/region.mjs';
 import { tmInverse, tmForward, EPSG5186 } from '../../src/geo/tm.js';
 
 export const SHP_DIR = join(ROOT, 'maps', 'raw', 'manual', 'vworld-buildings');
@@ -48,6 +49,8 @@ export function buildingName(name, dong) {
   return `${name} ${dong}`;
 }
 
+export const addressDistrict = (address) => address?.split(' ')[1] || '(없음)';
+
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
 const round2 = (v) => Math.round(v * 100) / 100;
 
@@ -56,14 +59,14 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   const polys = groupRings(rec.rings).filter((p) => p[0].length >= 4);
   if (!polys.length) return { reason: 'emptyShape' };
 
-  const [w, s, e, n] = window;
+  const isInside = insideTestOf(window);
   let inside = 0;
   let total = 0;
   const toWgs = (ring) => ring.map((xy) => {
-    const [lon, lat] = tmInverse(xy, params);
+    const lonLat = tmInverse(xy, params);
     total++;
-    if (lon >= w && lon <= e && lat >= s && lat <= n) inside++;
-    return [round7(lon), round7(lat)];
+    if (isInside(lonLat)) inside++;
+    return [round7(lonLat[0]), round7(lonLat[1])];
   });
   const sized = polys.map((p) => ({ p, area: Math.abs(signedArea(p[0])) - p.slice(1).reduce((a, h) => a + Math.abs(signedArea(h)), 0) }));
   sized.sort((a, b) => b.area - a.area);
@@ -91,6 +94,47 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   return { building: b, areaFromShape, sigungu: v.A23, referenceDate: v.A22 };
 }
 
+const FLUSH_BYTES = 1 << 20;
+
+export async function createBuildingsWriter(outPath) {
+  await mkdir(dirname(outPath), { recursive: true });
+  const bodyPath = `${outPath}.body`;
+  const body = await open(bodyPath, 'w');
+  let count = 0;
+  let pending = [];
+  let pendingBytes = 0;
+  const flush = async () => {
+    if (!pending.length) return;
+    await body.write(pending.join(''));
+    pending = [];
+    pendingBytes = 0;
+  };
+  return {
+    async add(building) {
+      const text = `${count++ ? ',\n' : ''}${JSON.stringify(building)}`;
+      pending.push(text);
+      pendingBytes += text.length;
+      if (pendingBytes >= FLUSH_BYTES) await flush();
+    },
+    async finish(meta) {
+      await flush();
+      await body.close();
+      const out = await open(outPath, 'w');
+      let bytes = 0;
+      const write = async (chunk) => { bytes += (await out.write(chunk)).bytesWritten; };
+      try {
+        await write(`{"meta":${JSON.stringify(meta)},"buildings":[\n`);
+        for await (const chunk of createReadStream(bodyPath)) await write(chunk);
+        await write('\n]}\n');
+      } finally {
+        await out.close();
+        await rm(bodyPath, { force: true });
+      }
+      return bytes;
+    },
+  };
+}
+
 export async function processBuildings({ dir, region }) {
   const { missing } = checkShpSet(SHP_DIR, SHP_BASE);
   if (missing.length) throw new Error(`브이월드 SHP 파일이 없습니다: ${missing.join(', ')} (maps/raw/manual/README.md 참고)`);
@@ -101,24 +145,29 @@ export async function processBuildings({ dir, region }) {
   const win = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
 
   const filterBbox = tmFilterBbox(win.bbox, 100, params);
+  const area = await regionArea(region);
+  const outPath = join(dir, 'buildings.json');
+  const writer = await createBuildingsWriter(outPath);
   const dbf = await openDbf(join(SHP_DIR, `${SHP_BASE}.dbf`));
-  const buildings = [];
   const ids = createIdAssigner();
-  const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, bySigungu: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
+  const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, bySigungu: {}, byAddressDistrict: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
   const refDates = new Set();
   const started = Date.now();
   try {
     for await (const rec of readShpRecords(join(SHP_DIR, `${SHP_BASE}.shp`), { filterBbox })) {
       stats.candidates++;
       const row = await dbf.read(rec.index, FIELDS);
-      const r = buildBuilding(rec, row.values, { window: win.bbox, deleted: row.deleted, params });
+      const r = buildBuilding(rec, row.values, { window: area, deleted: row.deleted, params });
       if (r.reason) { stats.dropped[r.reason]++; continue; }
       const id = ids.assign(r.building.id, r.building.ring[0]);
       if (!id) { stats.dropped.duplicate++; continue; }
       r.building.id = id;
-      buildings.push(r.building);
+      await writer.add(r.building);
+      stats.kept++;
       stats.heightSource[r.building.heightSource] = (stats.heightSource[r.building.heightSource] ?? 0) + 1;
       stats.bySigungu[r.sigungu] = (stats.bySigungu[r.sigungu] ?? 0) + 1;
+      const district = addressDistrict(r.building.address);
+      stats.byAddressDistrict[district] = (stats.byAddressDistrict[district] ?? 0) + 1;
       if (r.areaFromShape) stats.areaFromShape++;
       if (r.building.holes) stats.withHoles++;
       if (r.building.parts) stats.multiPart++;
@@ -128,31 +177,29 @@ export async function processBuildings({ dir, region }) {
     await dbf.close();
   }
   stats.dropped.outOfWindow += stats.raw - stats.candidates;
-  stats.kept = buildings.length;
   stats.idSuffixed = ids.stats.suffixed;
   const elapsed_s = (Date.now() - started) / 1000;
 
   const referenceDate = [...refDates].sort().at(-1)?.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
   const meta = {
-    source: 'buildings', sourceName: entry.source, referenceDate, crs: 'EPSG:4326 (원본 EPSG:5186에서 변환)', generatedAt: nowKst(), count: buildings.length,
+    source: 'buildings', sourceName: entry.source, referenceDate, crs: 'EPSG:4326 (원본 EPSG:5186에서 변환)', generatedAt: nowKst(), count: stats.kept,
     heightRule: `A16 > 0이면 그대로, 아니면 지상층수 × ${FLOOR_HEIGHT_M} m, 그것도 없으면 ${DEFAULT_HEIGHT_M} m`,
-    coverageNote: '인천 SHP만 쓴다. 데이터 창의 시흥시(경기) 구역에는 건물이 없다.',
+    coverageNote: region.buildingsCoverageNote,
   };
-  const outPath = join(dir, 'buildings.json');
-  await mkdir(dir, { recursive: true });
-  await writeFile(outPath, `{"meta":${JSON.stringify(meta)},"buildings":[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]}\n`);
-  const bytes = (await stat(outPath)).size;
+  const bytes = await writer.finish(meta);
+  const maxRss_MiB = process.resourceUsage().maxRSS / 1024;
 
   await writeRegionRecord('buildings', region.id, { counts: stats, referenceDate, processedAt: nowKst() });
 
   const pct = (k) => `${k} ${stats.heightSource[k] ?? 0} (${(((stats.heightSource[k] ?? 0) / stats.kept) * 100).toFixed(1)}%)`;
   const summary = [
-    `원본 ${stats.raw}건 → bbox 후보 ${stats.candidates}건 → 데이터 창 안 ${stats.kept}건 (${elapsed_s.toFixed(1)}초, ${(bytes / 1024 / 1024).toFixed(1)} MiB)`,
+    `원본 ${stats.raw}건 → bbox 후보 ${stats.candidates}건 → 데이터 창 안 ${stats.kept}건 (${elapsed_s.toFixed(1)}초, ${(bytes / 1024 / 1024).toFixed(1)} MiB, 프로세스 최대 RSS ${maxRss_MiB.toFixed(0)} MiB)`,
     `버림: 창 밖 ${stats.dropped.outOfWindow}, 창 경계에 걸침 ${stats.dropped.straddlesWindow}, 삭제 표시 ${stats.dropped.deleted}, 빈 도형 ${stats.dropped.emptyShape}, 1 m² 미만 찌꺼기 도형 ${stats.dropped.degenerate}, 완전 중복 ${stats.dropped.duplicate}`,
     `높이 출처: ${['height', 'floors', 'default'].map(pct).join(', ')}`,
     `시군구별(A23): ${Object.entries(stats.bySigungu).sort().map(([k, c]) => `${k} ${c}`).join(', ')}`,
+    `주소의 구별: ${Object.entries(stats.byAddressDistrict).sort().map(([k, c]) => `${k} ${c}`).join(', ')}`,
     `면적을 외곽선으로 계산 ${stats.areaFromShape}건, 구멍 있음 ${stats.withHoles}건, 여러 부분 ${stats.multiPart}건, id 접미사 ${stats.idSuffixed}건`,
-    `데이터 기준일(A22): ${[...refDates].sort().join(', ')}. 시흥시(경기) 구역은 인천 SHP 범위 밖이라 건물이 비어 있다.`,
+    `데이터 기준일(A22): ${[...refDates].sort().join(', ')}. ${region.buildingsCoverageNote}`,
   ];
   await appendProcessLog('건물 정제', summary);
   return summary;

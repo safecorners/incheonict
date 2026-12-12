@@ -93,6 +93,22 @@ export function focusBbox({ focus, origin }) {
   return [w, s, e, n].map((v) => Math.round(v * 1e6) / 1e6);
 }
 
+const round6 = (v) => Math.round(v * 1e6) / 1e6;
+
+export function queryTiles([w, s, e, n], tiling) {
+  if (!tiling) return [{ name: '', bbox: [w, s, e, n] }];
+  const { rows, cols } = tiling;
+  const lonAt = (c) => (c === cols ? e : round6(w + ((e - w) * c) / cols));
+  const latAt = (r) => (r === rows ? s : round6(n - ((n - s) * r) / rows));
+  const tiles = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) tiles.push({ name: `r${r + 1}c${c + 1}`, bbox: [c === 0 ? w : lonAt(c), latAt(r + 1), lonAt(c + 1), r === 0 ? n : latAt(r)] });
+  }
+  return tiles;
+}
+
+const tiledName = (base, tile) => (tile.name ? `${base}-${tile.name}` : base);
+
 export function parseCollectArgs(args) {
   const opts = { onlyBoundary: false, viaVpn: false };
   for (let i = 0; i < args.length; i++) {
@@ -130,9 +146,13 @@ async function main(args) {
     console.log(`✓ 데이터 창: [${window.bbox.join(', ')}] (AOI + ${region.buffer_m} m)`);
 
     if (!onlyBoundary) {
-      results.roads = (await runQuery('roads', QUERIES.roads(window.bbox))).record;
-      for (const [name, query] of Object.entries(QUERIES.water(window.bbox))) {
-        results[name] = (await runQuery(name, query)).record;
+      for (const tile of queryTiles(window.bbox, region.osmTiles)) {
+        const roadsName = tiledName('roads', tile);
+        results[roadsName] = (await runQuery(roadsName, QUERIES.roads(tile.bbox))).record;
+        for (const [part, query] of Object.entries(QUERIES.water(tile.bbox))) {
+          const name = tiledName(part, tile);
+          results[name] = (await runQuery(name, query)).record;
+        }
       }
     }
   } catch (e) {
@@ -162,10 +182,12 @@ async function main(args) {
     rawFiles: all.map((r) => r.file),
     queries: {
       boundary: describe(results.boundary),
-      ...(results.roads ? {
-        roads: describe(results.roads),
+      ...(onlyBoundary ? {} : {
+        roads: region.osmTiles
+          ? Object.keys(results).filter((k) => k.startsWith('roads-')).map((k) => ({ tile: k.slice('roads-'.length), ...describe(results[k]) }))
+          : describe(results.roads),
         water: Object.keys(results).filter((k) => k.startsWith('water-')).map((k) => ({ part: k, ...describe(results[k]) })),
-      } : {}),
+      }),
     },
   };
   await writeManifestEntry({

@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createAoi } from '../src/geo/aoi.js';
+import { createAoi, aoiFromBoundary } from '../src/geo/aoi.js';
 import { pointInGeometry } from '../src/geo/polygon.js';
 
 const square = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -39,6 +39,13 @@ describe('createAoi (포함 중 하나 안 + 제외 어디에도 없음)', () =>
     });
     assert.equal(aoi.contains([1, 1]), false);
     assert.equal(aoi.contains([5, 5]), true);
+  });
+
+  test('aoiFromBoundary: 경계 파일의 geometry를 포함, exclude를 제외로 쓴다', () => {
+    const aoi = aoiFromBoundary({ geometry: polygon(square(0, 0, 10, 10)), exclude: [{ name: 'x', geometry: polygon(square(0, 0, 3, 3)) }] });
+    assert.equal(aoi.contains([1, 1]), false);
+    assert.equal(aoi.contains([5, 5]), true);
+    assert.equal(aoiFromBoundary({ geometry: polygon(square(0, 0, 10, 10)) }).contains([1, 1]), true);
   });
 
   test('포함 경계가 없으면 실패한다', () => {

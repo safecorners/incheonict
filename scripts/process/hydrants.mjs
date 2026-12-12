@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { ROOT, readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { parseStandardPage } from '../lib/datago-standard.mjs';
-import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
+import { text, insideTestOf, createIdAssigner } from '../lib/points.mjs';
+import { regionArea } from '../lib/region.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
 export const HYDRANT_TYPES = {
@@ -15,7 +16,8 @@ export const HYDRANT_TYPES = {
   6: { type: '비상소화장치' },
 };
 
-export function buildHydrants(items, bbox) {
+export function buildHydrants(items, area) {
+  const inside = insideTestOf(area);
   const stats = { raw: items.length, inWindow: 0, swapped: 0, suffixed: 0, byType: {}, dropped: { outOfWindow: 0, noCoord: 0, unknownType: 0, duplicate: 0 } };
   const hydrants = [];
   const ids = createIdAssigner();
@@ -26,7 +28,7 @@ export function buildHydrants(items, bbox) {
     const coord = normalizeLonLat(it.longitude, it.latitude);
     if (!coord) { stats.dropped.noCoord++; continue; }
     if (coord[0] !== Number(it.longitude)) stats.swapped++;
-    if (!inBbox(coord, bbox)) { stats.dropped.outOfWindow++; continue; }
+    if (!inside(coord)) { stats.dropped.outOfWindow++; continue; }
 
     const id = ids.assign(`${code}:${text(it.fcltyNo)}`, coord);
     if (!id) { stats.dropped.duplicate++; continue; }
@@ -66,9 +68,8 @@ export async function readStandardItems(entry) {
 export async function processHydrants({ dir, region }) {
   const entry = await readManifestEntry('hydrants');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 hydrants 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs hydrants를 실행하세요.');
-  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
-  const items = await readStandardItems(entry);
-  const { hydrants, stats } = buildHydrants(items, window.bbox);
+    const items = await readStandardItems(entry);
+  const { hydrants, stats } = buildHydrants(items, await regionArea(region));
   const referenceDates = [...new Set(items.map((i) => text(i.referenceDate)).filter(Boolean))].sort();
 
   const meta = { source: 'hydrants', sourceName: entry.source, referenceDate: referenceDates.at(-1), fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count: hydrants.length };

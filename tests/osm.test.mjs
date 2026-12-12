@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { assembleRings, buildBoundary, buildAoiBoundary, computeWindow, buildRoads, buildWater, clipLineToBbox, clipRingToBbox, parseOverpass, mergeOverpass } from '../scripts/process/osm.mjs';
+import { assembleRings, buildBoundary, buildAoiBoundary, computeWindow, buildRoads, buildWater, clipLineToBbox, clipRingToBbox, clipLineToArea, clipRingToArea, parseOverpass, mergeOverpass } from '../scripts/process/osm.mjs';
 import { pointInGeometry } from '../src/geo/polygon.js';
 import { ROOT } from '../scripts/lib/common.mjs';
 
@@ -219,6 +219,55 @@ describe('클리핑 함수', () => {
   });
 });
 
+describe('AOI 판정 함수로 자르기 (clipTo aoi)', () => {
+  const inWindow = ([lon, lat]) => lon >= WINDOW[0] && lon <= WINDOW[2] && lat >= WINDOW[1] && lat <= WINDOW[3];
+  const westOf = (lon0) => ([lon]) => lon < lon0;
+
+  test('buildRoads: 창과 같은 판정 함수를 주면 bbox를 줄 때와 결과가 같다', () => {
+    const byBbox = buildRoads(fixture.roads, WINDOW);
+    const byArea = buildRoads(fixture.roads, inWindow);
+    assert.deepEqual(byArea.roads, byBbox.roads);
+    assert.deepEqual(byArea.nodes, byBbox.nodes);
+  });
+
+  test('buildRoads: 경계를 넘는 way는 마지막 안쪽 노드에서 끊기고 모든 노드가 안이다', () => {
+    const inside = westOf(126.73);
+    const { roads, nodes } = buildRoads(fixture.roads, inside);
+    for (const r of roads) for (const id of r.nodes) assert.ok(inside(nodes[id]), `${r.id} 노드 ${id}`);
+    assert.ok(roads.length > 0);
+  });
+
+  test('buildRoads: 버린 노드 수(밖 노드)를 사유별로 센다', () => {
+    const all = buildRoads(fixture.roads, () => true).stats;
+    const half = buildRoads(fixture.roads, westOf(126.73)).stats;
+    assert.equal(all.dropped.outsideNodes, 0);
+    assert.ok(half.dropped.outsideNodes > 0);
+  });
+
+  test('clipLineToArea: 밖 꼭짓점을 빼고 안쪽 연속 구간(2점 이상)만 남긴다', () => {
+    const line = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]];
+    const inside = ([x]) => x !== 2 && x !== 5;
+    assert.deepEqual(clipLineToArea(line, inside), [[[0, 0], [1, 0]], [[3, 0], [4, 0]]]);
+  });
+
+  test('clipRingToArea: 안 꼭짓점만 남겨 다시 닫고, 3개 미만이면 null', () => {
+    const ring = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
+    assert.equal(clipRingToArea(ring, ([x]) => x < 3), null);
+    assert.deepEqual(clipRingToArea(ring, ([x, y]) => !(x === 4 && y === 4)), [[0, 0], [4, 0], [0, 4], [0, 0]]);
+    assert.deepEqual(clipRingToArea(ring, () => true), ring);
+  });
+
+  test('buildWater: 판정 함수를 주면 모든 좌표가 안이고, 꼭짓점을 잃은 면 수를 센다', () => {
+    const inside = westOf(126.73);
+    const { features, stats } = buildWater(fixture.water, inside);
+    for (const f of features) {
+      const coords = f.type === 'LineString' ? f.coordinates : f.coordinates.flat();
+      for (const p of coords) assert.ok(inside(p), `${f.id} ${p}`);
+    }
+    assert.equal(typeof stats.trimmedPolygons, 'number');
+  });
+});
+
 const processed = (name) => join(ROOT, 'maps', 'processed', 'namdong', name);
 const haveProcessed = existsSync(processed('boundary.json')) && existsSync(processed('roads.json'));
 
@@ -249,7 +298,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -271,6 +320,22 @@ describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
     const region = await loadRegion('namdong');
     const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8'));
     assert.deepEqual(focusBbox(region), win.focus.bbox);
+  });
+});
+
+describe('queryTiles (큰 데이터 창을 나눠 질의)', () => {
+  test('osmTiles가 없으면 이름 없는 타일 하나(창 그대로, V1 쿼리·캐시 유지)', () => {
+    assert.deepEqual(queryTiles([0, 0, 1, 1], undefined), [{ name: '', bbox: [0, 0, 1, 1] }]);
+  });
+
+  test('rows×cols로 나누고 이웃 타일과 경계를 같은 값으로 공유한다', () => {
+    const tiles = queryTiles([126.5, 37.3, 126.8, 37.6], { rows: 3, cols: 3 });
+    assert.equal(tiles.length, 9);
+    assert.deepEqual(tiles.map((t) => t.name), ['r1c1', 'r1c2', 'r1c3', 'r2c1', 'r2c2', 'r2c3', 'r3c1', 'r3c2', 'r3c3']);
+    const byName = Object.fromEntries(tiles.map((t) => [t.name, t.bbox]));
+    assert.equal(byName.r1c1[2], byName.r1c2[0]);
+    assert.equal(byName.r1c1[1], byName.r2c1[3]);
+    assert.deepEqual([byName.r3c1[0], byName.r3c1[1], byName.r1c3[2], byName.r1c3[3]], [126.5, 37.3, 126.8, 37.6]);
   });
 });
 

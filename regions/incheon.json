@@ -16,8 +16,10 @@
     "exclude": [{ "name": "영종구", "adminLevel": 6 }]
   },
   "clipTo": "aoi",
+  "osmTiles": { "rows": 3, "cols": 3 },
   "buffer_m": 0,
   "origin": { "lon": 126.66, "lat": 37.485 },
   "focus": { "name": "인천광역시청", "center": [126.7052, 37.4563], "size_m": [2000, 1500] },
+  "buildingsCoverageNote": "인천 SHP를 좌표로 거른다. AOI(인천 − 강화 − 옹진 − 영종) 안에 꼭짓점이 모두 든 건물만 남긴다.",
   "output": "incheon-map.html"
 }

@@ -1,14 +1,16 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
-import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
+import { text, insideTestOf, createIdAssigner } from '../lib/points.mjs';
 import { readStandardItems } from './hydrants.mjs';
+import { regionArea } from '../lib/region.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
 export const DEFAULT_RADIUS_M = 300;
 
-export function buildSchoolzones(items, bbox) {
+export function buildSchoolzones(items, area) {
+  const inside = insideTestOf(area);
   const stats = { raw: items.length, inWindow: 0, swapped: 0, suffixed: 0, byKind: {}, dropped: { outOfWindow: 0, noCoord: 0, duplicate: 0 } };
   const ids = createIdAssigner();
   const zones = [];
@@ -16,7 +18,7 @@ export function buildSchoolzones(items, bbox) {
     const coord = normalizeLonLat(it.longitude, it.latitude);
     if (!coord) { stats.dropped.noCoord++; continue; }
     if (coord[0] !== Number(it.longitude)) stats.swapped++;
-    if (!inBbox(coord, bbox)) { stats.dropped.outOfWindow++; continue; }
+    if (!inside(coord)) { stats.dropped.outOfWindow++; continue; }
     const facility = text(it.trgetFcltyNm);
     const id = ids.assign(`${text(it.insttCode)}:${facility}`, coord);
     if (!id) { stats.dropped.duplicate++; continue; }
@@ -49,9 +51,8 @@ export function buildSchoolzones(items, bbox) {
 export async function processSchoolzones({ dir, region }) {
   const entry = await readManifestEntry('schoolzones');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 schoolzones 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs schoolzones를 실행하세요.');
-  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
-  const items = await readStandardItems(entry);
-  const { zones, stats } = buildSchoolzones(items, window.bbox);
+    const items = await readStandardItems(entry);
+  const { zones, stats } = buildSchoolzones(items, await regionArea(region));
   const referenceDates = [...new Set(zones.map((z) => z.referenceDate).filter(Boolean))].sort();
   const byInstitution = zones.reduce((m, z) => ((m[z.institution] = (m[z.institution] ?? 0) + 1), m), {});
 

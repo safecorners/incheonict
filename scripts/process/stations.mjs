@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { ROOT, readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { parseOdcloudPage } from '../lib/datago-odcloud.mjs';
-import { text, inBbox } from '../lib/points.mjs';
+import { text, insideTestOf } from '../lib/points.mjs';
+import { regionArea } from '../lib/region.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
 export function parseStationName(name) {
@@ -107,7 +108,8 @@ function fromCentersRow(c, stats) {
   };
 }
 
-export function buildStations({ stations: stationRows, centers: centerRows }, bbox) {
+export function buildStations({ stations: stationRows, centers: centerRows }, area) {
+  const inside = insideTestOf(area);
   const stats = {
     raw: { stations: stationRows.length, stationsIncheon: 0, centers: centerRows.length },
     swappedCoord: { stations: 0, centers: 0 },
@@ -156,7 +158,7 @@ export function buildStations({ stations: stationRows, centers: centerRows }, bb
     const coordSource = c?.coord ? 'centers' : s?.coord ? 'stations' : null;
     if (!coordSource) { stats.dropped.noCoord++; continue; }
     const coord = coordSource === 'centers' ? c.coord : s.coord;
-    if (!inBbox(coord, bbox)) { stats.dropped.outOfWindow++; continue; }
+    if (!inside(coord)) { stats.dropped.outOfWindow++; continue; }
 
     const out = { id: `${base.kind}:${base.short}`, name, kind: base.kind, parent: c?.parent ?? s.parent };
     const aliases = [...new Set([...(s?.aliases ?? []), ...(s && c && s.short !== c.short ? [s.short] : [])])];
@@ -191,8 +193,7 @@ export async function processStations({ dir, region }) {
   const sEntry = await readManifestEntry('stations');
   const cEntry = await readManifestEntry('centers');
   if (!sEntry?.rawFiles?.length || !cEntry?.rawFiles?.length) throw new Error('manifest에 stations·centers 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs stations centers를 실행하세요.');
-  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
-  const { stations, stats } = buildStations({ stations: await readOdcloudItems(sEntry), centers: await readOdcloudItems(cEntry) }, window.bbox);
+  const { stations, stats } = buildStations({ stations: await readOdcloudItems(sEntry), centers: await readOdcloudItems(cEntry) }, await regionArea(region));
 
   const meta = {
     source: 'stations', sourceName: `${sEntry.source} + ${cEntry.source}`,

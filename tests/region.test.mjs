@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
 import { ROOT } from '../scripts/lib/common.mjs';
-import { loadRegion, parseRegionArgs, processedDir, outputPath, DEFAULT_REGION } from '../scripts/lib/region.mjs';
+import { loadRegion, parseRegionArgs, processedDir, outputPath, regionArea, DEFAULT_REGION } from '../scripts/lib/region.mjs';
+import { readFileSync, existsSync } from 'node:fs';
 
 describe('지역 설정', () => {
   test('namdong 설정에 V1 고정값(원점, 경계 이름, 버퍼, 초점, 출력 이름)이 그대로 있다', async () => {
@@ -65,5 +66,20 @@ describe('--region 인자', () => {
 
   test('값이 빠지면 실패한다', () => {
     assert.throws(() => parseRegionArgs(['--region']), /--region 뒤에 지역 이름/);
+  });
+});
+
+describe('regionArea (정제가 자르는 범위)', () => {
+  test('clipTo가 없으면 window.json의 bbox(V1 직사각형 창)다', async () => {
+    const r = await loadRegion('namdong');
+    const win = JSON.parse(readFileSync(join(processedDir(r), 'window.json'), 'utf8'));
+    assert.deepEqual(await regionArea(r), win.bbox);
+  });
+
+  test('clipTo aoi면 boundary.json으로 만든 AOI 판정 함수다', { skip: !existsSync(join(ROOT, 'maps', 'processed', 'incheon', 'boundary.json')) && '정제 결과 없음' }, async () => {
+    const inside = await regionArea(await loadRegion('incheon'));
+    assert.equal(typeof inside, 'function');
+    assert.equal(inside([126.7313, 37.4475]), true);
+    assert.equal(inside([126.4407, 37.4602]), false);
   });
 });

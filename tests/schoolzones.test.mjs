@@ -30,6 +30,12 @@ describe('buildSchoolzones', () => {
     assert.equal('cctv' in zones[1], false);
   });
 
+  test('AOI 판정 함수를 받으면 그 밖의 구역을 창 밖으로 센다', () => {
+    const { zones, stats } = buildSchoolzones([row({}), row({ trgetFcltyNm: 'east', longitude: '126.79' })], ([lon]) => lon < 126.78);
+    assert.deepEqual(zones.map((z) => z.facility), [ROW.trgetFcltyNm.trim()]);
+    assert.equal(stats.dropped.outOfWindow, 1);
+  });
+
   test('창 밖, 좌표 없음은 사유별로 버린다', () => {
     const { zones, stats } = buildSchoolzones([row({}), row({ trgetFcltyNm: 'far', latitude: '34.76', longitude: '127.67' }), row({ trgetFcltyNm: 'none', latitude: '', longitude: '' })], WINDOW);
     assert.equal(zones.length, 1);

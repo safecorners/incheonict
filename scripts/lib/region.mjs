@@ -2,6 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ROOT } from './common.mjs';
+import { aoiFromBoundary } from '../../src/geo/aoi.js';
 
 const REGIONS_DIR = join(ROOT, 'regions');
 export const DEFAULT_REGION = 'namdong';
@@ -31,4 +32,11 @@ export function parseRegionArgs(args) {
     } else rest.push(a);
   }
   return { region, rest };
+}
+
+const readProcessed = async (region, name) => JSON.parse(await readFile(join(processedDir(region), name), 'utf8'));
+
+export async function regionArea(region) {
+  if (region.clipTo === 'aoi') return aoiFromBoundary(await readProcessed(region, 'boundary.json')).contains;
+  return (await readProcessed(region, 'window.json')).bbox;
 }

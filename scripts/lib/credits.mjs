@@ -15,7 +15,7 @@ const TEXT = {
     source: '© OpenStreetMap contributors (ODbL), Overpass API',
     referenceDate: (e) => {
       const q = e.queries ?? {};
-      const bases = [q.boundary?.osmBase, q.roads?.osmBase, ...(q.water ?? []).map((w) => w.osmBase)].filter(Boolean).sort();
+      const bases = [q.boundary, ...[q.roads ?? []].flat(), ...(q.water ?? [])].map((part) => part?.osmBase).filter(Boolean).sort();
       return day(bases.at(-1));
     },
   },

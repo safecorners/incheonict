@@ -192,6 +192,34 @@
             "2024-02-07"
           ],
           "processedAt": "2026-12-13T00:33:34+09:00"
+        },
+        "incheon": {
+          "counts": {
+            "raw": 11877,
+            "byQuery": {
+              "incheon": 10848,
+              "siheung": 1029
+            },
+            "inWindow": 9414,
+            "byType": {
+              "소화전": 8759,
+              "저수조": 134,
+              "급수탑": 146,
+              "비상소화장치": 375
+            },
+            "swappedCoord": 0,
+            "idSuffixed": 3,
+            "dropped": {
+              "outOfWindow": 2463,
+              "noCoord": 0,
+              "unknownType": 0,
+              "duplicate": 0
+            }
+          },
+          "referenceDates": [
+            "2024-02-07"
+          ],
+          "processedAt": "2026-12-13T00:45:45+09:00"
         }
       }
     },
@@ -272,6 +300,50 @@
             "2026-10-31"
           ],
           "processedAt": "2026-12-13T00:33:34+09:00"
+        },
+        "incheon": {
+          "counts": {
+            "raw": 14613,
+            "inWindow": 531,
+            "byKind": {
+              "초등학교": 211,
+              "유치원": 129,
+              "어린이집": 168,
+              "특수학교": 8,
+              "학원": 11,
+              "대안교육기관": 1,
+              "국제학교": 2,
+              "외국인학교": 1
+            },
+            "byInstitution": {
+              "인천광역시 계양구청": 64,
+              "인천광역시 연수구청": 71,
+              "경기도 김포시청": 1,
+              "인천광역시 부평구": 91,
+              "인천광역시 남동구": 103,
+              "인천광역시 미추홀구청": 82,
+              "인천광역시 제물포구청": 32,
+              "인천광역시 서해구": 87
+            },
+            "swappedCoord": 0,
+            "idSuffixed": 0,
+            "dropped": {
+              "outOfWindow": 14081,
+              "noCoord": 0,
+              "duplicate": 1
+            }
+          },
+          "referenceDates": [
+            "2025-05-01",
+            "2026-05-12",
+            "2026-05-28",
+            "2026-07-09",
+            "2026-08-24",
+            "2026-09-05",
+            "2026-09-08",
+            "2026-10-31"
+          ],
+          "processedAt": "2026-12-13T00:45:45+09:00"
         }
       }
     },
@@ -324,6 +396,37 @@
             "nameFixes": 1
           },
           "processedAt": "2026-12-13T00:33:34+09:00"
+        },
+        "incheon": {
+          "counts": {
+            "raw": 1216,
+            "incheon": 57,
+            "inWindow": 53,
+            "byKind": {
+              "안전센터": 44,
+              "소방서": 9
+            },
+            "swappedCoord": {
+              "stations": 57,
+              "centers": 7
+            },
+            "coordSource": {
+              "centers": 27,
+              "stations": 26
+            },
+            "matched": {
+              "name": 30,
+              "address": 3
+            },
+            "dropped": {
+              "otherRegion": 1159,
+              "otherUnit": 16,
+              "noCoord": 0,
+              "outOfWindow": 12
+            },
+            "nameFixes": 1
+          },
+          "processedAt": "2026-12-13T00:45:45+09:00"
         }
       }
     },
@@ -354,6 +457,16 @@
             "unmatched": 8
           },
           "processedAt": "2026-12-13T00:33:34+09:00"
+        },
+        "incheon": {
+          "counts": {
+            "raw": 57,
+            "swappedCoord": 7,
+            "noCoord": 7,
+            "otherUnits": 16,
+            "unmatched": 8
+          },
+          "processedAt": "2026-12-13T00:45:45+09:00"
         }
       }
     },
@@ -431,7 +544,56 @@
             }
           },
           "referenceDate": "2026-12-06",
-          "processedAt": "2026-12-13T00:33:37+09:00"
+          "processedAt": "2026-12-13T00:42:02+09:00"
+        },
+        "incheon": {
+          "counts": {
+            "raw": 310214,
+            "candidates": 236322,
+            "kept": 214581,
+            "heightSource": {
+              "height": 87608,
+              "default": 73626,
+              "floors": 53347
+            },
+            "bySigungu": {
+              "28125": 11882,
+              "28140": 214,
+              "28155": 12809,
+              "28177": 38288,
+              "28185": 17988,
+              "28200": 27094,
+              "28237": 32851,
+              "28245": 16319,
+              "28275": 31027,
+              "28290": 26109
+            },
+            "byAddressDistrict": {
+              "제물포구": 24688,
+              "(없음)": 217,
+              "미추홀구": 38288,
+              "연수구": 17988,
+              "남동구": 27094,
+              "부평구": 32851,
+              "계양구": 16319,
+              "서해구": 31027,
+              "검단구": 26109
+            },
+            "areaFromShape": 74397,
+            "withHoles": 48,
+            "multiPart": 0,
+            "idSuffixed": 13,
+            "dropped": {
+              "outOfWindow": 79685,
+              "straddlesWindow": 54,
+              "deleted": 0,
+              "emptyShape": 0,
+              "degenerate": 1870,
+              "duplicate": 14024
+            }
+          },
+          "referenceDate": "2026-12-06",
+          "processedAt": "2026-12-13T00:45:35+09:00"
         }
       }
     },
@@ -473,5 +635,5 @@
       "rawFiles": []
     }
   ],
-  "updatedAt": "2026-12-13T00:36:34+09:00"
+  "updatedAt": "2026-12-13T00:45:45+09:00"
 }

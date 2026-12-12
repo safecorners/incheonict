@@ -1,9 +1,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet } from '../scripts/process/buildings.mjs';
+import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet, createBuildingsWriter, addressDistrict } from '../scripts/process/buildings.mjs';
+import { aoiFromBoundary } from '../src/geo/aoi.js';
 import { openDbf } from '../scripts/lib/dbf.mjs';
 import { ROOT } from '../scripts/lib/common.mjs';
 import { wgs84ToEpsg5186, epsg5186ToWgs84 } from '../src/geo/tm.js';
@@ -83,9 +86,56 @@ describe('buildBuilding', () => {
     assert.equal(buildBuilding(rec(), VALUES, { window: WINDOW, deleted: true }).reason, 'deleted');
   });
 
+  test('창 대신 AOI 판정 함수를 받으면 꼭짓점이 모두 안일 때만 남기고, 일부만 안이면 경계에 걸침으로 버린다', () => {
+    const westOfMiddle = ([lon]) => lon < 126.70505;
+    assert.ok(buildBuilding(rec(), VALUES, { window: () => true }).building);
+    assert.equal(buildBuilding(rec(), VALUES, { window: () => false }).reason, 'outOfWindow');
+    assert.equal(buildBuilding(rec(), VALUES, { window: westOfMiddle }).reason, 'straddlesWindow');
+  });
+
   test('외곽선 면적이 1 m² 미만인 찌꺼기 도형은 degenerate로 버린다', () => {
     const sliver = [[X, Y], [X + 0.2, Y + 0.05], [X + 0.3, Y], [X, Y]].reverse();
     assert.equal(build({ A12: 0 }, [sliver]).reason, 'degenerate');
+  });
+});
+
+describe('createBuildingsWriter (결과를 모아 두지 않고 흘려 쓴다)', () => {
+  const legacyFormat = (meta, buildings) => `{"meta":${JSON.stringify(meta)},"buildings":[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]}\n`;
+
+  test('V1이 한 번에 쓰던 것과 바이트 단위로 같은 파일을 만든다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
+    const buildings = [{ id: 'a', ring: [[1, 2]] }, { id: 'b', name: '한글' }, { id: 'c' }];
+    const writer = await createBuildingsWriter(join(dir, 'out.json'));
+    for (const b of buildings) await writer.add(b);
+    await writer.finish({ count: 3, source: 'buildings' });
+    assert.equal(await readFile(join(dir, 'out.json'), 'utf8'), legacyFormat({ count: 3, source: 'buildings' }, buildings));
+  });
+
+  test('건물이 없어도 같은 형식이고 임시 파일을 남기지 않는다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
+    const writer = await createBuildingsWriter(join(dir, 'out.json'));
+    await writer.finish({ count: 0 });
+    assert.equal(await readFile(join(dir, 'out.json'), 'utf8'), legacyFormat({ count: 0 }, []));
+    assert.equal(existsSync(join(dir, 'out.json.body')), false);
+  });
+
+  test('쓴 바이트 수를 돌려준다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
+    const writer = await createBuildingsWriter(join(dir, 'out.json'));
+    await writer.add({ id: 'x' });
+    const bytes = await writer.finish({ count: 1 });
+    assert.equal(bytes, Buffer.byteLength(legacyFormat({ count: 1 }, [{ id: 'x' }])));
+  });
+});
+
+describe('addressDistrict (주소의 시군구 이름)', () => {
+  test('법정동 주소의 두 번째 낱말이다', () => {
+    assert.equal(addressDistrict('인천광역시 제물포구 송림동 12-3'), '제물포구');
+  });
+
+  test('주소가 없거나 시군구가 없으면 (없음)', () => {
+    assert.equal(addressDistrict(undefined), '(없음)');
+    assert.equal(addressDistrict('인천광역시'), '(없음)');
   });
 });
 
@@ -183,5 +233,35 @@ describe('processed/buildings.json 계약', { skip: !existsSync(PROCESSED) && '�
     } finally {
       await dbf.close();
     }
+  });
+});
+
+const INCHEON = join(ROOT, 'maps', 'processed', 'incheon');
+describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync(join(INCHEON, 'buildings.json')) && '정제 결과 없음' }, () => {
+  const data = JSON.parse(readFileSync(join(INCHEON, 'buildings.json'), 'utf8'));
+  const boundary = JSON.parse(readFileSync(join(INCHEON, 'boundary.json'), 'utf8'));
+
+  test('모든 꼭짓점이 AOI 안이다', () => {
+    const inside = aoiFromBoundary(boundary).contains;
+    for (const b of data.buildings) {
+      for (const ring of [b.ring, ...(b.holes ?? []), ...(b.parts ?? []).flat()]) {
+        for (const p of ring) assert.ok(inside(p), `${b.id} ${p}`);
+      }
+    }
+  });
+
+  test('영종구·강화군·옹진군 주소의 건물은 0건이고, 포함한 8개 구는 모두 있다', () => {
+    const byDistrict = {};
+    for (const b of data.buildings) byDistrict[addressDistrict(b.address)] = (byDistrict[addressDistrict(b.address)] ?? 0) + 1;
+    for (const excluded of ['영종구', '강화군', '옹진군']) assert.equal(byDistrict[excluded], undefined, excluded);
+    for (const d of boundary.districts) assert.ok(byDistrict[d.name] > 0, d.name);
+  });
+
+  test('id가 유일하고 manifest 인천 기록의 건수·주소 구별 건수와 같다', () => {
+    assert.equal(new Set(data.buildings.map((b) => b.id)).size, data.buildings.length);
+    const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings').regions.incheon;
+    assert.equal(entry.counts.kept, data.buildings.length);
+    assert.equal(data.meta.count, data.buildings.length);
+    assert.equal(Object.values(entry.counts.byAddressDistrict).reduce((a, n) => a + n, 0), data.buildings.length);
   });
 });

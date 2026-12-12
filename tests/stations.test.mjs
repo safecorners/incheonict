@@ -108,6 +108,16 @@ describe('buildStations', () => {
     assert.equal(stats.swappedCoord.centers, 1);
   });
 
+  test('AOI 판정 함수를 받으면 그 밖의 센터를 창 밖으로 센다', () => {
+    const rows = {
+      stations: [S('공단소방서-공단_고잔-119 안전센터', '119안전센터', '37.4081309', '126.6930221', '인천광역시 남동구 남동서로 208(고잔동)', '032-723-5512')],
+      centers: [C('인천공단소방서', '119안전센터', '고잔119안전센터', '37.4081250', '126.6930690', '남동서로208', '633', 10, '펌프차,물탱크차,구급차')],
+    };
+    const { stations, stats } = buildStations(rows, ([lon]) => lon > 126.7);
+    assert.equal(stations.length, 0);
+    assert.equal(stats.dropped.outOfWindow, 1);
+  });
+
   test('이름이 바뀐 센터는 주소로 결합한다 (부평 → 부흥, 부평대로 8)', () => {
     const { stations } = buildStations({
       stations: [S('부평소방서_인천-부평-119 안전센터', '119안전센터', '37.4921796', '126.7234499', '인천광역시 부평구 부평대로 8')],
