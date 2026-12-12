@@ -1,4 +1,4 @@
-// 결과물 검증: 크기, 외부 호스트, 인증키 문자열, 외부 fetch(, 레이어별 바이트.
+// 결과물 검증: 크기, 외부 호스트, 인증키 문자열, 외부 fetch(, 깨진 글자(U+FFFD), 레이어별 바이트.
 //   node scripts/verify.mjs dist/namdong-map.html [--no-repo-files]
 // --no-repo-files를 주지 않으면 maps/manifest.json과 docs/process-log.md에서도 키 문자열을 찾는다.
 import { readFile } from 'node:fs/promises';
@@ -45,6 +45,8 @@ export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {
   if (offPath.length) problems.push(`jsdelivr는 /npm/ 경로만 쓸 수 있습니다: ${[...new Set(offPath.map((u) => u.path))].join(', ')}`);
 
   if (/\bfetch\(\s*["'`](?:https?:)?\/\//.test(html)) problems.push('외부 URL로 가는 fetch( 호출이 있습니다');
+  const broken = (html.match(/\uFFFD/g) ?? []).length;
+  if (broken) problems.push(`깨진 글자(U+FFFD)가 ${broken}개 있습니다. 아티팩트 게시가 거부됩니다`);
 
   for (const { name, forms } of secretForms(env)) {
     if (forms.some((f) => html.includes(f))) problems.push(`인증키 문자열 발견: ${name}`);

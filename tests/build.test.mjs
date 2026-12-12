@@ -123,3 +123,20 @@ describe('budgetLines', () => {
     assert.match(budgetLines({ x: 5 }, 4).at(-1), /초과/);
   });
 });
+
+import { markBrokenText } from '../scripts/build.mjs';
+
+describe('markBrokenText (원본에서 깨진 글자)', () => {
+  test('U+FFFD 연속은 «(글자 깨짐)» 한 번으로 바꾸고, 바꾼 곳 수를 센다', () => {
+    const { text, count } = markBrokenText(JSON.stringify({ a: '나드리헤어��', b: '인천스크�N 정문', c: '정상' }));
+    assert.equal(count, 2);
+    assert.ok(!text.includes('�'));
+    assert.deepEqual(JSON.parse(text), { a: '나드리헤어(글자 깨짐)', b: '인천스크(글자 깨짐)N 정문', c: '정상' });
+  });
+
+  test('jsonScript 결과에는 U+FFFD가 남지 않는다', () => {
+    const html = jsonScript('data-x', { s: 'a�b' });
+    assert.ok(!html.includes('�'));
+    assert.match(html, /a\(글자 깨짐\)b/);
+  });
+});
