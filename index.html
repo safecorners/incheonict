@@ -16,7 +16,10 @@
   }
 }
 </script>
-<meta name="build" content="{&quot;commit&quot;:&quot;2b6de2855011a308b94d2d16a5999e87c4af0f64&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;namdong&quot;}">
+<!-- three.module.js가 three.core.js를 import해서, 미리 받지 않으면 둘째 파일 요청이 첫째 파일을 받은 뒤로 밀린다 -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
+<meta name="build" content="{&quot;commit&quot;:&quot;606ed43d996a6d05f2cd391f4bac4026f3ce8b51&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;namdong&quot;}">
 <script>// 데이터 블록 도착 신호. 빌드가 블록마다 바로 뒤에 classic 스크립트 `__feed.push(id)`를 붙인다.
 // 이 파일은 빌드가 `export`를 떼고 부트스트랩(classic 스크립트)에 그대로 넣으므로 import 없이 쓴다.
 // expect: { 블록 id: 바이트 } — 빌드가 넣은 블록과 그 크기. 진행률은 받은 블록 바이트 / 합이다.
