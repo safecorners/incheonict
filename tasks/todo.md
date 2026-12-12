@@ -274,13 +274,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 디코딩한 외곽선을 three.js `ShapeUtils`로 삼각분할해 돌출하고, 병합 `BufferGeometry` 1~2개로 만든다. 흰 매트 재질과 방향광으로 음영을 넣는다. 삼각형 범위 → 건물 id 표로 피킹해 정보 카드(용도, 층수, 높이, 주소, 건물명)를 띄우고 토글을 연결한다.
 
 **Acceptance criteria:**
-- [ ] 패널 건물 개수가 축소 적용 후 `buildings.json` 건수와 같다.
-- [ ] 클릭한 건물 5개의 카드가 원본과 일치한다.
-- [ ] 건물 레이어 draw call이 2회 이하다 (`renderer.info`).
+- [x] 패널 건물 개수가 축소 적용 후 `buildings.json` 건수와 같다.
+- [x] 클릭한 건물 5개의 카드가 원본과 일치한다.
+- [x] 건물 레이어 draw call이 2회 이하다 (`renderer.info`).
 
 **Verification:**
-- [ ] `node scripts/build.mjs`
-- [ ] 브라우저 클릭 확인, 스크린샷
+- [x] `node scripts/build.mjs`
+- [x] 브라우저 클릭 확인, 스크린샷
 
 **Dependencies:** Task 7, Task 13
 **Files:** `src/layers/buildings.js`, `src/app.js`

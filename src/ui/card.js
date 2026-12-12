@@ -1,6 +1,7 @@
 // 정보 카드: 레이어의 pick()이 돌려준 { kind, title, rows }를 보여 준다.
 // 마우스를 올리면 잠깐(고정 안 됨), 클릭하면 고정해서 띄운다. 값은 textContent로만 넣는다.
-export function createInfoCard(root) {
+// onHide: 카드가 닫힐 때(닫기 버튼, Esc 포함) 지도 위 선택 표시도 함께 지우기 위함
+export function createInfoCard(root, { onHide = () => {} } = {}) {
   let pinned = false;
   let current = null;
 
@@ -46,6 +47,7 @@ export function createInfoCard(root) {
     current = null;
     root.hidden = true;
     root.classList.remove('pinned');
+    onHide();
   }
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(true); });

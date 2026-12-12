@@ -45,6 +45,14 @@ export function tmFilterBbox([w, s, e, n], margin_m = 100, params = EPSG5186) {
   return [Math.min(...xs) - margin_m, Math.min(...ys) - margin_m, Math.max(...xs) + margin_m, Math.max(...ys) + margin_m];
 }
 
+// 건물명(A24) + 건물동명(A25). 원본에는 둘이 같거나(예: '리더스타워 A동' 두 번) 한쪽이 다른 쪽을 품는 경우가 있다.
+export function buildingName(name, dong) {
+  if (!name || !dong) return name || dong || '';
+  if (dong.includes(name)) return dong;
+  if (name.includes(dong)) return name;
+  return `${name} ${dong}`;
+}
+
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
 const round2 = (v) => Math.round(v * 100) / 100;
 
@@ -81,7 +89,7 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   if (v.A26 > 0) b.floors = v.A26;
   if (v.A9) b.use = v.A9;
   if (v.A4) b.address = [v.A4, v.A6 === '2' ? '산' : '', v.A5].filter(Boolean).join(' ');
-  const name = [v.A24, v.A25].filter(Boolean).join(' ');
+  const name = buildingName(v.A24, v.A25);
   if (name) b.name = name;
   const areaFromShape = !(v.A12 > 0);
   b.area_m2 = areaFromShape ? round2(shapeArea) : v.A12;

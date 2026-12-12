@@ -1,0 +1,139 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+
+// decodeBuildings와 같은 모양의 작은 입력. 로컬 좌표 xz(m), z는 남쪽이 +.
+function decoded(buildings) {
+  const xz = [];
+  const ringVert = [0];
+  const polyRing = [0];
+  const buildingPoly = [0];
+  for (const polys of buildings.map((b) => b.polys)) {
+    for (const rings of polys) {
+      for (const ring of rings) { for (const [x, z] of ring) xz.push(x, z); ringVert.push(xz.length / 2); }
+      polyRing.push(ringVert.length - 1);
+    }
+    buildingPoly.push(polyRing.length - 1);
+  }
+  return { count: buildings.length, xz: Float64Array.from(xz), heights: Float32Array.from(buildings.map((b) => b.h)), ringVert, polyRing, buildingPoly };
+}
+
+// 볼록 다각형 부채꼴 삼각분할 (THREE.ShapeUtils.triangulateShape 자리). 구멍은 무시한다.
+const fan = (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]);
+
+const square = (x, z, s) => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]];
+
+function triNormal(g, t) {
+  const p = (k) => { const i = g.indices[3 * t + k]; return [g.positions[3 * i], g.positions[3 * i + 1], g.positions[3 * i + 2]]; };
+  const [a, b, c] = [p(0), p(1), p(2)];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+}
+
+describe('buildExtrusion', () => {
+  const g = buildExtrusion(decoded([{ polys: [[square(0, 0, 10)]], h: 12 }, { polys: [[square(100, 0, 10).reverse()]], h: 3 }]), fan);
+
+  test('꼭짓점마다 바닥·지붕 정점 2개, 변마다 벽 삼각형 2개, 지붕은 삼각분할', () => {
+    assert.equal(g.positions.length, 2 * 8 * 3);
+    assert.deepEqual([...g.triStart], [0, 10, 20]); // 벽 8 + 지붕 2
+    assert.equal(g.indices.length, 20 * 3);
+  });
+
+  test('지붕은 건물 높이에 있고 위를 향한다', () => {
+    const roofTri = 8; // 첫 건물의 벽 8개 다음
+    for (let k = 0; k < 3; k++) assert.equal(g.positions[3 * g.indices[3 * roofTri + k] + 1], 12);
+    assert.ok(triNormal(g, roofTri)[1] > 0);
+    assert.ok(triNormal(g, 18)[1] > 0, '링 방향이 반대인 건물도 지붕이 위를 향한다');
+  });
+
+  test('벽은 링 방향과 관계없이 바깥을 향한다', () => {
+    for (const [t, center] of [[0, [5, 5]], [10, [105, 5]]]) {
+      const i = g.indices[3 * t];
+      const n = triNormal(g, t);
+      const out = [g.positions[3 * i] - center[0], g.positions[3 * i + 2] - center[1]];
+      assert.ok(n[0] * out[0] + n[2] * out[1] > 0, `삼각형 ${t}`);
+      assert.equal(Math.abs(n[1]) < 1e-9, true);
+    }
+  });
+
+  test('벽 아래쪽은 어둡게, 위쪽은 밝게 칠한다 (앰비언트 오클루전 느낌)', () => {
+    assert.equal(g.shade[0], WALL_BASE_SHADE);
+    assert.equal(g.shade[1], 255);
+    assert.ok(WALL_BASE_SHADE < 255);
+  });
+
+  test('구멍 링의 벽도 만들고, 삼각분할에 구멍을 넘긴다', () => {
+    let seenHoles = null;
+    const tri = (contour, holes) => { seenHoles = holes; return fan(contour); };
+    const hole = [[3, 3], [3, 6], [6, 6], [6, 3]];
+    const h = buildExtrusion(decoded([{ polys: [[square(0, 0, 10), hole]], h: 5 }]), tri);
+    assert.equal(seenHoles.length, 1);
+    assert.equal(h.triStart[1], 8 * 2 + 2);
+  });
+});
+
+describe('buildingAtTriangle', () => {
+  test('삼각형 번호에서 건물 번호를 찾는다 (이분 탐색)', () => {
+    const triStart = Uint32Array.from([0, 10, 20, 26]);
+    assert.equal(buildingAtTriangle(triStart, 0), 0);
+    assert.equal(buildingAtTriangle(triStart, 9), 0);
+    assert.equal(buildingAtTriangle(triStart, 10), 1);
+    assert.equal(buildingAtTriangle(triStart, 25), 2);
+  });
+});
+
+describe('createBuildingPicker (격자 + 광선 DDA)', () => {
+  const d = decoded([{ polys: [[square(0, 0, 10)]], h: 20 }, { polys: [[square(30, 0, 10)]], h: 5 }, { polys: [[square(500, 500, 10)]], h: 50 }]);
+  const g = buildExtrusion(d, fan);
+  const picker = createBuildingPicker(g, d, { cell_m: 16 });
+
+  test('위에서 아래로 쏘면 그 건물 지붕에 맞는다', () => {
+    const hit = picker.raycast([35, 100, 5], [0, -1, 0]);
+    assert.equal(hit.building, 1);
+    assert.ok(Math.abs(hit.distance - 95) < 1e-6);
+    assert.equal(buildingAtTriangle(g.triStart, hit.faceIndex), 1);
+  });
+
+  test('비스듬히 쏘면 앞 건물 벽에 먼저 맞는다', () => {
+    // 동쪽에서 서쪽으로, 높이 4 m: 건물 1(높이 5)의 동쪽 벽(x=40)
+    const hit = picker.raycast([200, 4, 5], [-1, 0, 0]);
+    assert.equal(hit.building, 1);
+    assert.ok(Math.abs(hit.distance - 160) < 1e-6);
+    // 높이 10 m: 건물 1 위로 지나 건물 0(높이 20)의 동쪽 벽(x=10)
+    assert.equal(picker.raycast([200, 10, 5], [-1, 0, 0]).building, 0);
+  });
+
+  test('건물이 없는 곳은 null', () => {
+    assert.equal(picker.raycast([250, 100, 250], [0, -1, 0]), null);
+  });
+
+  test('먼 격자 칸의 높은 건물도 찾는다', () => {
+    const dir = [500 - 0, -(300 - 30), 500 - 0];
+    const len = Math.hypot(...dir);
+    const hit = picker.raycast([0, 300, 0], dir.map((v) => v / len));
+    assert.equal(hit.building, 2);
+  });
+});
+
+describe('buildingCard', () => {
+  test('용도, 층수, 높이(출처), 주소, 건물명, 면적, PNU를 보여 준다', () => {
+    const c = buildingCard({ height_m: 12.3, heightSource: 'height', floors: 4, use: '업무시설', address: '인천광역시 남동구 구월동 1-1', name: '남동타워', area_m2: 565.74, pnu: '2820010300100010001' });
+    assert.equal(c.kind, '건물');
+    assert.equal(c.title, '남동타워');
+    assert.deepEqual(c.rows, [
+      ['용도', '업무시설'], ['층수', '지상 4층'], ['높이', '12.3 m'], ['주소', '인천광역시 남동구 구월동 1-1'], ['건물명', '남동타워'], ['건축면적', '565.74 m²'], ['PNU', '2820010300100010001'],
+    ]);
+  });
+
+  test('높이가 추정값이면 그렇게 적고, 이름이 없으면 용도를 제목으로 쓴다', () => {
+    const c = buildingCard({ height_m: 12, heightSource: 'floors', floors: 4, use: '공동주택', area_m2: 80, pnu: '2820010300100010001' });
+    assert.equal(c.title, '공동주택');
+    assert.deepEqual(c.rows.find((r) => r[0] === '높이'), ['높이', '약 12 m (층수 × 3 m로 추정)']);
+    const d = buildingCard({ height_m: 3, heightSource: 'default', area_m2: 9.5, pnu: '2820010300100010001' });
+    assert.equal(d.title, '건물');
+    assert.deepEqual(d.rows.find((r) => r[0] === '높이'), ['높이', '약 3 m (높이·층수 정보 없음, 기본값)']);
+    assert.equal(d.rows.some((r) => r[0] === '층수'), false);
+  });
+});

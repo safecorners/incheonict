@@ -8,6 +8,7 @@ import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
+import { createBuildingLayer } from './layers/buildings.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
@@ -52,7 +53,9 @@ const layers = [
   createHydrantLayer(data.hydrants),
   createStationLayer(data.stations),
   createSchoolzoneLayer(data.schoolzones),
+  createBuildingLayer(readData('data-buildings')),
 ];
+const buildingLayer = layers.find((l) => l.id === 'buildings');
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
 const pickable = layers.filter((l) => l.pick);
 
@@ -95,20 +98,29 @@ halo.renderOrder = 10;
 halo.visible = false;
 scene.add(halo);
 
-const card = createInfoCard(document.getElementById('info'));
+const card = createInfoCard(document.getElementById('info'), { onHide: () => { selected = null; mark(null); } });
 let selected = null; // { layer, card }
+
+// 선택 표시: 시설은 바닥 고리, 건물은 그 건물 덮개와 모서리
+function mark(hitInfo) {
+  const c = hitInfo?.card;
+  halo.visible = Boolean(c?.at);
+  if (c?.at) {
+    halo.position.set(c.at[0], 0.05, c.at[1]);
+    halo.scale.setScalar(c.radius_m);
+  }
+  buildingLayer.highlight(c && c.buildingIndex !== undefined ? c.buildingIndex : null);
+}
 
 function select(hitInfo, pin) {
   if (!hitInfo) {
-    if (pin) { selected = null; card.hide(true); halo.visible = false; } else if (!card.isPinned()) { card.hide(); halo.visible = false; }
+    if (pin) { selected = null; card.hide(true); mark(null); } else if (!card.isPinned()) { card.hide(); mark(null); }
     return;
   }
   if (card.isPinned() && !pin) return;
   card.show(hitInfo.card, { pin });
   if (pin) selected = hitInfo;
-  halo.position.set(hitInfo.card.at[0], 0.05, hitInfo.card.at[1]);
-  halo.scale.setScalar(hitInfo.card.radius_m);
-  halo.visible = true;
+  mark(hitInfo);
 }
 
 createLayerPanel(document.getElementById('layers'), layers, {
@@ -184,4 +196,5 @@ window.__namdongMap = {
   scene, camera, controls, renderer, counts: base.counts,
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },
+  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes },
 };

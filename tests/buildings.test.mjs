@@ -54,6 +54,13 @@ describe('buildBuilding', () => {
     assert.equal('name' in build({ A24: '', A25: '' }).building, false);
   });
 
+  test('건물동명이 건물명과 같거나 건물명을 품으면 한 번만 쓴다', () => {
+    // 실데이터 예: 간석동 273-1, A24 = A25 = '리더스타워 A동'
+    assert.equal(build({ A24: '리더스타워 A동', A25: '리더스타워 A동' }).building.name, '리더스타워 A동');
+    assert.equal(build({ A24: '리더스타워', A25: '리더스타워 B동' }).building.name, '리더스타워 B동');
+    assert.equal(build({ A24: '남동타워 101동', A25: '101동' }).building.name, '남동타워 101동');
+  });
+
   test('건축물면적이 0이나 없으면 외곽선 면적(m²)으로 계산한다', () => {
     const { building, areaFromShape } = build({ A12: 0 });
     assert.ok(Math.abs(building.area_m2 - 100) < 0.5, String(building.area_m2));
