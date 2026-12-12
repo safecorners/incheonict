@@ -83,6 +83,14 @@ describe('createChunkPreparer (워커에 조각 준비 맡기기)', () => {
     preparer.close();
   });
 
+  test('wire를 켜고 띄우면 워커 결과에도 와이어 인덱스가 온다', async () => {
+    const text = chunkText(building(126.7001, 37.4001, 12));
+    const preparer = createChunkPreparer({ source, threeCoreUrl, wire: true, spawn: vmSpawn });
+    const fromWorker = await preparer.prepare('data-buildings-0', text);
+    assert.deepEqual([...fromWorker.wire], [...prepareChunk(JSON.parse(text), triangulatorFrom(fakeThree), { wire: true }).wire]);
+    preparer.close();
+  });
+
   test('여러 조각을 연달아 보내도 각자 제 결과를 받는다', async () => {
     const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: vmSpawn });
     const [a, b] = await Promise.all([
@@ -146,6 +154,16 @@ describe('prepareAllChunks (도착한 조각부터 준비)', () => {
     assert.deepEqual(chunks.map((c) => c.text), ids.map((id) => `text:${id}`));
     assert.deepEqual(preparedIn, { worker: 2, main: 1 });
     assert.deepEqual(reasons, ['실패']);
+  });
+
+  test('준비가 끝난 조각마다 onPrepared(순번, 조각)를 부른다 (단계 3 와이어를 바로 올리게)', async () => {
+    const seen = [];
+    const preparer = { prepare: async (id, text) => ({ on: 'worker', text }) };
+    await prepareAllChunks(ids, { readText, preparer, prepareOnMain, onPrepared: (k, chunk) => seen.push([k, chunk.text]) });
+    assert.deepEqual(seen.sort(), ids.map((id, k) => [k, `text:${id}`]));
+    const onMain = [];
+    await prepareAllChunks(ids, { readText, preparer: null, prepareOnMain, onPrepared: (k) => onMain.push(k) });
+    assert.deepEqual(onMain, [0, 1, 2]);
   });
 
   test('조각이 도착하는 대로 워커에 넘긴다 (다음 조각을 기다리지 않는다)', async () => {

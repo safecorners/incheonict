@@ -8,7 +8,7 @@ import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
-import { createBuildingLayer, triangulate } from './layers/buildings.js';
+import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
@@ -18,6 +18,7 @@ import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data
 import { decodeRoads, decodeBuildingAttributes } from './data/decode.js';
 import { prepareChunk } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
+import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
 import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest } from './perf.js';
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
@@ -54,6 +55,7 @@ function startChunkPreparer() {
     return createChunkPreparer({
       source: document.getElementById('worker-src').textContent,
       threeCoreUrl: new URL('three.core.js', import.meta.resolve('three')).href,
+      wire: techniques.stream,
     });
   } catch (error) {
     console.warn('조각 준비 워커를 띄우지 못해 메인 스레드에서 준비합니다', error);
@@ -68,6 +70,15 @@ const warnFallbackOnce = (error) => {
   console.warn('워커에서 준비하지 못한 조각은 메인 스레드에서 준비합니다', error);
 };
 const afterNextRender = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+function markAfterRenderOnce(name) {
+  let marked = false;
+  return () => {
+    if (marked) return;
+    marked = true;
+    afterNextRender().then(() => perfMark(name));
+  };
+}
+const uploadQueue = techniques.stream ? createUploadQueue({ budgetBytes: UPLOAD_BUDGET_BYTES, nextFrame: (run) => requestAnimationFrame(run) }) : null;
 
 const windowData = await readData('data-window');
 setOrigin(windowData.origin);
@@ -153,40 +164,56 @@ perfMark('stage-1');
 
 const roadsPayload = await readData('data-roads');
 const roadNet = decodeRoads(roadsPayload);
-const data = {
+const base = createBaseLayers({
   window: windowData,
   boundary,
   water,
   roads: { meta: roadsPayload.meta, roads: roadNet.roads },
   nodes: { nodes: roadNet.nodes },
+});
+scene.add(base.roads);
+await afterNextRender();
+perfMark('stage-2');
+
+const data = {
   hydrants: await readData('data-hydrants'),
   schoolzones: await readData('data-schoolzones'),
   stations: await readData('data-stations'),
 };
 const buildingIndex = await readData('data-buildings-index');
 const chunkIds = buildingIndex.chunks.map(({ id }) => id);
+const attributeDecoders = new Array(chunkIds.length).fill(null);
+const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(JSON.parse(document.getElementById(chunkIds[k]).textContent)));
+const buildingLayer = createBuildingLayer({ mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count, chunkCount: chunkIds.length });
+scene.add(buildingLayer.object3d);
+
+const markStage3 = markAfterRenderOnce('stage-3');
+const queueWire = (k, chunk) => uploadQueue.push({
+  bytes: wireUploadBytes(chunk),
+  run: () => {
+    if (buildingLayer.showWire(k, chunk)) markStage3();
+  },
+});
 const { chunks: preparedChunks, preparedIn } = await prepareAllChunks(chunkIds, {
   readText,
   preparer: chunkPreparer,
-  prepareOnMain: (text) => prepareChunk(JSON.parse(text), triangulate),
+  prepareOnMain: (text) => prepareChunk(JSON.parse(text), triangulate, { wire: techniques.stream }),
   onFallback: warnFallbackOnce,
+  onPrepared: uploadQueue ? queueWire : undefined,
 });
 chunkPreparer?.close();
-const attributeDecoders = new Array(chunkIds.length).fill(null);
-const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(JSON.parse(document.getElementById(chunkIds[k]).textContent)));
 
-const base = createBaseLayers(data);
+const facilityLayers = [createHydrantLayer(data.hydrants), createStationLayer(data.stations), createSchoolzoneLayer(data.schoolzones)];
+base.group.add(base.roads);
 scene.add(base.group);
+for (const layer of facilityLayers) scene.add(layer.object3d);
+await buildingLayer.fill(preparedChunks, { queue: uploadQueue, onFirstFace: markAfterRenderOnce('stage-4') });
 
 const layers = [
   { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
-  createHydrantLayer(data.hydrants),
-  createStationLayer(data.stations),
-  createSchoolzoneLayer(data.schoolzones),
-  await createBuildingLayer(preparedChunks, { mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count }),
+  ...facilityLayers,
+  buildingLayer,
 ];
-const buildingLayer = layers.find((l) => l.id === 'buildings');
-for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
 const pickable = layers.filter((l) => l.pick);
 
 removeAndDispose(stage1Wire);

@@ -2,6 +2,7 @@ import { prepareChunk, triangulatorFrom, chunkTransferables } from '../data/buil
 
 const reportedByEachJob = () => {};
 let triangulatorReady = null;
+let options = {};
 
 function loadTriangulator(threeCoreUrl) {
   const ready = import(threeCoreUrl).then(triangulatorFrom);
@@ -12,7 +13,7 @@ function loadTriangulator(threeCoreUrl) {
 async function prepareJob({ id, text }) {
   try {
     const triangulate = await triangulatorReady;
-    const chunk = prepareChunk(JSON.parse(text), triangulate);
+    const chunk = prepareChunk(JSON.parse(text), triangulate, options);
     self.postMessage({ type: 'chunk', id, chunk }, chunkTransferables(chunk));
   } catch (error) {
     self.postMessage({ type: 'failed', id, message: `${id} 준비 실패: ${error?.message ?? error}` });
@@ -20,6 +21,10 @@ async function prepareJob({ id, text }) {
 }
 
 self.onmessage = ({ data }) => {
-  if (data.type === 'init') triangulatorReady = loadTriangulator(data.threeCoreUrl);
-  else prepareJob(data);
+  if (data.type !== 'init') {
+    prepareJob(data);
+    return;
+  }
+  options = { wire: data.wire };
+  triangulatorReady = loadTriangulator(data.threeCoreUrl);
 };

@@ -165,6 +165,13 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('', TECHNIQUES).state.worker, true);
   });
 
+  test('단계 업로드(stream)는 켬·끔이고 기본은 켬, ?stream=off로 끈다 (새로고침)', () => {
+    const stream = TECHNIQUES.find((t) => t.id === 'stream');
+    assert.equal(stream.default, true);
+    assert.equal(stream.apply, 'reload');
+    assert.equal(parseFlags('?stream=off', TECHNIQUES).state.stream, false);
+  });
+
   test('건물 형상(mesh)은 naive·merge·chunk이고 기본은 chunk다', () => {
     const mesh = TECHNIQUES.find((t) => t.id === 'mesh');
     assert.deepEqual(mesh.choices.map((c) => c.value), ['naive', 'merge', 'chunk']);

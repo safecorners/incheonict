@@ -3,7 +3,7 @@ export function spawnBlobWorker(source) {
   return new Worker(url);
 }
 
-export function createChunkPreparer({ source, threeCoreUrl, spawn = spawnBlobWorker }) {
+export function createChunkPreparer({ source, threeCoreUrl, wire = false, spawn = spawnBlobWorker }) {
   const worker = spawn(source);
   const pending = new Map();
   let broken = null;
@@ -20,7 +20,7 @@ export function createChunkPreparer({ source, threeCoreUrl, spawn = spawnBlobWor
     for (const job of pending.values()) job.reject(broken);
     pending.clear();
   };
-  worker.postMessage({ type: 'init', threeCoreUrl });
+  worker.postMessage({ type: 'init', threeCoreUrl, wire });
 
   return {
     prepare(id, text) {
@@ -36,22 +36,26 @@ export function createChunkPreparer({ source, threeCoreUrl, spawn = spawnBlobWor
   };
 }
 
-export async function prepareAllChunks(ids, { readText, preparer, prepareOnMain, onFallback = () => {} }) {
+export async function prepareAllChunks(ids, { readText, preparer, prepareOnMain, onFallback = () => {}, onPrepared = () => {} }) {
   const preparedIn = { worker: 0, main: 0 };
-  const onMain = (text) => {
+  const prepared = (k, chunk) => {
+    onPrepared(k, chunk);
+    return chunk;
+  };
+  const onMain = (k, text) => {
     preparedIn.main++;
-    return prepareOnMain(text);
+    return prepared(k, prepareOnMain(text));
   };
   const jobs = [];
-  for (const id of ids) {
+  for (const [k, id] of ids.entries()) {
     const text = await readText(id);
     if (!preparer) {
-      jobs.push(onMain(text));
+      jobs.push(onMain(k, text));
       continue;
     }
     jobs.push(preparer.prepare(id, text).then(
-      (chunk) => { preparedIn.worker++; return chunk; },
-      (error) => { onFallback(error); return onMain(text); },
+      (chunk) => { preparedIn.worker++; return prepared(k, chunk); },
+      (error) => { onFallback(error); return onMain(k, text); },
     ));
   }
   return { chunks: await Promise.all(jobs), preparedIn };

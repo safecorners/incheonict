@@ -43,6 +43,13 @@ describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
     }
   });
 
+  test('와이어는 요청할 때만 만든다 (stream=off면 쓰지 않으므로)', () => {
+    assert.equal('wire' in chunk, false);
+    const withWire = prepareChunk(p, fan, { wire: true });
+    assert.equal(withWire.wire.length, 2 * 2 * 2 * 4);
+    assert.ok(Math.max(...withWire.wire) < withWire.positions.length / 3);
+  });
+
   test('조각 전체 상자(box)는 모든 정점을 담는다 (시야 밖 컬링에 쓴다)', () => {
     const [minX, minY, minZ, maxX, maxY, maxZ] = chunk.box;
     assert.equal(minY, 0);

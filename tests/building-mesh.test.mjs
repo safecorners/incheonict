@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, wireIndices, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
 
 function decoded(buildings) {
   const xz = [];
@@ -158,5 +158,36 @@ describe('buildingSlice (naive: 건물 하나의 정점·삼각형)', () => {
 
   test('정점이 65,536개 미만이면 16비트 인덱스를 쓴다', () => {
     assert.ok(slices[0].indices instanceof Uint16Array);
+  });
+});
+
+describe('wireIndices (단계 3 와이어: 지붕 테두리 + 세로 모서리)', () => {
+  const segments = (wire) => Array.from({ length: wire.length / 2 }, (_, i) => [wire[2 * i], wire[2 * i + 1]]);
+
+  test('사각 건물 하나는 지붕 테두리 4개와 세로 모서리 4개다', () => {
+    const d = decoded([{ polys: [[square(0, 0, 10)]], h: 9 }]);
+    const wire = wireIndices(d.ringVert);
+    assert.deepEqual(segments(wire), [[1, 3], [0, 1], [3, 5], [2, 3], [5, 7], [4, 5], [7, 1], [6, 7]]);
+  });
+
+  test('지붕 테두리는 압출의 지붕 정점(2k+1)을, 세로 모서리는 같은 링 정점의 바닥·지붕을 잇는다', () => {
+    const d = decoded([{ polys: [[square(0, 0, 10), square(3, 3, 2)]], h: 9 }, { polys: [[square(30, 0, 5)]], h: 4 }]);
+    const g = buildExtrusion(d, fan);
+    const y = (i) => g.positions[3 * i + 1];
+    for (const [a, b] of segments(wireIndices(d.ringVert))) {
+      const vertical = a % 2 === 0;
+      if (vertical) assert.deepEqual([y(a), b], [0, a + 1]);
+      else assert.ok(y(a) > 0 && y(b) > 0 && a % 2 === 1 && b % 2 === 1);
+    }
+  });
+
+  test('링마다 닫히고 링을 넘어 잇지 않는다 (구멍 링 포함)', () => {
+    const d = decoded([{ polys: [[square(0, 0, 10), square(3, 3, 2)]], h: 9 }]);
+    const top = segments(wireIndices(d.ringVert)).filter(([a]) => a % 2 === 1).map(([a, b]) => [(a - 1) / 2, (b - 1) / 2]);
+    assert.deepEqual(top, [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4]]);
+  });
+
+  test('지붕 정점이 65,536개 미만이면 16비트다', () => {
+    assert.ok(wireIndices([0, 4]) instanceof Uint16Array);
   });
 });

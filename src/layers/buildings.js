@@ -3,48 +3,66 @@ import * as THREE from 'three';
 import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice } from './building-mesh.js';
 import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
+import { createWireStage } from './wire-stage.js';
 
 export const BUILDING_COLOR = '#f5f5f3';
 export const BUILDING_SWATCH = '#b9bec6';
+const WIRE_COLOR = '#7b8594';
 const SELECT_COLOR = '#2b2f36';
 
 export const triangulate = triangulatorFrom(THREE);
 
 const ignoreRaycast = () => {};
 const fullBuilt = (total) => ({ built: total, total, cutoff: null });
+const buildingTotal = (chunks) => chunks.reduce((s, c) => s + c.count, 0);
 
-function meshFrom({ positions, colors, indices }, material, box) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
-  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-  if (box) {
-    geometry.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
-    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
-  } else {
+export const wireUploadBytes = (c) => c.positions.byteLength + c.wire.byteLength;
+const faceUploadBytes = (c) => c.colors.byteLength + c.indices.byteLength;
+
+function applyBox(geometry, box) {
+  if (!box) {
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
+    return;
   }
+  geometry.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
+  geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+}
+
+function meshFrom({ colors, indices }, material, position, box) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  applyBox(geometry, box);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.raycast = ignoreRaycast;
   return mesh;
 }
 
-function chunkMeshes(chunks, material) {
+function chunkBody(chunks, material, { queue, positionOf, onChunkShown }) {
   const group = new THREE.Group();
   group.name = 'buildings-chunks';
   chunks.forEach((c, k) => {
-    const mesh = meshFrom(c, material, c.box);
+    const mesh = meshFrom(c, material, positionOf(k, c), c.box);
     mesh.name = `buildings-chunk-${k}`;
-    group.add(mesh);
+    const show = () => {
+      group.add(mesh);
+      onChunkShown(k);
+    };
+    if (queue) queue.push({ bytes: faceUploadBytes(c), run: show });
+    else show();
   });
-  return { object: group, built: fullBuilt(chunks.reduce((s, c) => s + c.count, 0)) };
+  const allShown = queue ? queue.drained() : Promise.resolve();
+  return { object: group, done: allShown.then(() => fullBuilt(buildingTotal(chunks))) };
 }
 
-function mergedMesh(chunks, material) {
-  const mesh = meshFrom(mergeChunks(chunks), material, null);
+function mergedBody(chunks, material, { onShown }) {
+  const merged = mergeChunks(chunks);
+  const mesh = meshFrom(merged, material, new THREE.BufferAttribute(merged.positions, 3), null);
   mesh.name = 'buildings-merged';
-  return { object: mesh, built: fullBuilt(chunks.reduce((s, c) => s + c.count, 0)) };
+  onShown();
+  return { object: mesh, done: Promise.resolve(fullBuilt(buildingTotal(chunks))) };
 }
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -60,23 +78,24 @@ function buildingMesh(c, i, material) {
   return mesh;
 }
 
-async function naiveMeshes(chunks, material) {
+function naiveBody(chunks, material, { onShown }) {
   const group = new THREE.Group();
   group.name = 'buildings-naive';
   const owners = chunks.flatMap((c, k) => Array.from({ length: c.count }, (_, i) => [k, i]));
-  const built = await buildWithDeadline({
+  const done = buildWithDeadline({
     total: owners.length,
     now: () => performance.now(),
     pause: nextTask,
     build(n) {
       const [k, i] = owners[n];
       group.add(buildingMesh(chunks[k], i, material));
+      onShown();
     },
   });
-  return { object: group, built };
+  return { object: group, done };
 }
 
-const BODIES = { chunk: chunkMeshes, merge: mergedMesh, naive: naiveMeshes };
+const BODIES = { chunk: chunkBody, merge: mergedBody, naive: naiveBody };
 
 function createChunkPicking(chunks) {
   const pickers = new Array(chunks.length).fill(null);
@@ -94,54 +113,99 @@ function createChunkPicking(chunks) {
   };
 }
 
-export async function createBuildingLayer(chunks, { mesh: meshMode = 'chunk', attributesOf, count }) {
+export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount }) {
   const material = new THREE.MeshLambertMaterial({ color: BUILDING_COLOR, vertexColors: true, flatShading: true });
-  const body = await BODIES[meshMode](chunks, material);
-  const raycastChunks = createChunkPicking(chunks);
+  const wireMaterial = new THREE.LineBasicMaterial({ color: WIRE_COLOR });
+  const facesSharePositions = meshMode === 'chunk';
+  const positionAttributes = new Array(chunkCount).fill(null);
+  const positionOf = (k, c) => (positionAttributes[k] ??= new THREE.BufferAttribute(c.positions, 3));
+  let chunks = [];
+  let raycastChunks = () => null;
 
   const group = new THREE.Group();
   group.name = 'buildings';
-  group.add(body.object);
   group.raycast = (raycaster, intersects) => {
     const { origin: o, direction: dir } = raycaster.ray;
     const hit = raycastChunks([o.x, o.y, o.z], [dir.x, dir.y, dir.z], raycaster.far);
     if (!hit || hit.distance < raycaster.near) return;
     intersects.push({ distance: hit.distance, point: new THREE.Vector3(...hit.point), object: group, building: { chunk: hit.chunk, index: hit.building } });
   };
-  const fill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SELECT_COLOR, transparent: true, opacity: 0.16, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
-  const edges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: SELECT_COLOR }));
-  for (const o of [fill, edges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
+  const selectFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SELECT_COLOR, transparent: true, opacity: 0.16, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
+  const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: SELECT_COLOR }));
+  for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
+
+  const wires = createWireStage({
+    attach(k, c) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', positionOf(k, c));
+      geometry.setIndex(new THREE.BufferAttribute(c.wire, 1));
+      applyBox(geometry, c.box);
+      const wire = new THREE.LineSegments(geometry, wireMaterial);
+      wire.name = `buildings-wire-${k}`;
+      wire.raycast = ignoreRaycast;
+      group.add(wire);
+      return wire;
+    },
+    detach(wire) {
+      group.remove(wire);
+      if (facesSharePositions) wire.geometry.deleteAttribute('position');
+      wire.geometry.dispose();
+    },
+  });
 
   function highlight(building) {
-    if (building == null) { fill.visible = false; edges.visible = false; return; }
+    if (building == null) { selectFill.visible = false; selectEdges.visible = false; return; }
     const c = chunks[building.chunk];
     const sub = c.indices.subarray(c.triStart[building.index] * 3, c.triStart[building.index + 1] * 3);
     const local = new Float32Array(sub.length * 3);
     sub.forEach((v, k) => local.set(c.positions.subarray(3 * v, 3 * v + 3), 3 * k));
     const triangles = new THREE.BufferGeometry();
     triangles.setAttribute('position', new THREE.BufferAttribute(local, 3));
-    fill.geometry.dispose();
-    fill.geometry = triangles;
-    edges.geometry.dispose();
-    edges.geometry = new THREE.EdgesGeometry(triangles, 20);
-    fill.visible = true;
-    edges.visible = true;
+    selectFill.geometry.dispose();
+    selectFill.geometry = triangles;
+    selectEdges.geometry.dispose();
+    selectEdges.geometry = new THREE.EdgesGeometry(triangles, 20);
+    selectFill.visible = true;
+    selectEdges.visible = true;
   }
 
-  return {
+  const layer = {
     id: 'buildings',
     label: '건물',
     color: BUILDING_SWATCH,
     object3d: group,
     mode: meshMode,
-    built: body.built,
+    built: null,
     count,
-    triangleCount: chunks.reduce((s, c) => s + c.triangleCount, 0),
+    triangleCount: 0,
     highlight,
     attributes: (building) => attributesOf(building.chunk)(building.index),
     pick(hit) {
       if (hit.object !== group) return null;
       return { ...buildingCard(attributesOf(hit.building.chunk)(hit.building.index)), building: hit.building };
     },
+    showWire: (k, c) => wires.show(k, c),
+    async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
+      chunks = prepared;
+      raycastChunks = createChunkPicking(prepared);
+      layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);
+      let faceShown = false;
+      const onShown = () => {
+        if (faceShown) return;
+        faceShown = true;
+        onFirstFace();
+      };
+      const body = BODIES[meshMode](prepared, material, {
+        queue,
+        positionOf,
+        onShown,
+        onChunkShown: (k) => { wires.drop(k); onShown(); },
+      });
+      group.add(body.object);
+      layer.built = await body.done;
+      wires.close();
+      return layer.built;
+    },
   };
+  return layer;
 }

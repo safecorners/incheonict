@@ -147,6 +147,23 @@ export function shadeColors(shade) {
   return colors;
 }
 
+export function wireIndices(ringVert) {
+  const ringVertices = ringVert[ringVert.length - 1];
+  const wire = indexArrayFor(2 * ringVertices, 4 * ringVertices);
+  let w = 0;
+  for (let r = 0; r + 1 < ringVert.length; r++) {
+    const from = ringVert[r];
+    const n = ringVert[r + 1] - from;
+    for (let e = 0; e < n; e++) {
+      const a = from + e;
+      const b = from + ((e + 1) % n);
+      wire.set([2 * a + 1, 2 * b + 1, 2 * a, 2 * a + 1], w);
+      w += 4;
+    }
+  }
+  return wire;
+}
+
 export function buildingBounds(d) {
   const { count, xz, heights, ringVert, polyRing, buildingPoly } = d;
   const bounds = new Float32Array(count * 4);

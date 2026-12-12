@@ -1,5 +1,5 @@
 import { decodeBuildingGeometry } from './decode.js';
-import { buildExtrusion, buildingBounds, indexArrayFor, shadeColors } from '../layers/building-mesh.js';
+import { buildExtrusion, buildingBounds, indexArrayFor, shadeColors, wireIndices } from '../layers/building-mesh.js';
 
 function chunkBox(bounds, heights, count) {
   const box = [Infinity, 0, Infinity, -Infinity, 0, -Infinity];
@@ -13,13 +13,13 @@ function chunkBox(bounds, heights, count) {
   return box;
 }
 
-export function prepareChunk(payload, triangulate) {
+export function prepareChunk(payload, triangulate, { wire = false } = {}) {
   const d = decodeBuildingGeometry(payload);
   const g = buildExtrusion(d, triangulate);
   const { bounds, heights } = buildingBounds(d);
   const indices = indexArrayFor(g.positions.length / 3, g.indices.length);
   indices.set(g.indices);
-  return {
+  const chunk = {
     count: d.count,
     positions: g.positions,
     colors: shadeColors(g.shade),
@@ -30,6 +30,8 @@ export function prepareChunk(payload, triangulate) {
     heights,
     box: chunkBox(bounds, heights, d.count),
   };
+  if (wire) chunk.wire = wireIndices(d.ringVert);
+  return chunk;
 }
 
 export function mergeChunks(chunks) {
