@@ -501,15 +501,18 @@ describe('fetchWithSplit (미러가 모두 실패한 타일은 2×2로 쪼개 �
   });
 });
 
-describe('hasSplitCache (전에 쪼개 받은 조각 원본이 있는가)', () => {
-  const raw = ['roads-r2c1-758cc7511e.overpassql', 'roads-r2c1-r1c1-2413d95aed.json', 'roads-r2c2-r1c1-aa.overpassql', 'roads-r1c1-28bc86b013.json'];
+describe('hasSplitCache (전에 쪼갠 적이 있는가)', () => {
+  const raw = ['roads-r2c1-758cc7511e.overpassql', 'roads-r2c1-r1c1-2413d95aed.json', 'roads-r3c1-r1c1-aa.overpassql', 'roads-r1c1-28bc86b013.json', 'roads-r1c1-28bc86b013.overpassql'];
 
-  test('받은 조각 .json이 있으면 참이다', () => {
+  test('받은 조각 원본(.json)이 있으면 참이다', () => {
     assert.equal(hasSplitCache(raw, 'roads-r2c1'), true);
   });
 
-  test('쿼리 파일(.overpassql)만 있거나 타일 자신의 원본만 있으면 거짓이다', () => {
-    assert.equal(hasSplitCache(raw, 'roads-r2c2'), false);
+  test('조각 쿼리 파일만 있어도 참이다 (조각 쿼리는 큰 타일이 실패해 쪼갤 때만 생긴다)', () => {
+    assert.equal(hasSplitCache(raw, 'roads-r3c1'), true);
+  });
+
+  test('타일 자신의 원본·쿼리 파일만 있으면 거짓이다', () => {
     assert.equal(hasSplitCache(raw, 'roads-r1c1'), false);
   });
 });

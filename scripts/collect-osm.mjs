@@ -135,7 +135,7 @@ export async function fetchWithSplit(tile, fetchTile, { maxDepth = 2, splitFirst
   }
 }
 
-export const hasSplitCache = (rawNames, name) => rawNames.some((f) => f.startsWith(`${name}-r`) && f.endsWith('.json'));
+export const hasSplitCache = (rawNames, name) => rawNames.some((f) => f.startsWith(`${name}-r`));
 
 export function parseCollectArgs(args) {
   const opts = { onlyBoundary: false, viaVpn: false };
