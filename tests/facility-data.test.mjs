@@ -5,7 +5,6 @@ import { markerRadius, quantizeScale, hydrantCard } from '../src/layers/facility
 
 describe('markerRadius', () => {
   test('화면에서 목표 픽셀 반경이 되도록 카메라 거리에 비례한다', () => {
-    // 세로 화각 35°, 높이 1000 px, 거리 10 km → 1 px ≈ 6.31 m
     const r = markerRadius(10_000, { fov_deg: 35, viewportH_px: 1000, px: 5, min_m: 2 });
     assert.ok(Math.abs(r - 5 * (2 * 10_000 * Math.tan((17.5 * Math.PI) / 180)) / 1000) < 1e-9);
   });

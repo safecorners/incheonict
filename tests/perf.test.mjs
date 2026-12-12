@@ -15,7 +15,6 @@ describe('summarizeFrames (rAF 시각 → 통계)', () => {
   });
 
   test('평균 fps는 프레임 수 / 전체 시간이다 (느린 프레임이 평균을 끌어내린다)', () => {
-    // 10 ms 프레임 99개 + 1010 ms 프레임 1개 = 100프레임 / 2 s
     const t = [0];
     for (let i = 0; i < 99; i++) t.push(t.at(-1) + 10);
     t.push(t.at(-1) + 1010);
@@ -23,7 +22,7 @@ describe('summarizeFrames (rAF 시각 → 통계)', () => {
     assert.equal(s.frames, 100);
     assert.ok(Math.abs(s.avgFps - 50) < 1e-9);
     assert.equal(s.max_ms, 1010);
-    assert.equal(s.slowFrames, 1); // 50 ms를 넘은 프레임
+    assert.equal(s.slowFrames, 1);
   });
 
   test('목표(50 fps) 통과 여부를 함께 준다', () => {
@@ -93,8 +92,8 @@ describe('summarizeLongTasks (50 ms 넘는 메인 스레드 작업)', () => {
 
 describe('gpuBufferBytes (앱이 만든 버퍼 크기 합, 추정)', () => {
   test('지오메트리 속성·인덱스·인스턴스 버퍼를 더하고, 같은 배열은 한 번만 센다', () => {
-    const shared = new Float32Array(10); // 40 B, 두 메시가 공유
-    const interleaved = { data: { array: new Float32Array(8) } }; // 32 B
+    const shared = new Float32Array(10);
+    const interleaved = { data: { array: new Float32Array(8) } };
     const objects = [
       { geometry: { attributes: { position: { array: shared }, normal: { array: new Float32Array(5) } }, index: { array: new Uint32Array(3) } } },
       { geometry: { attributes: { position: { array: shared } }, index: null } },

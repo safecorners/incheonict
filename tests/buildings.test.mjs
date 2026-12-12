@@ -8,7 +8,6 @@ import { openDbf } from '../scripts/lib/dbf.mjs';
 import { ROOT } from '../scripts/lib/common.mjs';
 import { wgs84ToEpsg5186, epsg5186ToWgs84 } from '../src/geo/tm.js';
 
-// 구월동 부근 10 m × 10 m 사각형 (EPSG:5186, 시계 방향 = 바깥 링)
 const [X, Y] = wgs84ToEpsg5186([126.7050, 37.4500]);
 const square = (x = X, y = Y, s = 10) => [[x, y], [x, y + s], [x + s, y + s], [x + s, y], [x, y]];
 const WINDOW = [126.64, 37.36, 126.81, 37.50];
@@ -55,7 +54,6 @@ describe('buildBuilding', () => {
   });
 
   test('건물동명이 건물명과 같거나 건물명을 품으면 한 번만 쓴다', () => {
-    // 실데이터 예: 간석동 273-1, A24 = A25 = '리더스타워 A동'
     assert.equal(build({ A24: '리더스타워 A동', A25: '리더스타워 A동' }).building.name, '리더스타워 A동');
     assert.equal(build({ A24: '리더스타워', A25: '리더스타워 B동' }).building.name, '리더스타워 B동');
     assert.equal(build({ A24: '남동타워 101동', A25: '101동' }).building.name, '남동타워 101동');
@@ -73,7 +71,6 @@ describe('buildBuilding', () => {
     assert.equal(withHole.holes.length, 1);
     const twoParts = build({}, [square(X, Y, 4), square(X + 30, Y, 10)]).building;
     assert.equal(twoParts.ring.length, 5);
-    // 가장 큰 부분이 ring, 나머지는 parts
     assert.ok(Math.abs(wgs84ToEpsg5186(twoParts.ring[0])[0] - (X + 30)) < 0.02);
     assert.equal(twoParts.parts.length, 1);
   });
@@ -87,7 +84,6 @@ describe('buildBuilding', () => {
   });
 
   test('외곽선 면적이 1 m² 미만인 찌꺼기 도형은 degenerate로 버린다', () => {
-    // 실데이터 예: 연수구 동춘동 913-2, 꼭짓점 4개짜리 약 0.1 m² 삼각형
     const sliver = [[X, Y], [X + 0.2, Y + 0.05], [X + 0.3, Y], [X, Y]].reverse();
     assert.equal(build({ A12: 0 }, [sliver]).reason, 'degenerate');
   });

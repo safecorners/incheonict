@@ -7,7 +7,6 @@ import { buildSchoolzones, DEFAULT_RADIUS_M } from '../scripts/process/schoolzon
 import { ROOT } from '../scripts/lib/common.mjs';
 
 const WINDOW = [126.60, 37.40, 126.80, 37.50];
-// 실제 응답 항목 형태 (2026-12-12 수집)
 const ROW = {
   fcltyKnd: '초등학교', trgetFcltyNm: '연수초등학교', rdnmadr: '인천광역시 연수구 원인재로 324', lnmadr: '인천광역시 연수구 연수동 532-1',
   latitude: '37.42225853', longitude: '126.6949016', institutionNm: '인천광역시 연수구청', cmptncPolcsttnNm: '인천연수경찰서',

@@ -6,7 +6,6 @@ import { deploy, pagesFiles, deployMessage } from '../scripts/deploy.mjs';
 const BUILD = { commit: '51ffefa0123456789abcdef0123456789abcdef0', dirty: false, region: 'namdong' };
 const PAGE = `<!DOCTYPE html><html><head><meta name="build" content="${JSON.stringify(BUILD).replace(/"/g, '&quot;')}"></head><body></body></html>`;
 
-// 실제 빌드·git 대신 기록만 하는 가짜 단계들
 function fakeSteps({ problems = [], html = PAGE, published = [], pushed = [], remoteHas = true } = {}) {
   return {
     build: async () => {},

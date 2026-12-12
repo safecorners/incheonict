@@ -5,11 +5,9 @@ import { setOrigin, toLocal, fromLocal, normalizeLonLat } from '../src/geo/proje
 import { tmForward, tmInverse, EPSG5186, epsg5186ToWgs84, wgs84ToEpsg5186 } from '../src/geo/tm.js';
 import { pointInRing, pointInPolygon, pointInGeometry, bboxOf, bufferBbox } from '../src/geo/polygon.js';
 
-// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
 const ORIGIN = { lon: 126.7317, lat: 37.447 };
 setOrigin(ORIGIN);
 
-// 두 [lon, lat] 사이 거리(m). 로컬 평면 근사로 충분하다(수 m 이하 비교용).
 function groundDistance_m(a, b) {
   const [ax, az] = toLocal(a, { lon: a[0], lat: a[1] });
   const [bx, bz] = toLocal(b, { lon: a[0], lat: a[1] });
@@ -31,7 +29,7 @@ describe('project: 로컬 평면 투영', () => {
 
   test('ORIGIN은 (0, 0)으로 간다', () => {
     const [x, z] = toLocal([ORIGIN.lon, ORIGIN.lat]);
-    assert.ok(x === 0 && z === 0, `${x}, ${z}`); // -0도 0으로 본다
+    assert.ok(x === 0 && z === 0, `${x}, ${z}`);
   });
 
   test('북쪽은 -z, 동쪽은 +x', () => {
@@ -54,8 +52,6 @@ describe('project: 로컬 평면 투영', () => {
 });
 
 describe('tm: 횡메르카토르 정·역변환', () => {
-  // EPSG Guidance Note 7-2, 1.3.5.1 Transverse Mercator 예제 (OSGB 1936 / British National Grid).
-  // 알고리즘 자체를 다른 타원체·원점에서 공개 예제로 확인한다.
   const OSGB = {
     a: 6377563.396, invF: 299.32496, lat0: 49, lon0: -2, k0: 0.9996012717, fe: 400000, fn: -100000,
   };
@@ -80,8 +76,6 @@ describe('tm: 횡메르카토르 정·역변환', () => {
     );
   });
 
-  // 브이월드 지오코더(api.vworld.kr/req/address getcoord)가 같은 주소에 대해 crs=epsg:4326과
-  // crs=epsg:5186으로 돌려준 값 (2026-12-12 조회). 서버 쪽 변환이라 이 구현과 독립적이다.
   const REFERENCE_POINTS = [
     { name: '남동구청 (소래로 633)', wgs84: [126.73195696437367, 37.44629315914646], tm: [176281.187380261, 538577.125407792] },
     { name: '인천시청 (정각로 29)', wgs84: [126.7079847401137, 37.45576820841785], tm: [174163.167970584, 539635.031641311] },

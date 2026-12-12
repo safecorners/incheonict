@@ -16,7 +16,6 @@ async function project(files) {
   return dir;
 }
 
-// 번들을 data: URL 모듈로 실제 실행해 본다. 외부(bare) import는 없는 경우만.
 const run = (code) => import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 describe('bundleModules', () => {
@@ -217,7 +216,6 @@ describe('스트리밍 HTML 조립', () => {
 });
 
 describe('bootScript (classic 부트스트랩)', () => {
-  // 브라우저 대신 최소한의 전역으로 실행해 본다.
   function runBoot(expect) {
     const marks = [];
     const progressEl = { textContent: '' };
@@ -249,7 +247,7 @@ describe('bootScript (classic 부트스트랩)', () => {
     };
     ctx.window = ctx;
     vm.runInNewContext(bootScript({ 'data-window': 1 }), ctx);
-    const plain = (v) => JSON.parse(JSON.stringify(v)); // vm 쪽 객체는 프로토타입이 달라 값으로 비교한다
+    const plain = (v) => JSON.parse(JSON.stringify(v));
     assert.deepEqual(plain(observed), [{ type: 'longtask', buffered: true }]);
     assert.deepEqual(plain(ctx.__boot.longTasks), [{ startTime: 5, duration: 70 }]);
   });
@@ -267,7 +265,6 @@ describe('bootScript (classic 부트스트랩)', () => {
     assert.equal(progressEl.textContent, '100%');
   });
 
-  // start()·DOMContentLoaded까지 돌려 보는 전역. vm 안의 import()는 콜백이 없어 거부되므로 «앱 모듈을 못 받음»과 같다.
   function runBootFull(expect) {
     const progressEl = { textContent: '' };
     const docListeners = {};

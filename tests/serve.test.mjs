@@ -42,7 +42,6 @@ describe('createDistServer', () => {
       const text = await res.text();
       const elapsed = performance.now() - t0;
       assert.equal(text, body);
-      // 40,000 B / 200 KiB/s ≈ 195 ms. 조각 5개마다 기다리므로 그보다 크게 짧을 수 없다.
       assert.ok(elapsed >= 150, `elapsed ${elapsed} ms`);
       assert.equal(res.headers.get('content-length'), String(body.length));
     } finally {

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
 
-// decodeBuildings와 같은 모양의 작은 입력. 로컬 좌표 xz(m), z는 남쪽이 +.
 function decoded(buildings) {
   const xz = [];
   const ringVert = [0];
@@ -19,7 +18,6 @@ function decoded(buildings) {
   return { count: buildings.length, xz: Float64Array.from(xz), heights: Float32Array.from(buildings.map((b) => b.h)), ringVert, polyRing, buildingPoly };
 }
 
-// 볼록 다각형 부채꼴 삼각분할 (THREE.ShapeUtils.triangulateShape 자리). 구멍은 무시한다.
 const fan = (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]);
 
 const square = (x, z, s) => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]];
@@ -37,12 +35,12 @@ describe('buildExtrusion', () => {
 
   test('꼭짓점마다 바닥·지붕 정점 2개, 변마다 벽 삼각형 2개, 지붕은 삼각분할', () => {
     assert.equal(g.positions.length, 2 * 8 * 3);
-    assert.deepEqual([...g.triStart], [0, 10, 20]); // 벽 8 + 지붕 2
+    assert.deepEqual([...g.triStart], [0, 10, 20]);
     assert.equal(g.indices.length, 20 * 3);
   });
 
   test('지붕은 건물 높이에 있고 위를 향한다', () => {
-    const roofTri = 8; // 첫 건물의 벽 8개 다음
+    const roofTri = 8;
     for (let k = 0; k < 3; k++) assert.equal(g.positions[3 * g.indices[3 * roofTri + k] + 1], 12);
     assert.ok(triNormal(g, roofTri)[1] > 0);
     assert.ok(triNormal(g, 18)[1] > 0, '링 방향이 반대인 건물도 지붕이 위를 향한다');
@@ -97,11 +95,9 @@ describe('createBuildingPicker (격자 + 광선 DDA)', () => {
   });
 
   test('비스듬히 쏘면 앞 건물 벽에 먼저 맞는다', () => {
-    // 동쪽에서 서쪽으로, 높이 4 m: 건물 1(높이 5)의 동쪽 벽(x=40)
     const hit = picker.raycast([200, 4, 5], [-1, 0, 0]);
     assert.equal(hit.building, 1);
     assert.ok(Math.abs(hit.distance - 160) < 1e-6);
-    // 높이 10 m: 건물 1 위로 지나 건물 0(높이 20)의 동쪽 벽(x=10)
     assert.equal(picker.raycast([200, 10, 5], [-1, 0, 0]).building, 0);
   });
 

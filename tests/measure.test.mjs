@@ -139,7 +139,6 @@ describe('medianLine (--repeat N의 중앙값 줄)', () => {
 });
 
 describe('createCdpClient', () => {
-  // 메시지를 주고받는 가짜 소켓
   function fakeSocket() {
     const sent = [];
     const listeners = {};
@@ -172,7 +171,7 @@ describe('createCdpClient', () => {
     const cdp = createCdpClient(ws, { timeout_ms: 10_000 });
     const p = cdp.send('Page.enable');
     ws.receive({ id: ws.sent[0].id, result: {} });
-    assert.deepEqual(await p, {}); // 타이머가 남으면 node --test가 10초 동안 끝나지 않는다
+    assert.deepEqual(await p, {});
   });
 
   test('send는 같은 id의 응답으로 풀리고, 오류 응답은 거부된다', async () => {

@@ -63,7 +63,6 @@ describe('parseVehicles', () => {
   });
 });
 
-// 실제 원본에서 뽑은 행 (2026-12-12 수집)
 const S = (name, kind, x, y, addr, phone = '032-000-0000') => ({ 'X좌표': x, 'Y좌표': y, '등록일': '2018-03-17', '상위 본부명': '인천소방본부', '소방서 및 안전센터명': name, '유형': kind, '전화번호': phone, '주소': addr });
 const C = (hq, kind, name, lonField, latField, road, jibun, count, types) => ({ '경도': lonField, '위도': latField, '기준일자': '2026-05-08', '도로명주소': road, '지번주소': jibun, '배치차량대수': count, '배치차량종류': types, '상위본부명': hq, '센터구분': kind, '센터명': name, '행정구역명': '' });
 

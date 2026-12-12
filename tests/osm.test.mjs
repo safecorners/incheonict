@@ -166,7 +166,6 @@ describe('클리핑 함수', () => {
   });
 });
 
-// 실데이터 검증: 수집·정제를 실행한 뒤에만 돈다.
 const processed = (name) => join(ROOT, 'maps', 'processed', 'namdong', name);
 const haveProcessed = existsSync(processed('boundary.json')) && existsSync(processed('roads.json'));
 

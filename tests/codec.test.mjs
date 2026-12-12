@@ -8,7 +8,6 @@ import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
 import { toLocal, setOrigin } from '../src/geo/project.js';
 import { ROOT } from '../scripts/lib/common.mjs';
 
-// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
 const ORIGIN = { lon: 126.7317, lat: 37.447 };
 setOrigin(ORIGIN);
 
@@ -32,7 +31,6 @@ describe('정수 열 (zigzag varint + base64)', () => {
   });
 });
 
-// 구월동 부근에 꼭짓점 4~5개짜리 건물
 const B = (over = {}) => ({
   id: 'x', ring: [[126.7050001, 37.4500002], [126.7050003, 37.4501], [126.7051, 37.4501004], [126.7051, 37.4500002], [126.7050001, 37.4500002]],
   height_m: 12.3, heightSource: 'height', floors: 4, use: '제2종근린생활시설', address: '인천광역시 남동구 구월동 123-1',
@@ -66,7 +64,7 @@ describe('건물 인코딩 왕복', () => {
 
   test('닫는 점을 뺀 꼭짓점이 로컬 좌표로 축마다 0.05 m 이내다', () => {
     const [[outer, h], [p]] = decoded.polygons(2);
-    assert.equal(outer.length, 8); // 4 꼭짓점 × (x, z)
+    assert.equal(outer.length, 8);
     assert.ok(maxErr(input[2].ring.slice(0, -1), outer) <= 0.05 + 1e-9);
     assert.ok(maxErr(hole.slice(0, -1), h) <= 0.05 + 1e-9);
     assert.ok(maxErr(part.slice(0, -1), p) <= 0.05 + 1e-9);
@@ -110,7 +108,7 @@ describe('도로 인코딩 왕복', () => {
   test('way 순서, 등급, 이름, 일방통행, 공유 노드를 되살린다', () => {
     assert.equal(d.roads.length, 2);
     assert.deepEqual(d.roads.map((r) => [r.highway, r.name, r.oneway]), [['primary', '경원대로', true], ['residential', undefined, false]]);
-    assert.equal(d.roads[0].nodes[2], d.roads[1].nodes[0]); // 12번 노드를 공유
+    assert.equal(d.roads[0].nodes[2], d.roads[1].nodes[0]);
   });
 
   test('노드 좌표가 축마다 0.05 m 이내다', () => {

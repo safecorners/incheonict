@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import { createFeed } from '../src/loader/feed.js';
 
-// 시계와 표시(mark)를 바꿔 끼워 결과를 기록한다.
 function harness(expect) {
   const marks = [];
   const progress = [];
@@ -89,6 +88,6 @@ describe('createFeed (데이터 블록 도착 신호)', () => {
     feed.fail(new Error('데이터가 끝까지 오지 않았습니다'));
     await assert.rejects(pending, /끝까지 오지 않았습니다/);
     await assert.rejects(feed.wait('data-b'), /끝까지 오지 않았습니다/);
-    await feed.wait('data-a'); // 이미 온 블록은 그대로 읽을 수 있다
+    await feed.wait('data-a');
   });
 });

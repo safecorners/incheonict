@@ -9,11 +9,9 @@ import {
 import { toLocal, setOrigin } from '../src/geo/project.js';
 import { projectToView } from '../src/camera-fit.js';
 
-// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
 const ORIGIN = { lon: 126.7317, lat: 37.447 };
 setOrigin(ORIGIN);
 
-// 원점에서 동쪽으로 x_m 떨어진 위경도
 const east = (x_m, north_m = 0) => [ORIGIN.lon + x_m / (111320 * Math.cos((ORIGIN.lat * Math.PI) / 180)), ORIGIN.lat + north_m / 111320];
 
 describe('roadLabelCandidates', () => {
@@ -40,7 +38,6 @@ describe('roadLabelCandidates', () => {
 
   test('같은 이름의 앵커는 spacing_m 이상 떨어져 있고, 짧은 조각은 앵커가 되지 않는다', () => {
     const anchors = roadLabelCandidates(roads, nodes, { spacing_m: 1500 }).filter((c) => c.text === '남동대로');
-    // way a(2 km, 중점 1 km)와 b(2 km, 중점 3 km)만. c(100 m)는 너무 짧다.
     assert.equal(anchors.length, 2);
     const xs = anchors.map((c) => c.anchor[0]).sort((p, q) => p - q);
     assert.ok(Math.abs(xs[0] - 1000) < 5 && Math.abs(xs[1] - 3000) < 5, `앵커 x = ${xs}`);
@@ -48,7 +45,6 @@ describe('roadLabelCandidates', () => {
 
   test('긴 way에는 spacing_m 간격으로 앵커가 여러 개 놓인다', () => {
     const anchors = roadLabelCandidates(roads, nodes, { spacing_m: 500 }).filter((c) => c.text === '남동대로');
-    // a 2 km → 4개, b 2 km → 4개 (c 100 m는 짧아서 제외)
     assert.equal(anchors.length, 8);
   });
 
@@ -146,7 +142,6 @@ describe('declutter', () => {
   });
 });
 
-// 실제 데이터로: 첫 화면 → 중간 → 집중구역 확대의 세 단계에서 라벨이 겹치지 않고, 가까울수록 늘어난다.
 describe('실제 데이터 라벨 배치', () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../maps/processed/namdong/${f}`, import.meta.url), 'utf8'));
   const roads = read('roads.json');
@@ -175,7 +170,6 @@ describe('실제 데이터 라벨 배치', () => {
     return declutter(rects, { width: W, height: H, padding_px: 2, sameTextGap_px: 240, max: labelBudget(distance_m) }).map((k) => rects[k]);
   }
 
-  // 24 km ≈ 첫 화면(1440×900에서 약 30 km), 8 km, 2 km
   const levels = [24000, 8000, 2000].map(place);
 
   test('후보에 센터 26곳이 모두 있고 도로 이름 후보가 있다', () => {
