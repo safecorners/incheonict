@@ -1,7 +1,7 @@
 # Implementation Plan: 인천 남동구 소방 공공데이터 3D 지도 — V1
 
 Source spec: `SPEC.md` (approved 2026-12-12, 같은 날 3차 개정까지 반영)
-Task list: `tasks/todo.md` (작업별 수용 기준·검증·파일 목록은 그곳에 있다)
+Task list: `tasks/v1/todo.md` (작업별 수용 기준·검증·파일 목록은 그곳에 있다)
 Revised: 2026-12-12 — API 실측, SHP 실물, Overpass 차단, V2/V3 이동분을 반영해 작업을 다시 나눴다 (19개 작업).
 
 ## Overview
@@ -95,26 +95,26 @@ T14, T16 ── T17 라벨·출처 ── T18 성능 ── T19 최종 검증·�
 - [x] 사람 검토: 버린 레코드 사유와 건수, 좌표 뒤바뀜 처리 결과 (2026-12-12 승인)
 
 ### Phase 3: 브이월드 건물·위성
-- [ ] Task 11: 무의존성 SHP/DBF 스트리밍 파서 (T1 이후 언제든 가능)
-- [ ] Task 12: 건물 정제 → `buildings.json`
-- [ ] Task 13: 압축 인코딩 + 용량 예산 리포트
-- [ ] Task 14: 3D 건물 렌더링 + 피킹
-- [ ] Task 15: 위성 타일 수집 (약관·Satellite 레이어 확인 → z17 타일 → `satellite.json`)
-- [ ] Task 16: 위성 바닥 텍스처 렌더링
+- [x] Task 11: 무의존성 SHP/DBF 스트리밍 파서 (T1 이후 언제든 가능)
+- [x] Task 12: 건물 정제 → `buildings.json`
+- [x] Task 13: 압축 인코딩 + 용량 예산 리포트
+- [x] Task 14: 3D 건물 렌더링 + 피킹
+- [x] Task 15: 위성 타일 수집 (약관·Satellite 레이어 확인 → z17 타일 → `satellite.json`)
+- [x] Task 16: 위성 바닥 텍스처 렌더링
 
 ### Checkpoint 3: 건물·위성
-- [ ] HTML 16 MiB 미만, 레이어별 바이트 내역이 process-log에 있다
-- [ ] 집중구역에서 위성사진과 도로·건물의 어긋남이 5 m 이하다
-- [ ] 사람 검토: 건물 표현과 위성 정합
+- [x] HTML 16 MiB 미만, 레이어별 바이트 내역이 process-log에 있다
+- [x] 집중구역에서 위성사진과 도로·건물의 어긋남이 5 m 이하다
+- [x] 사람 검토: 건물 표현과 위성 정합
 
 ### Phase 4: 마감
-- [ ] Task 17: 라벨, 출처·기준일 표기, 첫 화면 카메라
-- [ ] Task 18: 성능 측정·튜닝 (전체 레이어 평균 50 fps 이상)
-- [ ] Task 19: 최종 검증, 아티팩트 게시, process-log 마무리
+- [x] Task 17: 라벨, 출처·기준일 표기, 첫 화면 카메라
+- [x] Task 18: 성능 측정·튜닝 (전체 레이어 평균 50 fps 이상)
+- [x] Task 19: 최종 검증, 아티팩트 게시, process-log 마무리
 
 ### Checkpoint: Complete
-- [ ] SPEC 성공 기준 1~10 전부 충족
-- [ ] 사람 검토 후 V1 종료 → V2 delta spec 작성
+- [x] SPEC 성공 기준 1~10 전부 충족
+- [x] 사람 검토 후 V1 종료 → V2 delta spec 작성
 
 ## 병렬화
 

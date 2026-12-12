@@ -1,6 +1,6 @@
 # Tasks: 인천 남동구 소방 공공데이터 3D 지도 — V1
 
-Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
+Source: `SPEC.md`, `tasks/v1/plan.md` (2026-12-12 재분할, 19개 작업)
 
 **공통 완료 조건** (모든 작업)
 - 실패하는 테스트를 먼저 쓴다(RED). 그다음 통과시키고(GREEN) 정리한다.
