@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { bboxOf, bufferBbox, pointInRing } from '../../src/geo/polygon.js';
 import { regionArea } from '../lib/region.mjs';
-import { inBbox, insideTestOf } from '../lib/points.mjs';
+import { insideTestOf } from '../lib/points.mjs';
 import { ROOT, readManifestEntry, writeRegionRecord, regionView, appendProcessLog, nowKst, summarizeBody } from '../lib/common.mjs';
 
 export const VEHICLE_HIGHWAY = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road)(_link)?$/;
