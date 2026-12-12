@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>인천 남동구 소방 3D 지도</title>
+<meta name="claude:search" content="인천 남동구를 three.js로 그린 화이트톤 3D 지도입니다. 구 경계, 등급별 도로망, 수계·해안선을 흰 종이 모형 같은 톤으로 보여 주고, 마우스로 회전·이동·확대할 수 있습니다. 공공데이터와 OpenStreetMap으로 만든 소방 지도의 바탕입니다.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --text: #2b2f36;
+    --muted: #6b7079;
+    --card: #ffffff;
+    --shadow: 0 1px 2px rgba(20, 24, 31, .08), 0 4px 16px rgba(20, 24, 31, .08);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    color: var(--text);
+    background: #ffffff;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  #map { position: fixed; inset: 0; }
+  #map canvas { display: block; }
+  .card {
+    position: fixed; background: var(--card); border-radius: 10px; box-shadow: var(--shadow);
+    padding: 12px 14px; font-size: 13px; line-height: 1.5;
+  }
+  #title { top: 16px; left: 16px; }
+  #title h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  #title p { margin: 2px 0 0; color: var(--muted); }
+  #source { right: 16px; bottom: 16px; max-width: min(520px, calc(100vw - 32px)); font-size: 11.5px; color: var(--muted); padding: 8px 12px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<header id="title" class="card">
+  <h1>인천 남동구 소방 3D 지도</h1>
+  <p id="counts">불러오는 중…</p>
+</header>
+<footer id="source" class="card"><span id="attribution"></span></footer>
+<!-- @DATA -->
+<!-- @APP -->
+</body>
+</html>
