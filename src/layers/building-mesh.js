@@ -61,11 +61,11 @@ export function buildExtrusion(d, triangulate) {
       const contour = ringPts(polyRing[p]);
       const holes = [];
       for (let r = polyRing[p] + 1; r < polyRing[p + 1]; r++) holes.push(ringPts(r));
-      const base = ringVert[polyRing[p]];
+      const polygonFirstVertex = ringVert[polyRing[p]];
       for (const [a, b, c] of triangulate(contour, holes)) {
-        const ia = base + a;
-        const ib = base + b;
-        const ic = base + c;
+        const ia = polygonFirstVertex + a;
+        const ib = polygonFirstVertex + b;
+        const ic = polygonFirstVertex + c;
         const ux = xz[2 * ib] - xz[2 * ia];
         const uz = xz[2 * ib + 1] - xz[2 * ia + 1];
         const vx = xz[2 * ic] - xz[2 * ia];

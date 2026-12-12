@@ -33,7 +33,10 @@ const container = document.getElementById('map');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(container.clientWidth, container.clientHeight);
-renderer.setClearColor('#ffffff', 0);
+const PAPER_WHITE = '#ffffff';
+const showGridPaperThroughCanvas = () => renderer.setClearColor(PAPER_WHITE, 0);
+const coverGridPaperWithWhite = () => renderer.setClearColor(PAPER_WHITE, 1);
+showGridPaperThroughCanvas();
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -76,20 +79,32 @@ window.addEventListener('resize', resize);
 let onReadyFrame = null;
 let lastFrame_ms = null;
 renderer.setAnimationLoop((now) => {
-  controls.update(lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000);
+  const elapsedSinceLastFrame_s = lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000;
+  controls.update(elapsedSinceLastFrame_s);
   lastFrame_ms = now;
   onReadyFrame?.before();
   renderer.render(scene, camera);
   onReadyFrame?.after();
 });
 
+function createBoundaryAndCoastWire(boundary, water) {
+  const wire = new THREE.LineSegments(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(wireSegments(boundary, water).positions, 3)),
+    new THREE.LineBasicMaterial({ color: '#56606e' }),
+  );
+  wire.name = 'stage-1-wire';
+  return wire;
+}
+
+function removeAndDispose(object3d) {
+  scene.remove(object3d);
+  object3d.geometry.dispose();
+  object3d.material.dispose();
+}
+
 const water = await readData('data-water');
-const wire = new THREE.LineSegments(
-  new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(wireSegments(boundary, water).positions, 3)),
-  new THREE.LineBasicMaterial({ color: '#56606e' }),
-);
-wire.name = 'stage-1-wire';
-scene.add(wire);
+const stage1Wire = createBoundaryAndCoastWire(boundary, water);
+scene.add(stage1Wire);
 await afterNextRender();
 perfMark('stage-1');
 
@@ -121,10 +136,8 @@ const buildingLayer = layers.find((l) => l.id === 'buildings');
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
 const pickable = layers.filter((l) => l.pick);
 
-scene.remove(wire);
-wire.geometry.dispose();
-wire.material.dispose();
-renderer.setClearColor('#ffffff', 1);
+removeAndDispose(stage1Wire);
+coverGridPaperWithWhite();
 
 const halo = new THREE.Mesh(
   new THREE.RingGeometry(1.35, 1.75, 40).rotateX(-Math.PI / 2),
@@ -134,10 +147,10 @@ halo.renderOrder = 10;
 halo.visible = false;
 scene.add(halo);
 
-const card = createInfoCard(document.getElementById('info'), { onHide: () => { selected = null; mark(null); } });
+const card = createInfoCard(document.getElementById('info'), { onHide: () => { selected = null; showSelection(null); } });
 let selected = null;
 
-function mark(hitInfo) {
+function showSelection(hitInfo) {
   const c = hitInfo?.card;
   halo.visible = Boolean(c?.at);
   if (c?.at) {
@@ -149,13 +162,13 @@ function mark(hitInfo) {
 
 function select(hitInfo, pin) {
   if (!hitInfo) {
-    if (pin) { selected = null; card.hide(true); mark(null); } else if (!card.isPinned()) { card.hide(); mark(null); }
+    if (pin) { selected = null; card.hide(true); showSelection(null); } else if (!card.isPinned()) { card.hide(); showSelection(null); }
     return;
   }
   if (card.isPinned() && !pin) return;
   card.show(hitInfo.card, { pin });
   if (pin) selected = hitInfo;
-  mark(hitInfo);
+  showSelection(hitInfo);
 }
 
 createLayerPanel(document.getElementById('layers'), layers, {

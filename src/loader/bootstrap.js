@@ -14,14 +14,18 @@
     failed = true;
     setProgressText('불러오기 실패');
   };
-  let longTasks = null;
-  try {
-    const list = [];
-    new PerformanceObserver((entries) => {
-      for (const e of entries.getEntries()) list.push({ startTime: e.startTime, duration: e.duration });
-    }).observe({ type: 'longtask', buffered: true });
-    longTasks = list;
-  } catch {}
+  const observeLongTasksOrNull = () => {
+    try {
+      const list = [];
+      new PerformanceObserver((entries) => {
+        for (const e of entries.getEntries()) list.push({ startTime: e.startTime, duration: e.duration });
+      }).observe({ type: 'longtask', buffered: true });
+      return list;
+    } catch {
+      return null;
+    }
+  };
+  const longTasks = observeLongTasksOrNull();
 
   window.__boot = {
     longTasks,

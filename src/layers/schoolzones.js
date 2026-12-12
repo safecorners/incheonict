@@ -22,7 +22,8 @@ export function createSchoolzoneLayer({ zones }) {
   );
   fill.renderOrder = ORDER.fill;
   edge.renderOrder = ORDER.edge;
-  edge.raycast = () => {};
+  const excludeFromPicking = () => {};
+  edge.raycast = excludeFromPicking;
 
   const centers = [];
   const m = new THREE.Matrix4();

@@ -31,7 +31,8 @@ export function encodeInts(values) {
 
 export function decodeInts(b64) {
   const bytes = base64ToBytes(b64);
-  const out = new Float64Array(bytes.length);
+  const maxValueCount = bytes.length;
+  const out = new Float64Array(maxValueCount);
   let n = 0;
   for (let i = 0; i < bytes.length;) {
     let u = 0;
@@ -79,7 +80,7 @@ function coordWriter(origin) {
 }
 
 const r2 = (v) => Math.round(v * 100);
-const ADDRESS_TAIL = / (?=[^ ]+$)/;
+const SPACE_BEFORE_LAST_WORD = / (?=[^ ]+$)/;
 
 export function encodeBuildings(buildings, origin = getOrigin()) {
   const shape = [];
@@ -104,7 +105,7 @@ export function encodeBuildings(buildings, origin = getOrigin()) {
     if (!/^\d{19}$/.test(b.pnu)) throw new Error(`PNU 형식(19자리)이 아닙니다: ${b.id} ${b.pnu}`);
     pnuHead.push(b.pnu.slice(0, 11));
     pnuTail.push(Number(b.pnu.slice(11)));
-    const [prefix, tail] = b.address ? b.address.split(ADDRESS_TAIL) : [null, ''];
+    const [prefix, tail] = b.address ? b.address.split(SPACE_BEFORE_LAST_WORD) : [null, ''];
     addrPrefix.push(prefix);
     addrTail.push(tail ?? '');
   }

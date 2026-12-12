@@ -58,7 +58,8 @@ export function createLabelLayer(root, candidates, { isShown }) {
     candidates.forEach((c, i) => {
       if (!vis[c.kind] || !labelVisibleAt(c, distance_m)) return;
       v.set(c.anchor[0], 0, c.anchor[1]).project(camera);
-      if (v.z > 1 || v.z < -1) return;
+      const outsideClipDepth = v.z > 1 || v.z < -1;
+      if (outsideClipDepth) return;
       const st = styleOf(c);
       const cx = ((v.x + 1) / 2) * width;
       const cy = ((1 - v.y) / 2) * height - st.lift_px;

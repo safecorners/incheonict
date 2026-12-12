@@ -15,7 +15,8 @@ export function getOrigin() {
 
 export function toLocal([lon, lat], o = getOrigin()) {
   const x_m = (lon - o.lon) * DEG * R * Math.cos(o.lat * DEG);
-  const z_m = -(lat - o.lat) * DEG * R;
+  const north_m = (lat - o.lat) * DEG * R;
+  const z_m = -north_m;
   return [x_m, z_m];
 }
 

@@ -24,11 +24,11 @@ function samplesAlong(points, spacing_m) {
   const n = Math.max(1, Math.floor(total / spacing_m + 1e-3));
   const at = [];
   let i = 0;
-  let start = 0;
+  let segmentStart_m = 0;
   for (let k = 0; k < n; k++) {
     const s = ((k + 0.5) * total) / n;
-    while (i < seg.length - 1 && start + seg[i] < s) { start += seg[i]; i++; }
-    const t = seg[i] ? Math.min(1, (s - start) / seg[i]) : 0;
+    while (i < seg.length - 1 && segmentStart_m + seg[i] < s) { segmentStart_m += seg[i]; i++; }
+    const t = seg[i] ? Math.min(1, (s - segmentStart_m) / seg[i]) : 0;
     at.push([points[i][0] + (points[i + 1][0] - points[i][0]) * t, points[i][1] + (points[i + 1][1] - points[i][1]) * t]);
   }
   return { at, length_m: total };

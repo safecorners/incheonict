@@ -709,3 +709,12 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - 실험 1 세트 3회차에 회전 중 55.3 ms 프레임이 한 번 있었다(나머지 회차와 다른 세트는 0회). 로딩 순서만 바꾼 변경이라 회전 경로와 무관한 잡음으로 본다. 다음 측정에서 다시 나오면 따로 본다.
 - `ready`는 두 실험 모두 그대로다. 대역에 묶여 있어서(리뷰 1번) 바이트를 줄이는 과제들이 다룬다.
 - 단계 스크린샷을 `64c6cb6` 기준으로 다시 찍었다: stage-0 91 ms(0%), stage-1 1,042 ms(8%, 도로 블록보다 먼저), ready 4,501 ms.
+
+### 코드 주석 금지 (2026-12-12)
+
+- `AGENTS.md`·`CLAUDE.md`에 규칙을 두었다: `src/`·`scripts/`·`tests/` 코드에 주석을 쓰지 않는다. 무엇은 이름으로, 기대 동작은 테스트로, 왜는 이 로그와 커밋 메시지로 남긴다. 빌드 자리표시자(`<!-- @BOOT -->` 등)만 예외다.
+- 기존 주석은 토큰 단위로만 지웠다(문자열·템플릿·정규식 안의 `//`는 그대로). 파일마다 주석을 뺀 토큰 열이 전후로 같은지 확인했다. 77개 파일 가운데 66개, 약 450줄.
+- 스크립트 머리 주석에만 있던 명령 사용법은 `docs/scripts.md`로 옮겼다.
+- 주석이 설명하던 의도 가운데 코드로 드러나지 않던 것은 이름으로 옮겼다: `showGridPaperThroughCanvas`/`coverGridPaperWithWhite`(로딩 중 투명 캔버스), `createBoundaryAndCoastWire`/`removeAndDispose`(1단계 와이어), `showSelection`(선택 표시, 성능 표시 `perfMark`와 구분), `north_m`(북쪽 = −z), `maxValueCount`, `SPACE_BEFORE_LAST_WORD`, `outsideClipDepth`, `excludeFromPicking`, `polygonFirstVertex`, `segmentStart_m`, `observeLongTasksOrNull`.
+- 번들러가 만든 결과물 안의 모듈 구분 표시(`// ---- <모듈>`)는 소스가 아니라 빌드 출력이라 그대로 두었다.
+- 테스트 370개 그대로 통과(테스트 수정 없음), 빌드·검증 통과, 브라우저에서 단계 표시·와이어 제거·선택 표시·Esc 확인.
