@@ -80,4 +80,8 @@
 - `dist/namdong-map.html`(4.64 MiB)을 `publish_files`로 **비공개(owner)** 게시했다. 제목 "인천 남동구 소방 3D 지도", 버전 라벨 "V1 뼈대 (Phase 1)". 첫 시도에 통과했고 대체안(three.js 인라인)은 필요 없었다.
 - 게시 규칙(guide pages)의 CSP를 미리 대조했다. 스크립트는 인라인과 `cdn.jsdelivr.net/npm/`을 허용하므로 importmap ESM은 그대로 쓸 수 있다. 스타일시트·폰트는 `/npm/` 경로만 허용하므로 Pretendard를 npm 경로로 옮겼다(Task 4 참고). 이미지는 data:/blob:만, 외부 fetch는 차단된다.
 - **CSP 근사 로컬 확인**: `scripts/serve.mjs --artifact-csp`가 규칙의 CSP를 헤더로 붙여 `localhost:8766`으로 띄운다. 이 상태에서 외부 fetch가 실제로 막히는 것(`Failed to fetch`)으로 CSP 적용을 확인했다. 그 아래에서 지도가 렌더링되고, Pretendard 폰트 6개가 로드되고, 드래그로 방위각이 1.045 rad로 바뀌었다. 콘솔은 0건이다.
-- **실제 게시 페이지 확인**: in-app 브라우저가 claude.ai에 로그인되어 있지 않아 "Sign in to view this page"에서 멈췄다. 사용자 로그인 후 같은 시나리오(렌더링, 회전, 콘솔)를 반복한다.
+- **실제 게시 페이지 확인**: 처음에는 in-app 브라우저가 claude.ai에 로그인되어 있지 않아 "Sign in to view this page"에서 멈췄다. 사용자가 패널에서 직접 로그인한 뒤 다시 확인했다.
+  - 렌더링: 바탕 지도(구 경계, 도로, 수계, 구 밖 회색)가 그려지고, 앱이 개수 문구를 "도로 15,117 · 수계 178"로 채웠다. 출처 카드와 Pretendard 글꼴도 정상이다.
+  - 회전·확대: 지도를 드래그하자 남동구가 옆으로 돌아갔고, 휠을 굴리자 가까워졌다.
+  - 콘솔: 보이는 메시지는 모두 로그인 과정과 claude.ai 바깥 페이지에서 나온 것이다(401/403, COOP, postMessage origin 경고 등). 지도 페이지에서 나온 three.js 경고나 CSP 위반(`Content Security Policy`)은 찾지 못했다. 단, 콘솔 도구가 다른 출처의 iframe(`*.frame.claudeusercontent.com`) 메시지까지 모두 잡는지는 확실하지 않다. 그래서 판정의 근거는 화면이 실제로 그려지고 조작된다는 점이다.
+- **결론**: importmap ESM, npm 경로의 웹폰트, 인라인 데이터가 아티팩트 CSP 아래에서 그대로 동작한다. 대체안(three.js 인라인)은 필요 없다.
