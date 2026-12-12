@@ -223,7 +223,7 @@ describe('bootScript (classic 부트스트랩)', () => {
     const progressEl = { textContent: '' };
     const ctx = {
       performance: { mark: (n) => marks.push(n) },
-      document: { getElementById: (id) => (id === 'progress' ? progressEl : null) },
+      document: { getElementById: (id) => (id === 'progress' ? progressEl : null), addEventListener: () => {} },
     };
     ctx.window = ctx;
     vm.runInNewContext(bootScript(expect), ctx);
@@ -241,7 +241,7 @@ describe('bootScript (classic 부트스트랩)', () => {
     const observed = [];
     const ctx = {
       performance: { mark: () => {} },
-      document: { getElementById: () => null },
+      document: { getElementById: () => null, addEventListener: () => {} },
       PerformanceObserver: class {
         constructor(cb) { this.cb = cb; }
         observe(opts) { observed.push(opts); this.cb({ getEntries: () => [{ startTime: 5, duration: 70 }] }); }
@@ -264,6 +264,54 @@ describe('bootScript (classic 부트스트랩)', () => {
     ctx.__feed.push('data-window');
     assert.equal(progressEl.textContent, '25%');
     ctx.__feed.push('data-roads');
+    assert.equal(progressEl.textContent, '100%');
+  });
+
+  // start()·DOMContentLoaded까지 돌려 보는 전역. vm 안의 import()는 콜백이 없어 거부되므로 «앱 모듈을 못 받음»과 같다.
+  function runBootFull(expect) {
+    const progressEl = { textContent: '' };
+    const docListeners = {};
+    const errors = [];
+    const ctx = {
+      performance: { mark: () => {} },
+      document: {
+        getElementById: (id) => (id === 'progress' ? progressEl : id === 'app-src' ? { textContent: 'export {}' } : null),
+        addEventListener: (type, fn) => { docListeners[type] = fn; },
+      },
+      URL: { createObjectURL: () => 'blob:app' },
+      Blob: class {},
+      console: { error: (e) => errors.push(e) },
+    };
+    ctx.window = ctx;
+    vm.runInNewContext(bootScript(expect), ctx);
+    return { ctx, progressEl, docListeners, errors };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  test('앱 모듈을 못 받으면 «불러오기 실패»가 남고, 뒤에 오는 도착 신호가 덮어쓰지 않는다', async () => {
+    const { ctx, progressEl, errors } = runBootFull({ 'data-window': 10, 'data-roads': 30 });
+    ctx.__boot.start();
+    await settle();
+    assert.equal(progressEl.textContent, '불러오기 실패');
+    assert.equal(errors.length, 1);
+    ctx.__feed.push('data-window');
+    ctx.__feed.push('data-roads');
+    assert.equal(progressEl.textContent, '불러오기 실패');
+  });
+
+  test('문서가 끝났는데 안 온 블록이 있으면 실패를 보이고, 그 블록을 기다리던 앱을 거부한다', async () => {
+    const { ctx, progressEl, docListeners } = runBootFull({ 'data-window': 10, 'data-roads': 30 });
+    ctx.__feed.push('data-window');
+    const waiting = ctx.__feed.wait('data-roads');
+    docListeners.DOMContentLoaded();
+    await assert.rejects(waiting, /data-roads/);
+    assert.match(progressEl.textContent, /불러오기 실패/);
+  });
+
+  test('문서가 끝났을 때 블록이 모두 왔으면 아무것도 바꾸지 않는다', () => {
+    const { ctx, progressEl, docListeners } = runBootFull({ 'data-window': 10 });
+    ctx.__feed.push('data-window');
+    docListeners.DOMContentLoaded();
     assert.equal(progressEl.textContent, '100%');
   });
 });
