@@ -157,13 +157,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 표준데이터 수집기에 `schoolzones` 어댑터를 추가한다. 시도·시군구 필터가 거부되므로 전국 14,613건(15회 호출)을 받아 데이터 창으로 거른다. 결과는 `schoolzones.json`(`id`, `facility`, `radius_m`=300)이고, 앰버 반투명 원 레이어와 토글, 카드(대상 시설명)를 붙인다.
 
 **Acceptance criteria:**
-- [ ] 원본과 manifest가 있고 processed가 계약을 만족한다.
-- [ ] 패널 개수가 processed 건수와 같다. 토글과 카드가 동작한다.
+- [x] 원본과 manifest가 있고 processed가 계약을 만족한다.
+- [x] 패널 개수가 processed 건수와 같다. 토글과 카드가 동작한다.
 
 **Verification:**
-- [ ] `node scripts/collect-datago.mjs schoolzones && node scripts/process.mjs schoolzones && node scripts/build.mjs`
-- [ ] `node --test tests/`
-- [ ] 브라우저 확인
+- [x] `node scripts/collect-datago.mjs schoolzones && node scripts/process.mjs schoolzones && node scripts/build.mjs`
+- [x] `node --test tests/`
+- [x] 브라우저 확인
 
 **Dependencies:** Task 6, Task 7
 **Files:** `scripts/process/schoolzones.mjs`, `src/layers/schoolzones.js`, `tests/schoolzones.test.mjs`

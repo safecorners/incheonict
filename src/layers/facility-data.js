@@ -34,3 +34,20 @@ export function hydrantCard(h) {
     ]),
   };
 }
+
+export function schoolzoneCard(z) {
+  return {
+    kind: '어린이보호구역',
+    title: z.facility,
+    rows: compact([
+      row('대상 시설', z.facility),
+      row('시설 종류', z.kind),
+      row('주소', z.address),
+      row('관할 경찰서', z.police),
+      z.cctv === undefined ? null : row('CCTV', `${z.cctv}대`),
+      row('표시 반경', `${z.radius_m} m`),
+      row('관리기관', z.institution),
+      row('기준일', z.referenceDate),
+    ]),
+  };
+}

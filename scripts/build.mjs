@@ -92,6 +92,7 @@ const DATA_FILES = [
   ['data-roads', 'roads.json'],
   ['data-nodes', 'nodes.json'],
   ['data-hydrants', 'hydrants.json'],
+  ['data-schoolzones', 'schoolzones.json'],
 ];
 
 async function build() {

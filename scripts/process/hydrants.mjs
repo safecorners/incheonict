@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { parseStandardPage } from '../lib/datago-standard.mjs';
+import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
 // 시설유형코드(fcltySeCode). 공식 페이지에 코드표가 없어 원본의 fcltyNo 표기로 확인했다(2026-12-12, process-log Task 6):
@@ -18,13 +19,10 @@ export const HYDRANT_TYPES = {
   6: { type: '비상소화장치' },
 };
 
-const text = (v) => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v));
-const inBbox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
-
 export function buildHydrants(items, bbox) {
   const stats = { raw: items.length, inWindow: 0, swapped: 0, suffixed: 0, byType: {}, dropped: { outOfWindow: 0, noCoord: 0, unknownType: 0, duplicate: 0 } };
   const hydrants = [];
-  const seen = new Map(); // 기본 id → [좌표 키…]
+  const ids = createIdAssigner();
   for (const it of items) {
     const code = text(it.fcltySeCode);
     const kind = HYDRANT_TYPES[code];
@@ -35,14 +33,8 @@ export function buildHydrants(items, bbox) {
     if (!inBbox(coord, bbox)) { stats.dropped.outOfWindow++; continue; }
 
     // 시설번호는 유일하지 않다: 같은 번호에 유형이 다른 시설(소화전과 급수탑 등)이 있고, 유형까지 같은데 위치가 다른 경우도 있다.
-    const base = `${code}:${text(it.fcltyNo)}`;
-    const coordKey = coord.join(',');
-    const prior = seen.get(base) ?? [];
-    if (prior.includes(coordKey)) { stats.dropped.duplicate++; continue; }
-    prior.push(coordKey);
-    seen.set(base, prior);
-    const id = prior.length === 1 ? base : `${base}~${prior.length}`;
-    if (prior.length > 1) stats.suffixed++;
+    const id = ids.assign(`${code}:${text(it.fcltyNo)}`, coord);
+    if (!id) { stats.dropped.duplicate++; continue; }
 
     const h = { id, type: kind.type };
     if (kind.subtype) h.subtype = kind.subtype;
@@ -67,6 +59,7 @@ export function buildHydrants(items, bbox) {
     stats.inWindow++;
     stats.byType[kind.type] = (stats.byType[kind.type] ?? 0) + 1;
   }
+  stats.suffixed = ids.stats.suffixed;
   return { hydrants, stats };
 }
 

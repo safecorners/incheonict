@@ -4,8 +4,9 @@
 import { runMain } from './lib/common.mjs';
 import { processOsm } from './process/osm.mjs';
 import { processHydrants } from './process/hydrants.mjs';
+import { processSchoolzones } from './process/schoolzones.mjs';
 
-const STEPS = { osm: processOsm, hydrants: processHydrants };
+const STEPS = { osm: processOsm, hydrants: processHydrants, schoolzones: processSchoolzones };
 
 runMain(async (args) => {
   const names = args.length ? args : Object.keys(STEPS);

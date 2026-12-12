@@ -6,6 +6,7 @@ import { toLocal } from './geo/project.js';
 import { createBaseLayers } from './layers/base.js';
 import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
+import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
@@ -19,6 +20,7 @@ const data = {
   roads: readData('data-roads'),
   nodes: readData('data-nodes'),
   hydrants: readData('data-hydrants'),
+  schoolzones: readData('data-schoolzones'),
 };
 
 const container = document.getElementById('map');
@@ -41,6 +43,7 @@ scene.add(base.group);
 const layers = [
   { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
   createHydrantLayer(data.hydrants),
+  createSchoolzoneLayer(data.schoolzones),
 ];
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
 const pickable = layers.filter((l) => l.pick);
@@ -114,7 +117,7 @@ function pickAt(clientX, clientY) {
   ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   const visible = pickable.filter((l) => l.object3d.visible);
-  const hits = raycaster.intersectObjects(visible.map((l) => l.object3d), false);
+  const hits = raycaster.intersectObjects(visible.map((l) => l.object3d), true);
   for (const hit of hits) {
     for (const layer of visible) {
       const c = layer.pick(hit);
@@ -164,6 +167,7 @@ const osmDate = (data.roads.meta.osmBase ?? '').slice(0, 10);
 document.getElementById('attribution').textContent = [
   `지도 데이터 © OpenStreetMap contributors (ODbL), 기준 ${osmDate}`,
   `소방용수시설: 소방청 전국소방용수시설표준데이터 (data.go.kr), 기준 ${data.hydrants.meta.referenceDate}`,
+  `어린이보호구역: 전국어린이보호구역표준데이터 (data.go.kr), 기준 ${data.schoolzones.meta.referenceDates[0]}~${data.schoolzones.meta.referenceDate}`,
 ].join(' · ');
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들

@@ -47,3 +47,22 @@ describe('hydrantCard', () => {
     assert.deepEqual(card.rows, [['유형', '비상소화장치'], ['관할 센터', '정보 없음'], ['시설번호', 'x']]);
   });
 });
+
+describe('schoolzoneCard', () => {
+  test('대상 시설명을 제목으로, 종류·주소·관할 경찰서·CCTV·반경을 담는다', async () => {
+    const { schoolzoneCard } = await import('../src/layers/facility-data.js');
+    const card = schoolzoneCard({ id: '3530000:구월초등학교', facility: '구월초등학교', kind: '초등학교', radius_m: 300, coord: [126.7, 37.45], address: '인천광역시 남동구 예술로 1', police: '인천남동경찰서', cctv: 4, institution: '인천광역시 남동구', referenceDate: '2026-08-24' });
+    assert.equal(card.kind, '어린이보호구역');
+    assert.equal(card.title, '구월초등학교');
+    assert.deepEqual(card.rows, [
+      ['대상 시설', '구월초등학교'],
+      ['시설 종류', '초등학교'],
+      ['주소', '인천광역시 남동구 예술로 1'],
+      ['관할 경찰서', '인천남동경찰서'],
+      ['CCTV', '4대'],
+      ['표시 반경', '300 m'],
+      ['관리기관', '인천광역시 남동구'],
+      ['기준일', '2026-08-24'],
+    ]);
+  });
+});
