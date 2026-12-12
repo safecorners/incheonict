@@ -47,10 +47,25 @@ function createGzipCache() {
 
 const acceptsGzip = (req) => /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
 
+function decodedPathOrNull(url) {
+  try {
+    return normalize(decodeURIComponent(new URL(url, 'http://localhost').pathname));
+  } catch {
+    return null;
+  }
+}
+
 export function createDistServer({ dir, index, csp = false, rateKiBs = 0, chunkBytes, gzip = false } = {}) {
   const gzipped = createGzipCache();
-  const server = createServer(async (req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+  const server = createServer((req, res) => {
+    serveRequest(req, res).catch(() => {
+      if (res.headersSent) res.destroy();
+      else res.writeHead(500).end('server error');
+    });
+  });
+  async function serveRequest(req, res) {
+    const path = decodedPathOrNull(req.url);
+    if (path === null) { res.writeHead(400).end('bad request'); return; }
     const file = join(dir, path.endsWith(sep) || path.endsWith('/') ? `${path}${index}` : path);
     if (!file.startsWith(dir + sep)) { res.writeHead(403).end(); return; }
     let body;
@@ -74,7 +89,7 @@ export function createDistServer({ dir, index, csp = false, rateKiBs = 0, chunkB
       if (delay_ms) await sleep(delay_ms);
     }
     res.end();
-  });
+  }
   server.warmGzip = async (files) => {
     for (const file of files) await gzipped(file, await readFile(file));
   };

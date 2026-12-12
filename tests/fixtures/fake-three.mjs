@@ -1,0 +1,92 @@
+let nextAttributeId = 1;
+
+export const releasedByDispose = [];
+
+export class Vector2 {
+  constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+}
+
+export class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+}
+
+export class Sphere {}
+
+export class Box3 {
+  constructor(min, max) { this.min = min; this.max = max; }
+  getBoundingSphere(target) { return target; }
+}
+
+export class BufferAttribute {
+  constructor(array, itemSize, normalized = false) {
+    this.id = nextAttributeId++;
+    this.array = array;
+    this.itemSize = itemSize;
+    this.normalized = normalized;
+  }
+}
+
+export class BufferGeometry {
+  constructor() {
+    this.attributes = {};
+    this.index = null;
+    this.disposed = false;
+  }
+  setAttribute(name, attribute) { this.attributes[name] = attribute; return this; }
+  getAttribute(name) { return this.attributes[name]; }
+  deleteAttribute(name) { delete this.attributes[name]; return this; }
+  setIndex(index) { this.index = index; return this; }
+  computeBoundingBox() {}
+  computeBoundingSphere() {}
+  dispose() {
+    this.disposed = true;
+    releasedByDispose.push(...Object.values(this.attributes), ...(this.index ? [this.index] : []));
+  }
+}
+
+export class EdgesGeometry extends BufferGeometry {
+  constructor(source) { super(); this.source = source; }
+}
+
+class Object3D {
+  constructor() {
+    this.children = [];
+    this.parent = null;
+    this.visible = true;
+    this.name = '';
+  }
+  add(child) {
+    child.parent?.remove(child);
+    child.parent = this;
+    this.children.push(child);
+    return this;
+  }
+  remove(child) {
+    const at = this.children.indexOf(child);
+    if (at >= 0) {
+      this.children.splice(at, 1);
+      child.parent = null;
+    }
+    return this;
+  }
+}
+
+export class Group extends Object3D {}
+
+export class Mesh extends Object3D {
+  constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
+}
+
+export class LineSegments extends Mesh {}
+
+class Material {
+  constructor(params = {}) { Object.assign(this, params); }
+}
+
+export class MeshLambertMaterial extends Material {}
+export class MeshBasicMaterial extends Material {}
+export class LineBasicMaterial extends Material {}
+
+export const ShapeUtils = {
+  triangulateShape: (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]),
+};

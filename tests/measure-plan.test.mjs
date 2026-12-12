@@ -1,9 +1,9 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { planRuns, runUrl, expectedLines, screenshotPath, PLAN_RUN_DEFAULTS } from '../scripts/lib/measure-plan.mjs';
+import { planRuns, runUrl, expectedLines, screenshotPath, PLAN_RUN_DEFAULTS, measureBuildProblems } from '../scripts/lib/measure-plan.mjs';
 import { parseMeasureArgs } from '../scripts/measure.mjs';
-import { parseBuildArgs } from '../scripts/build.mjs';
+import { parseBuildArgs, buildMeta } from '../scripts/build.mjs';
 
 const plan = (over = {}) => ({
   region: 'incheon',
@@ -61,6 +61,20 @@ describe('planRuns (측정 목록 → 실행 목록)', () => {
   });
 });
 
+describe('planRuns: 시간 제한·스크린샷 값 검사', () => {
+  test('timeout_s는 양수여야 한다 (NaN이면 측정이 끝나지 않는다)', () => {
+    assert.throws(() => planRuns(plan({ runs: [{ name: 'a', timeout_s: '300s' }] })), /a: timeout_s/);
+    assert.throws(() => planRuns(plan({ runs: [{ name: 'a', timeout_s: 0 }] })), /a: timeout_s/);
+    assert.equal(planRuns(plan({ runs: [{ name: 'a', timeout_s: 300 }] })).runs[0].timeout_s, 300);
+  });
+
+  test('screens는 true/false이고, 스크린샷 실행은 한 번만 돈다 (회차마다 덮어쓰지 않게)', () => {
+    assert.throws(() => planRuns(plan({ runs: [{ name: 'a', screens: 'yes', repeat: 1 }] })), /a: screens/);
+    assert.throws(() => planRuns(plan({ runs: [{ name: 'a', screens: true }] })), /a: 스크린샷 실행은 repeat 1/);
+    assert.equal(planRuns(plan({ runs: [{ name: 'a', screens: true, repeat: 1 }] })).runs[0].screens, true);
+  });
+});
+
 describe('runUrl (실행할 주소)', () => {
   test('file 실행은 측정 빌드 파일, network 실행은 같은 파일을 로컬 서버로', () => {
     assert.equal(runUrl({ build: 'main', load: 'file' }, { measureDir: '/d/dist/measure', origin: null }), 'file:///d/dist/measure/main.html');
@@ -90,6 +104,11 @@ describe('parseMeasureArgs --plan', () => {
     assert.deepEqual([o.plan, o.dryRun, o.only, o.skipBuilds, o.allowDirty], ['docs/perf/runs-phase3.json', true, ['a', 'b'], true, true]);
   });
 
+  test('--timeout은 양수 초여야 한다', () => {
+    assert.throws(() => parseMeasureArgs(['--timeout', '5m']), /--timeout/);
+    assert.equal(parseMeasureArgs(['--timeout', '300']).timeout_s, 300);
+  });
+
   test('목록 없이 쓰면 기본값은 끔', () => {
     const o = parseMeasureArgs([]);
     assert.deepEqual([o.plan, o.dryRun, o.only, o.skipBuilds, o.allowDirty], [null, false, null, false, false]);
@@ -114,5 +133,38 @@ describe('readBuildInfo (큰 빌드 파일의 앞부분만 읽어 빌드 정보)
     const meta = JSON.stringify({ commit: 'abc', dirty: false, region: 'incheon', variant: null }).replace(/"/g, '&quot;');
     await writeFile(file, `<!DOCTYPE html><head><meta name="build" content="${meta}"></head>${'x'.repeat(200_000)}`);
     assert.deepEqual(await readBuildInfo(file), { commit: 'abc', dirty: false, region: 'incheon', variant: null });
+  });
+});
+
+describe('buildMeta (빌드 정보)', () => {
+  const commit = { commit: 'abc', dirty: false };
+  const region = { id: 'incheon', output: 'incheon-map.html' };
+
+  test('지역, 결과물, 변형, 건물 조각 크기를 남긴다', () => {
+    assert.deepEqual(buildMeta(commit, region, {}), { commit: 'abc', dirty: false, region: 'incheon', output: 'incheon-map.html', variant: null, chunk_m: 1000 });
+    assert.deepEqual(buildMeta(commit, region, { variant: 'codec-json', chunk_m: 500 }).chunk_m, 500);
+  });
+});
+
+describe('measureBuildProblems (측정 빌드가 목록과 맞는가)', () => {
+  const info = (over = {}) => ({ commit: 'abc', dirty: false, region: 'incheon', variant: null, chunk_m: 1000, ...over });
+
+  test('지역·변형·조각 크기가 목록대로면 문제없다', () => {
+    assert.deepEqual(measureBuildProblems({ name: 'main', args: [] }, info(), 'incheon'), []);
+    assert.deepEqual(measureBuildProblems({ name: 'c', args: ['--variant', 'codec-json'] }, info({ variant: 'codec-json' }), 'incheon'), []);
+    assert.deepEqual(measureBuildProblems({ name: 'k', args: ['--chunk', '500'] }, info({ chunk_m: 500 }), 'incheon'), []);
+  });
+
+  test('다른 지역으로 만든 빌드를 알아챈다 (--skip-builds로 남은 빌드)', () => {
+    assert.match(measureBuildProblems({ name: 'main', args: [] }, info({ region: 'namdong' }), 'incheon').join(), /main: 지역 namdong/);
+  });
+
+  test('변형·조각 크기가 인자와 다르면 알아챈다', () => {
+    assert.match(measureBuildProblems({ name: 'codec-json', args: ['--variant', 'codec-json'] }, info(), 'incheon').join(), /codec-json: 변형 null/);
+    assert.match(measureBuildProblems({ name: 'chunk-500', args: ['--chunk', '500'] }, info(), 'incheon').join(), /chunk-500: 조각 1000 m/);
+  });
+
+  test('조각 크기를 남기지 않은 옛 빌드는 확인할 수 없어 다시 빌드하게 한다', () => {
+    assert.match(measureBuildProblems({ name: 'main', args: [] }, info({ chunk_m: undefined }), 'incheon').join(), /main: 조각 undefined m/);
   });
 });

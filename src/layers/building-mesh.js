@@ -303,3 +303,12 @@ export function buildingCard(a) {
   rows.push(['PNU', a.pnu]);
   return { kind: '건물', title: a.name || a.use || '건물', rows };
 }
+
+export function pickableChunks(chunks, built) {
+  let left = built;
+  return chunks.map((c) => {
+    const count = Math.min(c.count, left);
+    left -= count;
+    return count === c.count ? c : { ...c, count };
+  });
+}

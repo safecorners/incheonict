@@ -195,6 +195,10 @@ export function bootScript(expect) {
   return `${feed}\n${boot}\n__boot.init(${JSON.stringify(expect)});\n`;
 }
 
+export const buildMeta = (commit, region, opts) => ({
+  ...commit, region: region.id, output: region.output, variant: opts.variant ?? null, chunk_m: opts.chunk_m ?? DEFAULT_CHUNK_M,
+});
+
 function sourceCommit() {
   const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
   return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain').length > 0 };
@@ -286,7 +290,7 @@ async function build(args) {
   const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);
   const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
   const boot = bootScript(expect);
-  const build = { ...sourceCommit(), region: region.id, output: region.output, variant: opts.variant ?? null };
+  const build = buildMeta(sourceCommit(), region, opts);
   const html = assembleHtml(template, { boot, app, worker, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
   const outPath = opts.out ? resolve(ROOT, opts.out) : opts.variant ? variantOutputPath(region, opts.variant) : outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });

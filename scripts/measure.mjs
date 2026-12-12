@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, runMain, nowKst } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { planRuns, runUrl, expectedLines, screenshotPath, measureBuildFile } from './lib/measure-plan.mjs';
+import { planRuns, runUrl, expectedLines, screenshotPath, measureBuildFile, measureBuildProblems } from './lib/measure-plan.mjs';
 import { readBuildInfo } from './lib/build-info.mjs';
 import { createDistServer } from './serve.mjs';
 
@@ -58,6 +58,7 @@ export function parseMeasureArgs(args) {
   if (!['on', 'off'].includes(o.vsync)) throw new Error(`--vsync는 on 또는 off입니다: ${o.vsync}`);
   if (!['fit', 'near'].includes(o.view)) throw new Error(`--view는 fit 또는 near입니다: ${o.view}`);
   if (!Number.isInteger(o.repeat) || o.repeat < 1) throw new Error(`--repeat은 1 이상의 정수입니다: ${o.repeat}`);
+  if (!(o.timeout_s > 0)) throw new Error(`--timeout은 양수(초)입니다: ${o.timeout_s}`);
   return o;
 }
 
@@ -105,6 +106,7 @@ export function resultLine({ perf, url, condition, build, flags, run, env, conso
     env: { ...env, webglRenderer: perf.webgl?.renderer ?? null, webglVendor: perf.webgl?.vendor ?? null, display: perf.display ?? null },
     run,
     rotation: perf.rotation,
+    firstLap: perf.firstLap ?? null,
     loading: perf.loading,
     renderer: perf.renderer,
     gpuBytes: perf.gpuBytes,
@@ -232,13 +234,15 @@ function printPlan(planFile, builds, runs) {
   console.log(`results.jsonl에 늘어날 줄: ${expectedLines(runs)}`);
 }
 
-async function checkedBuilds(builds, allowDirty) {
+async function checkedBuilds(builds, regionId, allowDirty) {
   const infos = [];
   for (const b of builds) {
     const file = measureBuildFile(MEASURE_DIR, b.name);
     if (!existsSync(file)) throw new Error(`측정 빌드가 없습니다: ${relative(ROOT, file)} (--skip-builds 없이 다시 실행)`);
     infos.push({ ...b, file, info: await readBuildInfo(file) });
   }
+  const mismatched = infos.flatMap((b) => measureBuildProblems(b, b.info, regionId));
+  if (mismatched.length) throw new Error(`측정 빌드가 목록과 다릅니다 (--skip-builds 없이 다시 실행)\n${mismatched.map((p) => `  - ${p}`).join('\n')}`);
   const commits = new Set(infos.map((b) => b.info.commit));
   if (commits.size > 1) throw new Error(`측정 빌드의 소스 커밋이 서로 다릅니다: ${infos.map((b) => `${b.name} ${b.info.commit.slice(0, 7)}`).join(', ')}`);
   const dirty = infos.filter((b) => b.info.dirty);
@@ -267,7 +271,7 @@ async function runPlan(o) {
       execFileSync(process.execPath, [join(ROOT, 'scripts', 'build.mjs'), '--region', region.id, ...b.args, '--out', measureBuildFile(MEASURE_DIR, b.name)], { cwd: ROOT, stdio: 'inherit' });
     }
   }
-  const infos = await checkedBuilds(builds, o.allowDirty);
+  const infos = await checkedBuilds(builds, region.id, o.allowDirty);
   console.log(`측정 빌드 소스 ${infos[0]?.info.commit.slice(0, 7)}`);
   const networkBuilds = infos.filter((b) => runs.some((r) => r.load === 'network' && r.build === b.name));
   const served = networkBuilds.length ? await startGzipServer(networkBuilds.map((b) => b.file)) : null;

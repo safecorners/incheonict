@@ -12,7 +12,10 @@ import { buildInfo } from './lib/build-info.mjs';
 export const PAGES_BRANCH = 'gh-pages';
 export const GITHUB_FILE_LIMIT_BYTES = 100 * 1024 * 1024;
 
-export const regionOutputs = (region) => [outputPath(region), ...VARIANTS.map((variant) => variantOutputPath(region, variant))];
+export const regionOutputs = (region) => [
+  { from: outputPath(region), variant: null },
+  ...VARIANTS.map((variant) => ({ from: variantOutputPath(region, variant), variant })),
+];
 
 const fmtLimit = (bytes) => (bytes >= 1024 * 1024 ? `${bytes / 1024 / 1024} MiB` : `${bytes} B`);
 
@@ -38,6 +41,13 @@ function staleVariantProblems(outputs, main) {
   });
 }
 
+function wrongVariantProblems(outputs) {
+  return outputs.flatMap(({ from, html, variant = null }) => {
+    const built = buildInfo(html).variant ?? null;
+    return built === variant ? [] : [`${relative(ROOT, from) || from}: 변형 ${built}로 만든 빌드인데 이 자리는 ${variant}입니다`];
+  });
+}
+
 export async function deploy({ region, push, steps, fileLimitBytes = GITHUB_FILE_LIMIT_BYTES }) {
   await steps.build(region);
   const outputs = await steps.readOutputs(region);
@@ -46,7 +56,7 @@ export async function deploy({ region, push, steps, fileLimitBytes = GITHUB_FILE
   if (problems.length) throw new Error(`검증 실패, 배포하지 않습니다\n${problems.map((p) => `  - ${p}`).join('\n')}`);
 
   const build = buildInfo(outputs[0].html);
-  const mismatched = [...staleVariantProblems(outputs, build), ...oversizedProblems(outputs, fileLimitBytes)];
+  const mismatched = [...staleVariantProblems(outputs, build), ...wrongVariantProblems(outputs), ...oversizedProblems(outputs, fileLimitBytes)];
   if (mismatched.length) throw new Error(`올릴 수 없는 파일이 있습니다\n${mismatched.map((p) => `  - ${p}`).join('\n')}`);
   if (build.dirty) throw new Error(`커밋하지 않은 변경으로 만든 빌드입니다(소스 ${build.commit.slice(0, 7)}). 커밋한 뒤 다시 배포하세요`);
   if (push && !(await steps.sourceOnRemote(build.commit))) {
@@ -71,7 +81,7 @@ const realSteps = {
     for (const variant of VARIANTS) build(['--variant', variant]);
   },
   async readOutputs(region) {
-    return Promise.all(regionOutputs(region).map(async (from) => ({ from, html: await readFile(from, 'utf8') })));
+    return Promise.all(regionOutputs(region).map(async ({ from, variant }) => ({ from, variant, html: await readFile(from, 'utf8') })));
   },
   async verify(html) {
     return [...verifyHtml(html).problems, ...await repoFileProblems()];

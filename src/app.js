@@ -19,7 +19,7 @@ import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './da
 import { prepareChunkText } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
-import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch } from './perf.js';
+import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch, FIRST_LAP_S } from './perf.js';
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
@@ -373,8 +373,8 @@ if (perfRun) {
     if (!box.checked) box.click();
   }
   if (perfRun.view === 'near') moveCameraToDistance(perfRun.distance_m);
-  card.show({ kind: '성능 측정 (#perf)', title: '측정 중… (10초 자동 회전)', rows: [] }, { pin: true });
-  runPerf({ controls }).then(({ rotation: r, idleFrame_ms }) => {
+  card.show({ kind: '성능 측정 (#perf)', title: `측정 중… (첫 바퀴 ${FIRST_LAP_S}초 + 10초 자동 회전)`, rows: [] }, { pin: true });
+  runPerf({ controls }).then(({ rotation: r, firstLap, idleFrame_ms }) => {
     const info = renderer.info.render;
     const fmt = (v, d = 1) => v.toFixed(d);
     const gl = renderer.getContext();
@@ -385,6 +385,7 @@ if (perfRun) {
     const loading = loadingMetrics(marks);
     const result = {
       rotation: r,
+      firstLap,
       loading: {
         ...loading,
         longTasks: summarizeLongTasks(window.__boot?.longTasks, loading.stages.ready),

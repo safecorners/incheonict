@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch } from '../src/perf.js';
+import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch, runPerf } from '../src/perf.js';
 
 describe('summarizeFrames (rAF 시각 → 통계)', () => {
   test('고른 16.67 ms 간격이면 평균 60 fps, p95·최대도 16.67 ms', () => {
@@ -153,5 +153,54 @@ describe('createStopwatch (이름별 CPU 시간 합)', () => {
     watch.add('chunkParse', 1.5);
     watch.add('chunkParse', 2);
     assert.deepEqual(watch.totals(), { chunkParse: 3.5 });
+  });
+});
+
+describe('runPerf (정지 → 첫 바퀴 → 측정 바퀴)', () => {
+  function steadyFrames(frame_ms, controls) {
+    let now = 0;
+    let pending = [];
+    const speeds = [];
+    return {
+      speeds,
+      requestFrame: (fn) => pending.push(fn),
+      async runUntilSettled(promise) {
+        let settled = false;
+        promise.then(() => { settled = true; });
+        while (!settled) {
+          now += frame_ms;
+          const due = pending;
+          pending = [];
+          for (const fn of due) {
+            speeds.push(controls.autoRotate ? controls.autoRotateSpeed : 0);
+            fn(now);
+          }
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      },
+    };
+  }
+
+  const runLengths = (values) => values.reduce((runs, v) => (runs.at(-1)?.[0] === v ? (runs.at(-1)[1]++, runs) : [...runs, [v, 1]]), []);
+
+  test('정지 워밍업 뒤 빠른 첫 바퀴를 따로 재고, 그다음 측정 바퀴를 잰다', async () => {
+    const controls = { autoRotate: false, autoRotateSpeed: 2 };
+    const frames = steadyFrames(10, controls);
+    const running = runPerf({ controls, warmup_ms: 100, duration_s: 1, warmupLap_s: 0.5, requestFrame: frames.requestFrame });
+    await frames.runUntilSettled(running);
+    const result = await running;
+    assert.deepEqual(runLengths(frames.speeds).map(([speed]) => speed), [0, rotateSpeedFor(0.5), rotateSpeedFor(1)]);
+    assert.equal(result.firstLap.duration_s, 0.5);
+    assert.equal(result.rotation.duration_s, 1);
+    assert.equal(result.idleFrame_ms, 10);
+  });
+
+  test('끝나면 자동 회전 설정을 되돌린다', async () => {
+    const controls = { autoRotate: false, autoRotateSpeed: 2 };
+    const frames = steadyFrames(10, controls);
+    const running = runPerf({ controls, warmup_ms: 50, duration_s: 0.2, warmupLap_s: 0.1, requestFrame: frames.requestFrame });
+    await frames.runUntilSettled(running);
+    await running;
+    assert.deepEqual(controls, { autoRotate: false, autoRotateSpeed: 2 });
   });
 });

@@ -21,12 +21,14 @@ const FAKE_THREE = `export class Vector2 { constructor(x, y) { this.x = x; this.
 export const ShapeUtils = { triangulateShape: (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]) };
 `;
 
-function runClassicWorker(source, self) {
-  const wrapped = new vm.Script(`(function (self) {\n${source}\n})`, { importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
-  wrapped.runInThisContext()(self);
+function runClassicWorker(source, self, performance) {
+  const wrapped = new vm.Script(`(function (self, performance) {\n${source}\n})`, { importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
+  wrapped.runInThisContext()(self, performance);
 }
 
-function vmSpawn(source) {
+const vmSpawn = (source) => vmSpawnWithClock(source, globalThis.performance);
+
+function vmSpawnWithClock(source, performance) {
   const worker = {
     onmessage: null,
     onerror: null,
@@ -40,7 +42,7 @@ function vmSpawn(source) {
       setTimeout(() => worker.onmessage?.({ data: delivered }));
     },
   };
-  runClassicWorker(source, self);
+  runClassicWorker(source, self, performance);
   return worker;
 }
 
@@ -102,11 +104,12 @@ describe('createChunkPreparer (워커에 조각 준비 맡기기)', () => {
     preparer.close();
   });
 
-  test('워커가 잰 파싱·준비 시간이 조각에 붙어 온다', async () => {
-    const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: vmSpawn });
+  test('워커가 자기 시계로 잰 파싱·준비 시간이 조각에 붙어 온다', async () => {
+    let t = 0;
+    const tickingClock = { now: () => (t += 4) };
+    const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: (s) => vmSpawnWithClock(s, tickingClock) });
     const chunk = await preparer.prepare('data-buildings-0', chunkText(building(126.7001, 37.4001, 12)));
-    assert.equal(typeof chunk.timing.parse_ms, 'number');
-    assert.equal(typeof chunk.timing.prepare_ms, 'number');
+    assert.deepEqual(chunk.timing, { parse_ms: 4, prepare_ms: 4 });
     preparer.close();
   });
 

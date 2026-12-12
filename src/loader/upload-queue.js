@@ -1,6 +1,8 @@
 export const UPLOAD_BUDGET_BYTES = 4 * 1024 * 1024;
 
-export function createUploadQueue({ budgetBytes, nextFrame }) {
+const reportLater = (error) => queueMicrotask(() => { throw error; });
+
+export function createUploadQueue({ budgetBytes, nextFrame, onError = reportLater }) {
   const tasks = [];
   let frameRequested = false;
   let waiters = [];
@@ -26,9 +28,17 @@ export function createUploadQueue({ budgetBytes, nextFrame }) {
       spent += task.bytes;
       due.push(task);
     }
-    for (const task of due) task.run();
+    const errors = [];
+    for (const task of due) {
+      try {
+        task.run();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
     if (tasks.length) requestFrame();
     else releaseWaiters();
+    errors.forEach(onError);
   }
 
   return {

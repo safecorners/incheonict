@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice, roofOnlyIndices, boxArrays } from './building-mesh.js';
+import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice, roofOnlyIndices, boxArrays, pickableChunks } from './building-mesh.js';
 import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createWireStage } from './wire-stage.js';
@@ -80,13 +80,13 @@ function buildingMesh(c, i, material) {
   return mesh;
 }
 
-function naiveBody(chunks, material, { onShown }) {
+function naiveBody(chunks, material, { onShown, now }) {
   const group = new THREE.Group();
   group.name = 'buildings-naive';
   const owners = chunks.flatMap((c, k) => Array.from({ length: c.count }, (_, i) => [k, i]));
   const done = buildWithDeadline({
     total: owners.length,
-    now: () => performance.now(),
+    now,
     pause: nextTask,
     build(n) {
       const [k, i] = owners[n];
@@ -178,6 +178,7 @@ function createChunkPicking(chunks) {
   return function raycast(o, dir, far) {
     let best = null;
     chunks.forEach((c, k) => {
+      if (!c.count) return;
       const [x0, y0, z0, x1, y1, z1] = c.box;
       const span = rayBoxSpan(o, dir, [x0, y0, z0], [x1, y1, z1]);
       if (!span || span[0] > (best?.distance ?? far)) return;
@@ -189,7 +190,7 @@ function createChunkPicking(chunks) {
   };
 }
 
-export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount }) {
+export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, now = () => performance.now() }) {
   const material = new THREE.MeshLambertMaterial({ color: BUILDING_COLOR, vertexColors: true, flatShading: true });
   const wireMaterial = new THREE.LineBasicMaterial({ color: WIRE_COLOR });
   const facesSharePositions = meshMode === 'chunk';
@@ -267,7 +268,6 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     updateLod: (eye) => lod.update(eye),
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
-      raycastChunks = createChunkPicking(prepared);
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);
       let faceShown = false;
       const onShown = () => {
@@ -278,11 +278,13 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
       const body = BODIES[meshMode](prepared, material, {
         queue,
         positionOf,
+        now,
         onShown,
         onChunkShown: (k) => { wires.drop(k); onShown(); },
       });
       group.add(body.object);
       layer.built = await body.done;
+      raycastChunks = createChunkPicking(pickableChunks(prepared, layer.built.built));
       if (body.meshes) lod.attach(body.meshes, prepared);
       wires.close();
       return layer.built;

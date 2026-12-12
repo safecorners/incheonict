@@ -57,7 +57,7 @@ describe('createDistServer', () => {
       request(url, { headers }, (res) => {
         const parts = [];
         res.on('data', (d) => parts.push(d));
-        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(parts) }));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
       }).on('error', reject).end();
     });
   }
@@ -81,6 +81,18 @@ describe('createDistServer', () => {
       const res = await rawGet(url, {});
       assert.equal(res.headers['content-encoding'], undefined);
       assert.equal(res.body.toString(), body);
+    } finally {
+      server.close();
+    }
+  });
+
+  test('깨진 퍼센트 인코딩 요청은 400으로 거절하고 서버는 계속 응답한다', async () => {
+    const { server, body, url } = await serve({});
+    try {
+      const bad = await rawGet(`${url}%`, {});
+      assert.equal(bad.status, 400);
+      const ok = await rawGet(url, {});
+      assert.equal(ok.body.toString(), body);
     } finally {
       server.close();
     }

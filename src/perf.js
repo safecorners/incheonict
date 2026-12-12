@@ -33,32 +33,31 @@ export function medianInterval(times) {
   return dt.length % 2 ? dt[mid] : (dt[mid - 1] + dt[mid]) / 2;
 }
 
-export function runPerf({ controls, warmup_ms = 1500, duration_s = 10 }) {
+export const FIRST_LAP_S = 2;
+
+function recordFrames(duration_ms, requestFrame) {
   return new Promise((resolve) => {
-    const idle = [];
-    const idleStep = (now) => {
-      idle.push(now);
-      if (now - idle[0] < warmup_ms) requestAnimationFrame(idleStep);
+    const times = [];
+    const step = (now) => {
+      times.push(now);
+      if (now - times[0] < duration_ms) requestFrame(step);
+      else resolve(times);
     };
-    requestAnimationFrame(idleStep);
-    setTimeout(() => {
-      const prev = { autoRotate: controls.autoRotate, speed: controls.autoRotateSpeed };
-      controls.autoRotate = true;
-      controls.autoRotateSpeed = rotateSpeedFor(duration_s);
-      const times = [];
-      const step = (now) => {
-        times.push(now);
-        if (now - times[0] < duration_s * 1000) {
-          requestAnimationFrame(step);
-          return;
-        }
-        controls.autoRotate = prev.autoRotate;
-        controls.autoRotateSpeed = prev.speed;
-        resolve({ rotation: summarizeFrames(times), idleFrame_ms: medianInterval(idle) });
-      };
-      requestAnimationFrame(step);
-    }, warmup_ms);
+    requestFrame(step);
   });
+}
+
+export async function runPerf({ controls, warmup_ms = 1500, duration_s = 10, warmupLap_s = FIRST_LAP_S, requestFrame = (fn) => requestAnimationFrame(fn) }) {
+  const idle = await recordFrames(warmup_ms, requestFrame);
+  const prev = { autoRotate: controls.autoRotate, speed: controls.autoRotateSpeed };
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = rotateSpeedFor(warmupLap_s);
+  const firstLap = await recordFrames(warmupLap_s * 1000, requestFrame);
+  controls.autoRotateSpeed = rotateSpeedFor(duration_s);
+  const measured = await recordFrames(duration_s * 1000, requestFrame);
+  controls.autoRotate = prev.autoRotate;
+  controls.autoRotateSpeed = prev.speed;
+  return { rotation: summarizeFrames(measured), firstLap: summarizeFrames(firstLap), idleFrame_ms: medianInterval(idle) };
 }
 
 export function loadingMetrics(marks) {

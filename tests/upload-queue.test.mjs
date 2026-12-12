@@ -79,4 +79,22 @@ describe('createUploadQueue (프레임당 바이트 예산)', () => {
     frames.step();
     assert.deepEqual(log, ['a', 'b']);
   });
+
+  test('일 하나가 던져도 같은 프레임의 나머지 일과 다음 일은 올라가고, drained가 풀리며, 오류는 onError로 간다', async () => {
+    const frames = manualFrames();
+    const log = [];
+    const errors = [];
+    const queue = createUploadQueue({ budgetBytes: 100, nextFrame: frames.nextFrame, onError: (e) => errors.push(e.message) });
+    queue.push(task(log, 'a', 40));
+    queue.push({ bytes: 40, run: () => { throw new Error('업로드 실패'); } });
+    queue.push(task(log, 'c', 10));
+    queue.push(task(log, 'd', 90));
+    const drained = queue.drained();
+    frames.step();
+    assert.deepEqual(log, ['a', 'c']);
+    frames.step();
+    assert.deepEqual(log, ['a', 'c', 'd']);
+    await drained;
+    assert.deepEqual(errors, ['업로드 실패']);
+  });
 });

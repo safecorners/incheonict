@@ -316,11 +316,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** Task 10~16에서 바뀐 src·scripts·tests를 맥락 없이 새로 띄운 리뷰 에이전트가 읽기만 하며 본다(Phase 2 리뷰와 같은 방식). 지적 사항은 테스트 먼저 고친다. 측정은 리뷰를 반영한 코드로 하므로 이 작업이 M3보다 앞선다.
 
 **Acceptance criteria:**
-- [ ] 리뷰 범위·발견·고친 것·그대로 둔 것과 이유가 process-log에 있다.
-- [ ] 고친 지적 사항마다 실패를 재현한 테스트가 있다(재현하지 못한 것은 그렇다고 적는다).
+- [x] 리뷰 범위·발견·고친 것·그대로 둔 것과 이유가 process-log에 있다.
+- [x] 고친 지적 사항마다 실패를 재현한 테스트가 있다(재현하지 못한 것은 그렇다고 적는다).
 
 **Verification:**
-- [ ] `node --test tests/`, 공통 검증 명령
+- [x] `node --test tests/`, 공통 검증 명령
 
 **Dependencies:** Task 16
 **Estimated scope:** S

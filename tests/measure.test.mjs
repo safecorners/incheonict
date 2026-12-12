@@ -143,6 +143,12 @@ describe('resultLine', () => {
     assert.deepEqual(planned.screens, { 'stage-3': { mark_ms: 900, shot_ms: 950 } });
   });
 
+  test('측정 바퀴 앞의 첫 바퀴(한 번만 하는 업로드·단순화 포함)를 따로 남기고, 옛 빌드는 null', () => {
+    assert.equal(line.firstLap, null);
+    const withFirstLap = resultLine({ perf: { ...perf, firstLap: { frames: 200, max_ms: 80 } }, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'), build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: 'x' });
+    assert.deepEqual(withFirstLap.firstLap, { frames: 200, max_ms: 80 });
+  });
+
   test('JSON 한 줄로 직렬화된다', () => {
     assert.ok(!JSON.stringify(line).includes('\n'));
   });

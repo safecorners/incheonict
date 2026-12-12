@@ -73,9 +73,14 @@ describe('prepareChunkText (블록 글 → 조각, 파싱·준비 시간 포함)
     assert.deepEqual([...chunk.wire], [...plain.wire]);
   });
 
-  test('시간은 옮길 버퍼에 들어가지 않는다', () => {
+  test('워커가 보낼 때 시간은 값으로 복사되고 배열 버퍼는 옮겨진다', () => {
     const chunk = prepareChunkText(JSON.stringify(encodeBuildings([building(126.7001, 37.4001, 12)], ORIGIN)), fan);
-    assert.equal(chunkTransferables(chunk).length, chunkTransferables(prepareChunk(encodeBuildings([building(126.7001, 37.4001, 12)], ORIGIN), fan)).length);
+    const timing = { ...chunk.timing };
+    const vertexCount = chunk.positions.length;
+    const received = structuredClone(chunk, { transfer: chunkTransferables(chunk) });
+    assert.deepEqual(received.timing, timing);
+    assert.equal(received.positions.length, vertexCount);
+    assert.equal(chunk.positions.length, 0);
   });
 });
 

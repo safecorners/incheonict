@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { TECHNIQUES } from '../../src/techniques/registry.js';
+import { parseBuildArgs } from '../build.mjs';
+import { DEFAULT_CHUNK_M } from './building-chunks.mjs';
 import { parseFlags } from '../../src/techniques/flags.js';
 
 export const PLAN_RUN_DEFAULTS = { build: 'main', load: 'file', throttle: 'none', vsync: 'on', view: 'fit', flags: '', repeat: 1, screens: false, timeout_s: 180 };
@@ -20,6 +22,9 @@ function checkRun(run, builds) {
   for (const [key, allowed] of Object.entries(CHOICES)) if (!allowed.includes(run[key])) fail(`${key}는 ${allowed.join(' | ')} 중 하나입니다: ${run[key]}`);
   if (run.throttle !== 'none' && run.load !== 'network') fail('스로틀은 load: network 실행에만 걸립니다');
   if (!Number.isInteger(run.repeat) || run.repeat < 1) fail(`repeat은 1 이상의 정수입니다: ${run.repeat}`);
+  if (!(typeof run.timeout_s === 'number' && run.timeout_s > 0)) fail(`timeout_s는 양수(초)입니다: ${run.timeout_s}`);
+  if (typeof run.screens !== 'boolean') fail(`screens는 true 또는 false입니다: ${run.screens}`);
+  if (run.screens && run.repeat !== 1) fail(`스크린샷 실행은 repeat 1이어야 합니다(회차마다 같은 파일을 덮어씁니다): ${run.repeat}`);
   const { unknown } = parseFlags(`?${flagList(run.flags).join('&')}`, TECHNIQUES);
   if (unknown.length) fail(`앱이 모르는 플래그 ${unknown.join(', ')}`);
 }
@@ -50,3 +55,13 @@ export function runUrl(run, { measureDir, origin }) {
 export const expectedLines = (runs) => runs.reduce((n, r) => n + r.repeat + (r.repeat > 1 ? 1 : 0), 0);
 
 export const screenshotPath = (dir, region, runName, stage) => join(dir, `${region}-${runName}-${stage}.jpg`);
+
+export function measureBuildProblems(build, info, regionId) {
+  const opts = parseBuildArgs(build.args);
+  const want = { region: regionId, variant: opts.variant ?? null, chunk_m: opts.chunk_m ?? DEFAULT_CHUNK_M };
+  const problems = [];
+  if (info.region !== want.region) problems.push(`${build.name}: 지역 ${info.region}, 목록은 ${want.region}`);
+  if ((info.variant ?? null) !== want.variant) problems.push(`${build.name}: 변형 ${info.variant ?? null}, 인자는 ${want.variant}`);
+  if (info.chunk_m !== want.chunk_m) problems.push(`${build.name}: 조각 ${info.chunk_m} m, 인자는 ${want.chunk_m} m`);
+  return problems;
+}
