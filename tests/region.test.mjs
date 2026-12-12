@@ -64,6 +64,10 @@ describe('--region 인자', () => {
     assert.deepEqual(parseRegionArgs(['--min-area', '20']), { region: DEFAULT_REGION, rest: ['--min-area', '20'] });
   });
 
+  test('기본 지역은 인천 내륙이다', () => {
+    assert.equal(DEFAULT_REGION, 'incheon');
+  });
+
   test('값이 빠지면 실패한다', () => {
     assert.throws(() => parseRegionArgs(['--region']), /--region 뒤에 지역 이름/);
   });

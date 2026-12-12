@@ -173,7 +173,7 @@ describe('parseBuildArgs', () => {
   });
 
   test('--region이 없으면 기본 지역', () => {
-    assert.equal(parseBuildArgs([]).region, 'namdong');
+    assert.equal(parseBuildArgs([]).region, 'incheon');
   });
 
   test('모르는 옵션은 거부한다', () => {

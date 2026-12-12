@@ -5,7 +5,7 @@ import { ROOT } from './common.mjs';
 import { aoiFromBoundary } from '../../src/geo/aoi.js';
 
 const REGIONS_DIR = join(ROOT, 'regions');
-export const DEFAULT_REGION = 'namdong';
+export const DEFAULT_REGION = 'incheon';
 
 async function knownRegions() {
   return (await readdir(REGIONS_DIR)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
