@@ -292,27 +292,27 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 2. 허용이면 집중구역(간석오거리역 중심 2 km × 1.5 km)을 덮는 z17 타일(약 60장)을 받아 `maps/raw/vworld/satellite/z17/`에 저장하고 `satellite.json`을 만든다.
 
 **Acceptance criteria:**
-- [ ] 약관과 레이어 접근 확인 결과가 기록되어 있다.
-- [ ] (허용 시) 타일 색인이 집중구역을 빈틈없이 덮는다 (테스트).
+- [x] 약관과 레이어 접근 확인 결과가 기록되어 있다. (약관 제19조로 제외, 타일 접근은 200 OK)
+- [x] ~~(허용 시) 타일 색인이 집중구역을 빈틈없이 덮는다~~ — 허용되지 않아 해당 없음
 
 **Verification:**
-- [ ] `node scripts/collect-vworld.mjs satellite && node scripts/process.mjs satellite`
-- [ ] `node --test tests/satellite.test.mjs`
+- [x] `node scripts/collect-vworld.mjs satellite` (접근 확인과 판단 기록. 받을 타일이 없어 정제 단계는 없음)
+- [x] `node --test tests/satellite.test.mjs`
 
 **Dependencies:** Task 2
 **Files:** `scripts/collect-vworld.mjs`, `scripts/process/satellite.mjs`, `tests/satellite.test.mjs`
 **Scope:** S
 
-### Task 16: 위성 바닥 텍스처 렌더링
+### Task 16: 위성 바닥 텍스처 렌더링 — 건너뜀 (Task 15에서 약관상 제외)
 **Description:** 타일 data URI를 canvas로 이어 붙여 텍스처 한 장으로 만든다. EPSG:3857 타일 경계를 로컬 좌표로 매핑한 평면에 입히고, 가장자리는 흰 지면으로 페이드한다. 토글을 연결하고 출처를 표기한다.
 
 **Acceptance criteria:**
-- [ ] 기준 교차로 3곳에서 OSM 도로와 사진의 어긋남이 5 m 이하다 (측정값을 process-log에 기록).
-- [ ] 토글이 동작하고 「ⓒ 브이월드」가 표시된다.
+- [x] ~~기준 교차로 3곳에서 OSM 도로와 사진의 어긋남이 5 m 이하다 (측정값을 process-log에 기록).~~ — 위성 제외로 해당 없음
+- [x] ~~토글이 동작하고 「ⓒ 브이월드」가 표시된다.~~ — 위성 제외로 해당 없음
 
 **Verification:**
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-- [ ] 브라우저에서 확대해 정합 확인, 스크린샷
+- [x] ~~`node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`~~ — 위성 제외로 해당 없음
+- [x] ~~브라우저에서 확대해 정합 확인, 스크린샷~~ — 위성 제외로 해당 없음
 
 **Dependencies:** Task 4, Task 15
 **Files:** `src/layers/satellite.js`, `scripts/build.mjs`, `src/app.js`

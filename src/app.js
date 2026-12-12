@@ -19,6 +19,7 @@ const readData = (id) => JSON.parse(document.getElementById(id).textContent);
 // 도로·노드는 압축 형식(src/geo/codec.js)으로 들어 있다.
 const roadsPayload = readData('data-roads');
 const roadNet = decodeRoads(roadsPayload);
+const buildingsPayload = readData('data-buildings');
 
 const data = {
   window: readData('data-window'),
@@ -53,7 +54,7 @@ const layers = [
   createHydrantLayer(data.hydrants),
   createStationLayer(data.stations),
   createSchoolzoneLayer(data.schoolzones),
-  createBuildingLayer(readData('data-buildings')),
+  createBuildingLayer(buildingsPayload),
 ];
 const buildingLayer = layers.find((l) => l.id === 'buildings');
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
@@ -189,6 +190,7 @@ document.getElementById('attribution').textContent = [
   `소방용수시설: 소방청 전국소방용수시설표준데이터 (data.go.kr), 기준 ${data.hydrants.meta.referenceDate}`,
   `어린이보호구역: 전국어린이보호구역표준데이터 (data.go.kr), 기준 ${data.schoolzones.meta.referenceDates[0]}~${data.schoolzones.meta.referenceDate}`,
   `소방서·안전센터: 소방청 전국소방서 좌표현황(${data.stations.meta.referenceDate.stations}) + 인천광역시 119안전센터 위치(${data.stations.meta.referenceDate.centers}) (data.go.kr)`,
+  `건물: 국토교통부 GIS건물통합정보 (ⓒ 브이월드), 기준 ${buildingsPayload.meta.referenceDate}, 시흥시(경기) 구역은 건물 없음`,
 ].join(' · ');
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들

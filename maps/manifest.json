@@ -376,7 +376,44 @@
       },
       "referenceDate": "2026-12-06",
       "processedAt": "2026-12-12T12:44:30+09:00"
+    },
+    {
+      "id": "satellite",
+      "source": "브이월드 위성지도 (Satellite WMTS)",
+      "endpoint": "https://api.vworld.kr/req/wmts/1.0.0/{key}/Satellite/{z}/{y}/{x}.jpeg",
+      "method": "excluded (약관상 저장·재배포 불가)",
+      "included": false,
+      "accessCheck": {
+        "tile": {
+          "z": 17,
+          "x": 111668,
+          "y": 50803
+        },
+        "url": "https://api.vworld.kr/req/wmts/1.0.0/***/Satellite/17/50803/111668.jpeg",
+        "status": 200,
+        "contentType": "image/jpeg",
+        "bytes": 23932,
+        "jpeg": true,
+        "saved": false,
+        "checkedAt": "2026-12-12T12:46:49+09:00"
+      },
+      "decision": {
+        "included": false,
+        "decidedAt": "2026-12-12",
+        "terms": {
+          "url": "https://www.vworld.kr/v4po_prcint_a001.do",
+          "article": "브이월드 이용약관 제19조(저작권)",
+          "clause": "오픈플랫폼에서 제공되는 데이터는 무단으로 저장하지 못합니다. 다만, 다운로드 서비스의 개별 라이선스가 표시된 자료는 해당 라이선스에 따릅니다.",
+          "clause2": "회원은 서비스를 이용하여 얻는 정보를 사전 승낙 없이 복사, 복제, 변경, 번역, 출판, 방송, 기타 등의 방법으로 사용하거나 이를 타인에게 제공할 수 없습니다."
+        },
+        "copyrightPolicy": {
+          "url": "https://www.vworld.kr/v4po_prcint_a006.do",
+          "summary": "공공누리 표시가 부착되지 않은 자료는 담당 부서와 사전에 협의한 뒤 이용해야 한다. 위성 WMTS 타일에는 개별 라이선스(공공누리) 표시가 없다."
+        },
+        "reason": "타일을 저장해 단일 HTML에 data URI로 넣는 방식은 저장·재배포에 해당한다. 아티팩트 CSP가 외부 타일 요청을 막으므로 실시간 호출로 대신할 수도 없다."
+      },
+      "rawFiles": []
     }
   ],
-  "updatedAt": "2026-12-12T12:44:30+09:00"
+  "updatedAt": "2026-12-12T12:46:49+09:00"
 }

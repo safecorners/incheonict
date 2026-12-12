@@ -3,6 +3,7 @@
 Status: approved (2026-12-12) — Open Questions는 기본값으로 진행하고, 수집 중 확인되면 갱신한다
 Revised (2026-12-12): 불법주정차 단속(`parkingfines`)은 V1에서 쓰지 않고 V2 시뮬레이터 단계로 옮겼다 (→ Out of Scope).
 Revised (2026-12-12): API 실측 점검 결과와 브이월드 SHP 실물 구조를 반영했다 (→ 데이터 소스 «실측 결과», 건물 SHP 처리).
+Revised (2026-12-12, Phase 3): 브이월드 이용약관 제19조(무단 저장 금지, 사전 승낙 없는 복제·제공 금지)에 따라 **위성사진 레이어를 뺐다**. 근거는 process-log Task 15와 manifest `satellite.decision`. 레이어 토글은 5종이 된다.
 Revised (2026-12-12): 주정차금지구역 레이어와 남동소방서 산하 센터 차량 정보 보충을 V3로 옮겼다. Overpass 미러가 모두 실패하면 사용자가 VPN을 켜고 재실행한다.
 
 > 전체 프로젝트는 세 단계로 나눈다.
