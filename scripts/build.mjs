@@ -4,6 +4,7 @@
 //   node scripts/build.mjs [--min-area 20] [--buffer 500]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
@@ -173,14 +174,22 @@ export function bootScript(expect) {
 
 // 템플릿에 부트스트랩(<head>), 앱 소스(실행되지 않는 블록 + 시작 신호), 데이터 블록(블록마다 도착 신호)을 넣는다.
 // blocks: [[id, jsonScript 결과]] — 순서 그대로 놓는다.
-export function assembleHtml(template, { boot, app, blocks }) {
+// 이 빌드에 쓴 소스 커밋. 커밋하지 않은 변경이 있으면 dirty. 공개 버전에서 소스를 찾아가고 측정 줄에 남기기 위함이다.
+function sourceCommit() {
+  const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
+  return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain').length > 0 };
+}
+
+const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+export function assembleHtml(template, { boot, app, blocks, build = null }) {
   for (const marker of ['<!-- @BOOT -->', '<!-- @APP -->', '<!-- @DATA -->']) {
     if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
   }
   const appScript = `<script type="text/plain" id="app-src">\n${app}</script>\n<script>__boot.start()</script>`;
   const data = blocks.map(([id, html]) => `${html}${feedSignal(id)}`).join('\n');
   return template
-    .replace('<!-- @BOOT -->', () => `<script>${boot}</script>`)
+    .replace('<!-- @BOOT -->', () => `${build ? `<meta name="build" content="${escapeAttr(JSON.stringify(build))}">\n` : ''}<script>${boot}</script>`)
     .replace('<!-- @APP -->', () => appScript)
     .replace('<!-- @DATA -->', () => data);
 }
@@ -228,7 +237,8 @@ async function build(args) {
   const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);
   const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
   const boot = bootScript(expect);
-  const html = assembleHtml(template, { boot, app, blocks: blocks.map(([id], i) => [id, scripts[i]]) });
+  const build = { ...sourceCommit(), region: region.id };
+  const html = assembleHtml(template, { boot, app, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
   const outPath = outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
@@ -237,7 +247,7 @@ async function build(args) {
   sizes['app-js'] = Buffer.byteLength(app);
   sizes.bootstrap = Buffer.byteLength(boot);
   sizes['html-shell'] = Buffer.byteLength(html) - Object.values(sizes).reduce((a, b) => a + b, 0);
-  console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB)`);
+  console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB) · 소스 ${build.commit.slice(0, 7)}${build.dirty ? ' + 커밋 안 한 변경' : ''}`);
   console.log(`축소 단계: ${report.steps.join(' → ')}`);
   if (broken.length) console.log(`원본에서 깨진 글자 «(글자 깨짐)» 표시: ${broken.map(([id, n]) => `${id} ${n}곳`).join(', ')}`);
   for (const line of budgetLines(sizes, MAX_BYTES)) console.log(line);

@@ -203,6 +203,14 @@ describe('스트리밍 HTML 조립', () => {
     assert.ok(h.includes("import * as THREE from 'three';</script>\n<script>__boot.start()</script>"));
   });
 
+  test('빌드 정보(소스 커밋·지역)를 <meta name="build">로 새긴다', () => {
+    const h = assembleHtml(TEMPLATE, { boot: '', app: '', blocks: rendered, build: { commit: 'abc"1', dirty: true, region: 'namdong' } });
+    const m = /<meta name="build" content="([^"]*)">/.exec(h);
+    assert.ok(m && h.indexOf(m[0]) < h.indexOf('</head>'));
+    const decoded = m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    assert.deepEqual(JSON.parse(decoded), { commit: 'abc"1', dirty: true, region: 'namdong' });
+  });
+
   test('자리표시자가 없으면 실패한다', () => {
     assert.throws(() => assembleHtml('<html></html>', { boot: '', app: '', blocks: rendered }), /@BOOT/);
   });
@@ -227,6 +235,28 @@ describe('bootScript (classic 부트스트랩)', () => {
     assert.equal(typeof ctx.__boot.start, 'function');
     ctx.__feed.push('data-window');
     assert.deepEqual(marks, ['block:data-window']);
+  });
+
+  test('긴 작업(Long Tasks)을 관측할 수 있으면 __boot.longTasks에 모은다', () => {
+    const observed = [];
+    const ctx = {
+      performance: { mark: () => {} },
+      document: { getElementById: () => null },
+      PerformanceObserver: class {
+        constructor(cb) { this.cb = cb; }
+        observe(opts) { observed.push(opts); this.cb({ getEntries: () => [{ startTime: 5, duration: 70 }] }); }
+      },
+    };
+    ctx.window = ctx;
+    vm.runInNewContext(bootScript({ 'data-window': 1 }), ctx);
+    const plain = (v) => JSON.parse(JSON.stringify(v)); // vm 쪽 객체는 프로토타입이 달라 값으로 비교한다
+    assert.deepEqual(plain(observed), [{ type: 'longtask', buffered: true }]);
+    assert.deepEqual(plain(ctx.__boot.longTasks), [{ startTime: 5, duration: 70 }]);
+  });
+
+  test('관측할 수 없으면 longTasks는 null', () => {
+    const { ctx } = runBoot({ 'data-window': 1 });
+    assert.equal(ctx.__boot.longTasks, null);
   });
 
   test('도착 신호마다 로딩 %를 받은 바이트 기준으로 적는다', () => {

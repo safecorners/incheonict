@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS } from '../src/perf.js';
+import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes } from '../src/perf.js';
 
 describe('summarizeFrames (rAF 시각 → 통계)', () => {
   test('고른 16.67 ms 간격이면 평균 60 fps, p95·최대도 16.67 ms', () => {
@@ -34,6 +34,11 @@ describe('summarizeFrames (rAF 시각 → 통계)', () => {
     assert.equal(slow.pass, false);
   });
 
+  test('평균 프레임 시간(ms)을 함께 준다', () => {
+    const s = summarizeFrames([0, 10, 30]);
+    assert.equal(s.avg_ms, 15);
+  });
+
   test('프레임이 2개 미만이면 실패로 알린다', () => {
     assert.throws(() => summarizeFrames([5]), /프레임/);
   });
@@ -43,5 +48,60 @@ describe('rotateSpeedFor', () => {
   test('OrbitControls autoRotateSpeed: 2π/60 × speed 라디안/초가 360°/duration_s가 되게', () => {
     const speed = rotateSpeedFor(10);
     assert.ok(Math.abs(((2 * Math.PI) / 60) * speed - (2 * Math.PI) / 10) < 1e-12);
+  });
+});
+
+describe('loadingMetrics (단계·블록 도착 시각)', () => {
+  const marks = [
+    { name: 'stage-0', startTime: 199 },
+    { name: 'block:data-window', startTime: 200 },
+    { name: 'block:data-boundary', startTime: 238 },
+    { name: 'stage-1', startTime: 1530 },
+    { name: 'block:data-buildings', startTime: 16990 },
+    { name: 'ready', startTime: 17396 },
+    { name: 'other', startTime: 5 },
+  ];
+
+  test('단계 표시와 블록 도착 시각을 원값 그대로 나눠 담는다', () => {
+    const m = loadingMetrics(marks);
+    assert.deepEqual(m.stages, { 'stage-0': 199, 'stage-1': 1530, ready: 17396 });
+    assert.deepEqual(m.blocks, { 'data-window': 200, 'data-boundary': 238, 'data-buildings': 16990 });
+    assert.equal(m.lastBlock_ms, 16990);
+  });
+
+  test('stage-1이 마지막 블록 도착보다 앞섰는지 판정한다', () => {
+    assert.equal(loadingMetrics(marks).stage1BeforeLastBlock, true);
+    const late = marks.map((m) => (m.name === 'stage-1' ? { ...m, startTime: 17000 } : m));
+    assert.equal(loadingMetrics(late).stage1BeforeLastBlock, false);
+  });
+});
+
+describe('summarizeLongTasks (50 ms 넘는 메인 스레드 작업)', () => {
+  test('개수·합·최대와 완성(ready) 전후를 나눠 센다', () => {
+    const tasks = [{ startTime: 100, duration: 60 }, { startTime: 900, duration: 250 }, { startTime: 2000, duration: 80 }];
+    assert.deepEqual(summarizeLongTasks(tasks, 1000), {
+      count: 3, total_ms: 390, max_ms: 250,
+      beforeReady: { count: 2, total_ms: 310 },
+      afterReady: { count: 1, total_ms: 80 },
+    });
+  });
+
+  test('관측할 수 없었으면(지원 안 함) null', () => {
+    assert.equal(summarizeLongTasks(null, 1000), null);
+  });
+});
+
+describe('gpuBufferBytes (앱이 만든 버퍼 크기 합, 추정)', () => {
+  test('지오메트리 속성·인덱스·인스턴스 버퍼를 더하고, 같은 배열은 한 번만 센다', () => {
+    const shared = new Float32Array(10); // 40 B, 두 메시가 공유
+    const interleaved = { data: { array: new Float32Array(8) } }; // 32 B
+    const objects = [
+      { geometry: { attributes: { position: { array: shared }, normal: { array: new Float32Array(5) } }, index: { array: new Uint32Array(3) } } },
+      { geometry: { attributes: { position: { array: shared } }, index: null } },
+      { geometry: { attributes: { instanceStart: interleaved, instanceEnd: interleaved } } },
+      { geometry: { attributes: {} }, instanceMatrix: { array: new Float32Array(16) }, instanceColor: { array: new Float32Array(3) } },
+      { name: 'group' },
+    ];
+    assert.equal(gpuBufferBytes(objects), 40 + 20 + 12 + 32 + 64 + 12);
   });
 });

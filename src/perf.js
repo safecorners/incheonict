@@ -1,5 +1,6 @@
-// 성능 측정 모드(#perf): 모든 레이어를 켠 채로 10초 동안 자동 회전하며 rAF 간격으로 평균 fps를 잰다.
-// summarizeFrames·rotateSpeedFor는 순수 함수라 three.js 없이 테스트한다.
+// 성능 측정 모드(#perf): 모든 레이어를 켠 채로 10초 동안 자동 회전하며 rAF 간격으로 프레임 시간을 잰다.
+// 로딩 지표(단계 시각, 블록 도착, 긴 작업)와 GPU 버퍼 추정도 여기서 모은다. 순수 함수는 three.js 없이 테스트한다.
+// 수치는 반올림하지 않은 원값으로 둔다(SPEC-incheon-perf Code Style).
 
 export const PERF_TARGET_FPS = 50;
 const SLOW_FRAME_MS = 50;
@@ -16,6 +17,7 @@ export function summarizeFrames(times) {
     frames: dt.length,
     duration_s: total_ms / 1000,
     avgFps,
+    avg_ms: total_ms / dt.length,
     p95_ms: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)],
     max_ms: sorted.at(-1),
     slowFrames: dt.filter((d) => d > SLOW_FRAME_MS).length,
@@ -49,4 +51,56 @@ export function runPerf({ controls, warmup_ms = 1500, duration_s = 10 }) {
       requestAnimationFrame(step);
     }, warmup_ms);
   });
+}
+
+// performance.mark 목록 → 단계(stage-N, ready) 시각과 블록 도착(block:<id>) 시각
+export function loadingMetrics(marks) {
+  const stages = {};
+  const blocks = {};
+  for (const { name, startTime } of marks) {
+    if (/^stage-\d$/.test(name) || name === 'ready') stages[name] = startTime;
+    else if (name.startsWith('block:')) blocks[name.slice(6)] = startTime;
+  }
+  const times = Object.values(blocks);
+  const lastBlock_ms = times.length ? Math.max(...times) : null;
+  return {
+    stages, blocks, lastBlock_ms,
+    stage1BeforeLastBlock: stages['stage-1'] != null && lastBlock_ms != null ? stages['stage-1'] < lastBlock_ms : null,
+  };
+}
+
+// Long Tasks API 항목 → 개수·합·최대, 완성(ready) 전후. 관측하지 못했으면 null.
+export function summarizeLongTasks(tasks, readyAt) {
+  if (!tasks) return null;
+  const sum = (list) => ({ count: list.length, total_ms: list.reduce((s, t) => s + t.duration, 0) });
+  const before = tasks.filter((t) => t.startTime < readyAt);
+  const after = tasks.filter((t) => t.startTime >= readyAt);
+  return {
+    ...sum(tasks),
+    max_ms: tasks.length ? Math.max(...tasks.map((t) => t.duration)) : 0,
+    beforeReady: sum(before),
+    afterReady: sum(after),
+  };
+}
+
+// 장면 객체들이 가진 버퍼(정점 속성, 인덱스, 인스턴스 행렬·색) 바이트 합. GPU에 올라가는 양의 추정이다.
+// 같은 배열(공유 지오메트리, 인터리브 버퍼)은 한 번만 센다.
+export function gpuBufferBytes(objects) {
+  const seen = new Set();
+  let bytes = 0;
+  const add = (array) => {
+    if (!array || seen.has(array)) return;
+    seen.add(array);
+    bytes += array.byteLength;
+  };
+  for (const o of objects) {
+    const g = o.geometry;
+    if (g) {
+      for (const attr of Object.values(g.attributes ?? {})) add(attr.array ?? attr.data?.array);
+      add(g.index?.array);
+    }
+    add(o.instanceMatrix?.array);
+    add(o.instanceColor?.array);
+  }
+  return bytes;
 }

@@ -8,7 +8,18 @@
     const el = document.getElementById('progress');
     if (el) el.textContent = `${Math.floor(p * 100)}%`;
   };
+  // 50 ms 넘는 메인 스레드 작업(Long Tasks). 문서 맨 앞에서 관측을 시작한다. 지원하지 않으면 null.
+  let longTasks = null;
+  try {
+    const list = [];
+    new PerformanceObserver((entries) => {
+      for (const e of entries.getEntries()) list.push({ startTime: e.startTime, duration: e.duration });
+    }).observe({ type: 'longtask', buffered: true });
+    longTasks = list;
+  } catch { /* 관측 불가 */ }
+
   window.__boot = {
+    longTasks,
     init(expect) {
       window.__feed = createFeed({ expect, mark, onProgress: showProgress });
     },

@@ -19,7 +19,7 @@ import { createCreditsPanel } from './ui/credits.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads } from './data/decode.js';
-import { runPerf, PERF_TARGET_FPS } from './perf.js';
+import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes } from './perf.js';
 
 const feed = window.__feed;
 const perfMark = (name) => performance.mark(name);
@@ -256,6 +256,7 @@ onReadyFrame = {
 document.getElementById('loading').hidden = true;
 await afterNextRender();
 perfMark('ready');
+const heapAtReady = performance.memory?.usedJSHeapSize ?? null;
 
 // 성능 측정 모드: 주소 끝에 #perf를 붙여 열면 모든 레이어를 켠 채로 10초 자동 회전하며 평균 fps를 재고 카드로 보여 준다.
 if (window.location.hash === '#perf') {
@@ -266,24 +267,38 @@ if (window.location.hash === '#perf') {
   runPerf({ controls }).then((r) => {
     const info = renderer.info.render;
     const fmt = (v, d = 1) => v.toFixed(d);
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const objects = [];
+    scene.traverse((o) => objects.push(o));
+    const marks = performance.getEntriesByType('mark');
+    const loading = loadingMetrics(marks);
+    // scripts/measure.mjs가 읽는 측정 결과. 수치는 원값 그대로 둔다.
     const result = {
-      ...r,
-      drawCalls: info.calls,
-      triangles: info.triangles,
+      rotation: r,
+      loading: {
+        ...loading,
+        longTasks: summarizeLongTasks(window.__boot?.longTasks, loading.stages.ready),
+        heapAtReady_bytes: heapAtReady,
+        heapAfterRotation_bytes: performance.memory?.usedJSHeapSize ?? null,
+      },
+      renderer: { calls: info.calls, triangles: info.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures },
+      gpuBytes: gpuBufferBytes(objects),
+      webgl: dbg ? { renderer: gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL), vendor: gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) } : null,
       pixelRatio: renderer.getPixelRatio(),
       viewport: [container.clientWidth, container.clientHeight],
       layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),
       labels: labels.placed().length,
     };
-    window.__namdongMap.perf = result;
+    window.__incheonMap.perf = result;
     card.show({
       kind: '성능 측정 (#perf)',
       title: `평균 ${fmt(r.avgFps)} fps · ${r.pass ? '통과' : '미달'} (기준 ${PERF_TARGET_FPS} fps)`,
       rows: [
         ['측정', `${fmt(r.duration_s)}초 자동 회전 360°, ${r.frames}프레임`],
         ['프레임 시간', `p95 ${fmt(r.p95_ms)} ms · 최대 ${fmt(r.max_ms)} ms · 50 ms 초과 ${r.slowFrames}회`],
-        ['draw call', String(result.drawCalls)],
-        ['삼각형', result.triangles.toLocaleString('ko-KR')],
+        ['draw call', String(result.renderer.calls)],
+        ['삼각형', result.renderer.triangles.toLocaleString('ko-KR')],
         ['화면', `${result.viewport.join('×')} · 픽셀 비율 ${result.pixelRatio}`],
         ['켜진 레이어', result.layersOn.join(', ')],
       ],
@@ -292,7 +307,7 @@ if (window.location.hash === '#perf') {
 }
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들
-window.__namdongMap = {
+window.__incheonMap = {
   scene, camera, controls, renderer, counts: base.counts,
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },

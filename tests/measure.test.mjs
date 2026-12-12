@@ -1,0 +1,168 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, resultLine } from '../scripts/measure.mjs';
+import { createCdpClient } from '../scripts/lib/cdp.mjs';
+
+describe('parseMeasureArgs', () => {
+  test('기본값: 1회, 스로틀 없음, vsync 켬, results.jsonl', () => {
+    const o = parseMeasureArgs([]);
+    assert.equal(o.repeat, 1);
+    assert.equal(o.throttle, 'none');
+    assert.equal(o.vsync, 'on');
+    assert.equal(o.flags, '');
+    assert.equal(o.url, null);
+    assert.match(o.out, /docs\/perf\/results\.jsonl$/);
+  });
+
+  test('주소·스로틀·vsync·반복·플래그를 받는다', () => {
+    const o = parseMeasureArgs(['--url', 'http://localhost:8765/', '--throttle', 'fast4g', '--vsync', 'off', '--repeat', '3', '--flags', 'naive,worker']);
+    assert.deepEqual(
+      { url: o.url, throttle: o.throttle, vsync: o.vsync, repeat: o.repeat, flags: o.flags },
+      { url: 'http://localhost:8765/', throttle: 'fast4g', vsync: 'off', repeat: 3, flags: 'naive,worker' },
+    );
+  });
+
+  test('모르는 값은 거부한다', () => {
+    assert.throws(() => parseMeasureArgs(['--throttle', 'slow4g']), /--throttle/);
+    assert.throws(() => parseMeasureArgs(['--vsync', 'maybe']), /--vsync/);
+    assert.throws(() => parseMeasureArgs(['--repeat', '0']), /--repeat/);
+    assert.throws(() => parseMeasureArgs(['--what']), /알 수 없는 옵션/);
+  });
+});
+
+describe('THROTTLE (Chrome DevTools 프리셋 실제 값)', () => {
+  test('Fast 4G = devtools-frontend Fast4GConditions: 9 Mbps×0.9 down, 1.5 Mbps×0.9 up, 60 ms×2.75', () => {
+    assert.deepEqual(THROTTLE.fast4g, {
+      preset: 'Fast 4G',
+      download_Bps: (9 * 1000 * 1000) / 8 * 0.9,
+      upload_Bps: (1.5 * 1000 * 1000) / 8 * 0.9,
+      latency_ms: 60 * 2.75,
+      source: 'ChromeDevTools/devtools-frontend front_end/core/sdk/NetworkManager.ts Fast4GConditions',
+    });
+    assert.equal(THROTTLE.fast4g.download_Bps, 1_012_500);
+    assert.equal(THROTTLE.fast4g.latency_ms, 165);
+  });
+});
+
+describe('chromeArgs', () => {
+  test('임시 프로필, 디버깅 포트, 정밀 힙, 가려진 창도 멈추지 않게', () => {
+    const a = chromeArgs({ userDataDir: '/tmp/p', vsync: 'on' });
+    for (const f of ['--user-data-dir=/tmp/p', '--remote-debugging-port=0', '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']) assert.ok(a.includes(f), f);
+    assert.ok(!a.includes('--disable-gpu-vsync'));
+  });
+
+  test('vsync 해제면 vsync·프레임 제한을 푼다', () => {
+    const a = chromeArgs({ userDataDir: '/tmp/p', vsync: 'off' });
+    assert.ok(a.includes('--disable-gpu-vsync') && a.includes('--disable-frame-rate-limit'));
+  });
+});
+
+describe('conditionOf', () => {
+  test('file:// 주소는 받는 시간이 없는 조건이다 (스로틀이 걸리지 않음)', () => {
+    assert.deepEqual(conditionOf('file:///a/b.html', 'none', 'on'), { load: 'file', throttle: null, vsync: 'on', viewport: [1440, 813], dpr: 2 });
+  });
+
+  test('네트워크 주소 + fast4g면 프리셋 실제 값을 함께 남긴다', () => {
+    const c = conditionOf('https://safecorners.github.io/incheonict/', 'fast4g', 'off');
+    assert.equal(c.load, 'network');
+    assert.deepEqual(c.throttle, THROTTLE.fast4g);
+    assert.equal(c.vsync, 'off');
+  });
+
+  test('file://에 스로틀을 걸면 실패한다 (걸리지 않는 조건을 기록하지 않는다)', () => {
+    assert.throws(() => conditionOf('file:///a.html', 'fast4g', 'on'), /file:\/\//);
+  });
+});
+
+describe('resultLine', () => {
+  const perf = {
+    rotation: { frames: 600, avg_ms: 16.6, p95_ms: 17, max_ms: 30, slowFrames: 0, avgFps: 60 },
+    loading: { stages: { 'stage-0': 10, 'stage-1': 50, ready: 900 }, blocks: {}, lastBlock_ms: 800, stage1BeforeLastBlock: true, longTasks: null, heap_bytes: 100 },
+    renderer: { calls: 14, triangles: 2, geometries: 3, textures: 0 },
+    gpuBytes: 1234,
+    webgl: { renderer: 'ANGLE (Apple, M3 Pro)', vendor: 'Google Inc. (Apple)' },
+  };
+  const line = resultLine({
+    perf, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'),
+    build: { commit: 'abc123', dirty: false, region: 'namdong' }, flags: '', run: 1,
+    env: { device: 'Apple M3 Pro', os: 'darwin 25.6.0', chrome: 'Chrome/158.0' }, consoleErrors: 0, at: '2026-12-12T22:00:00+09:00',
+  });
+
+  test('회전 지표와 로딩 지표가 한 줄에 담긴다', () => {
+    assert.equal(line.rotation.p95_ms, 17);
+    assert.equal(line.loading.stages['stage-1'], 50);
+  });
+
+  test('기기, Chrome 버전, WebGL 렌더러, 조건, 빌드 커밋, 켜진 기법이 들어간다', () => {
+    assert.equal(line.env.device, 'Apple M3 Pro');
+    assert.equal(line.env.chrome, 'Chrome/158.0');
+    assert.equal(line.env.webglRenderer, 'ANGLE (Apple, M3 Pro)');
+    assert.equal(line.condition.load, 'file');
+    assert.equal(line.build.commit, 'abc123');
+    assert.deepEqual(line.techniques, []);
+  });
+
+  test('JSON 한 줄로 직렬화된다', () => {
+    assert.ok(!JSON.stringify(line).includes('\n'));
+  });
+});
+
+describe('medianLine (--repeat N의 중앙값 줄)', () => {
+  test('숫자는 회차별 중앙값, 나머지는 첫 회차 값, 집계 표시를 붙인다', () => {
+    const runs = [
+      { run: 1, rotation: { p95_ms: 18, frames: 600 }, loading: { stages: { ready: 900 } }, env: { chrome: 'C' } },
+      { run: 2, rotation: { p95_ms: 16, frames: 610 }, loading: { stages: { ready: 1100 } }, env: { chrome: 'C' } },
+      { run: 3, rotation: { p95_ms: 17, frames: 590 }, loading: { stages: { ready: 1000 } }, env: { chrome: 'C' } },
+    ];
+    const m = medianLine(runs);
+    assert.equal(m.rotation.p95_ms, 17);
+    assert.equal(m.rotation.frames, 600);
+    assert.equal(m.loading.stages.ready, 1000);
+    assert.equal(m.env.chrome, 'C');
+    assert.deepEqual(m.aggregate, { kind: 'median', runs: 3 });
+    assert.equal(m.run, undefined);
+  });
+
+  test('짝수 회차면 가운데 두 값의 평균', () => {
+    assert.equal(medianLine([{ a: 1 }, { a: 4 }]).a, 2.5);
+  });
+
+  test('어느 회차에 값이 없으면(null) 있는 값들로만', () => {
+    assert.equal(medianLine([{ a: null }, { a: 3 }, { a: 5 }]).a, 4);
+  });
+});
+
+describe('createCdpClient', () => {
+  // 메시지를 주고받는 가짜 소켓
+  function fakeSocket() {
+    const sent = [];
+    const listeners = {};
+    return {
+      sent,
+      send: (text) => sent.push(JSON.parse(text)),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      receive: (msg) => listeners.message({ data: JSON.stringify(msg) }),
+    };
+  }
+
+  test('send는 같은 id의 응답으로 풀리고, 오류 응답은 거부된다', async () => {
+    const ws = fakeSocket();
+    const cdp = createCdpClient(ws);
+    const p1 = cdp.send('Runtime.evaluate', { expression: '1' });
+    const p2 = cdp.send('Page.navigate', { url: 'x' });
+    ws.receive({ id: ws.sent[1].id, error: { message: 'Cannot navigate' } });
+    ws.receive({ id: ws.sent[0].id, result: { result: { value: 1 } } });
+    assert.deepEqual(await p1, { result: { value: 1 } });
+    await assert.rejects(p2, /Page\.navigate: Cannot navigate/);
+  });
+
+  test('이벤트는 메서드 이름으로 받는다', () => {
+    const ws = fakeSocket();
+    const cdp = createCdpClient(ws);
+    const got = [];
+    cdp.on('Runtime.exceptionThrown', (p) => got.push(p));
+    ws.receive({ method: 'Runtime.exceptionThrown', params: { exceptionDetails: { text: 'x' } } });
+    assert.deepEqual(got, [{ exceptionDetails: { text: 'x' } }]);
+  });
+});
