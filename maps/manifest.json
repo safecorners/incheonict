@@ -98,7 +98,214 @@
         }
       },
       "processedAt": "2026-12-12T11:41:52+09:00"
+    },
+    {
+      "id": "hydrants",
+      "source": "data.go.kr 전국소방용수시설표준데이터 (소방청)",
+      "endpoint": "https://api.data.go.kr/openapi/tn_pubr_public_ffus_wtrcns_api",
+      "method": "openapi (표준데이터, pageNo/numOfRows=1000, type=json)",
+      "fetchedAt": "2026-12-12T12:09:16+09:00",
+      "rawFiles": [
+        "maps/raw/datago/hydrants/incheon-p001.json",
+        "maps/raw/datago/hydrants/incheon-p002.json",
+        "maps/raw/datago/hydrants/incheon-p003.json",
+        "maps/raw/datago/hydrants/incheon-p004.json",
+        "maps/raw/datago/hydrants/incheon-p005.json",
+        "maps/raw/datago/hydrants/incheon-p006.json",
+        "maps/raw/datago/hydrants/incheon-p007.json",
+        "maps/raw/datago/hydrants/incheon-p008.json",
+        "maps/raw/datago/hydrants/incheon-p009.json",
+        "maps/raw/datago/hydrants/incheon-p010.json",
+        "maps/raw/datago/hydrants/incheon-p011.json",
+        "maps/raw/datago/hydrants/siheung-p001.json",
+        "maps/raw/datago/hydrants/siheung-p002.json"
+      ],
+      "queries": [
+        {
+          "label": "incheon",
+          "query": {
+            "ctprvnNm": "인천광역시"
+          },
+          "totalCount": 10848,
+          "pages": 11
+        },
+        {
+          "label": "siheung",
+          "query": {
+            "signguNm": "시흥시"
+          },
+          "totalCount": 1029,
+          "pages": 2
+        }
+      ],
+      "counts": {
+        "raw": 11877,
+        "byQuery": {
+          "incheon": 10848,
+          "siheung": 1029
+        },
+        "inWindow": 5144,
+        "byType": {
+          "소화전": 4791,
+          "급수탑": 76,
+          "저수조": 65,
+          "비상소화장치": 212
+        },
+        "swappedCoord": 0,
+        "idSuffixed": 0,
+        "dropped": {
+          "outOfWindow": 6733,
+          "noCoord": 0,
+          "unknownType": 0,
+          "duplicate": 0
+        }
+      },
+      "referenceDates": [
+        "2024-02-07"
+      ],
+      "processedAt": "2026-12-12T12:10:37+09:00"
+    },
+    {
+      "id": "schoolzones",
+      "source": "data.go.kr 전국어린이보호구역표준데이터",
+      "endpoint": "https://api.data.go.kr/openapi/tn_pubr_public_child_prtc_zn_api",
+      "method": "openapi (표준데이터, pageNo/numOfRows=1000, type=json)",
+      "fetchedAt": "2026-12-12T12:14:49+09:00",
+      "rawFiles": [
+        "maps/raw/datago/schoolzones/all-p001.json",
+        "maps/raw/datago/schoolzones/all-p002.json",
+        "maps/raw/datago/schoolzones/all-p003.json",
+        "maps/raw/datago/schoolzones/all-p004.json",
+        "maps/raw/datago/schoolzones/all-p005.json",
+        "maps/raw/datago/schoolzones/all-p006.json",
+        "maps/raw/datago/schoolzones/all-p007.json",
+        "maps/raw/datago/schoolzones/all-p008.json",
+        "maps/raw/datago/schoolzones/all-p009.json",
+        "maps/raw/datago/schoolzones/all-p010.json",
+        "maps/raw/datago/schoolzones/all-p011.json",
+        "maps/raw/datago/schoolzones/all-p012.json",
+        "maps/raw/datago/schoolzones/all-p013.json",
+        "maps/raw/datago/schoolzones/all-p014.json",
+        "maps/raw/datago/schoolzones/all-p015.json"
+      ],
+      "queries": [
+        {
+          "label": "all",
+          "query": {},
+          "totalCount": 14613,
+          "pages": 15
+        }
+      ],
+      "counts": {
+        "raw": 14613,
+        "inWindow": 369,
+        "byKind": {
+          "초등학교": 147,
+          "어린이집": 108,
+          "특수학교": 7,
+          "유치원": 98,
+          "대안교육기관": 1,
+          "학원": 7,
+          "국제학교": 1
+        },
+        "byInstitution": {
+          "인천광역시 연수구청": 58,
+          "인천광역시 부평구": 37,
+          "경기도 부천시청": 27,
+          "경기도 시흥시청": 55,
+          "인천광역시 남동구": 103,
+          "인천광역시 미추홀구청": 71,
+          "인천광역시 제물포구청": 5,
+          "인천광역시 서해구": 13
+        },
+        "swappedCoord": 0,
+        "idSuffixed": 0,
+        "dropped": {
+          "outOfWindow": 14244,
+          "noCoord": 0,
+          "duplicate": 0
+        }
+      },
+      "referenceDates": [
+        "2025-12-30",
+        "2026-05-28",
+        "2026-07-09",
+        "2026-08-19",
+        "2026-08-24",
+        "2026-09-05",
+        "2026-09-08",
+        "2026-10-31"
+      ],
+      "processedAt": "2026-12-12T12:15:44+09:00"
+    },
+    {
+      "id": "stations",
+      "source": "data.go.kr 소방청_전국소방서 좌표현황(XY좌표)",
+      "endpoint": "https://api.odcloud.kr/api/15138232/v1/uddi:da0c6c93-f05a-453d-849f-e4c3697222e3",
+      "namespace": "15138232/v1",
+      "uddi": "/15138232/v1/uddi:da0c6c93-f05a-453d-849f-e4c3697222e3",
+      "uddiSummary": "소방청_전국소방서 좌표현황(XY좌표)_20240901",
+      "referenceDate": "2024-09-01",
+      "method": "openapi (odcloud, Swagger 최신 uddi, page/perPage=1000, returnType=JSON)",
+      "fetchedAt": "2026-12-12T12:17:48+09:00",
+      "rawFiles": [
+        "maps/raw/datago/stations/swagger.json",
+        "maps/raw/datago/stations/20240901-p001.json",
+        "maps/raw/datago/stations/20240901-p002.json"
+      ],
+      "counts": {
+        "raw": 1216,
+        "incheon": 57,
+        "inWindow": 26,
+        "byKind": {
+          "안전센터": 22,
+          "소방서": 4
+        },
+        "swappedCoord": {
+          "stations": 57,
+          "centers": 7
+        },
+        "coordSource": {
+          "centers": 11,
+          "stations": 15
+        },
+        "matched": {
+          "name": 30,
+          "address": 3
+        },
+        "dropped": {
+          "otherRegion": 1159,
+          "otherUnit": 16,
+          "noCoord": 0,
+          "outOfWindow": 39
+        },
+        "nameFixes": 1
+      },
+      "processedAt": "2026-12-12T12:20:53+09:00"
+    },
+    {
+      "id": "centers",
+      "source": "data.go.kr 인천광역시_119안전센터 위치",
+      "endpoint": "https://api.odcloud.kr/api/15159534/v1/uddi:950d7af6-945e-4be1-871c-da2038af8735",
+      "namespace": "15159534/v1",
+      "uddi": "/15159534/v1/uddi:950d7af6-945e-4be1-871c-da2038af8735",
+      "uddiSummary": "인천광역시_119안전센터 위치_20260512",
+      "referenceDate": "2026-05-12",
+      "method": "openapi (odcloud, Swagger 최신 uddi, page/perPage=1000, returnType=JSON)",
+      "fetchedAt": "2026-12-12T12:17:48+09:00",
+      "rawFiles": [
+        "maps/raw/datago/centers/swagger.json",
+        "maps/raw/datago/centers/20260512-p001.json"
+      ],
+      "counts": {
+        "raw": 57,
+        "swappedCoord": 7,
+        "noCoord": 7,
+        "otherUnits": 16,
+        "unmatched": 8
+      },
+      "processedAt": "2026-12-12T12:20:53+09:00"
     }
   ],
-  "updatedAt": "2026-12-12T11:41:52+09:00"
+  "updatedAt": "2026-12-12T12:20:53+09:00"
 }
