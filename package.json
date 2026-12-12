@@ -2,11 +2,11 @@
   "name": "namdong-fire-map",
   "private": true,
   "type": "module",
-  "description": "인천 남동구 소방 공공데이터 3D 지도 (V1). npm 의존성 없음.",
+  "description": "인천 소방 공공데이터 3D 지도 (V1 남동구, V2 인천 내륙). npm 의존성 없음.",
   "engines": { "node": ">=26" },
   "scripts": {
     "test": "node --test tests/",
     "build": "node scripts/build.mjs",
-    "verify": "node scripts/verify.mjs dist/namdong-map.html"
+    "verify": "node scripts/verify.mjs"
   }
 }

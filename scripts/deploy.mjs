@@ -89,10 +89,17 @@ const realSteps = {
   push: () => git(['push', 'origin', `${PAGES_BRANCH}:${PAGES_BRANCH}`], { stdio: 'inherit' }),
 };
 
-async function main(args) {
-  const { region: id, rest } = parseRegionArgs(args);
+export function parseDeployArgs(args) {
+  if (!args.some((a) => a === '--region' || a.startsWith('--region='))) {
+    throw new Error('배포는 공개 게시라 지역을 꼭 적어야 합니다: node scripts/deploy.mjs --region <지역> [--push]');
+  }
+  const { region, rest } = parseRegionArgs(args);
   for (const a of rest) if (a !== '--push') throw new Error(`알 수 없는 옵션: ${a} (가능: --region <지역>, --push)`);
-  const push = rest.includes('--push');
+  return { region, push: rest.includes('--push') };
+}
+
+async function main(args) {
+  const { region: id, push } = parseDeployArgs(args);
   const r = await deploy({ region: await loadRegion(id), push, steps: realSteps });
   console.log(`파일: ${r.files.map((f) => f.to).join(', ')}`);
   console.log(push ? `✓ origin/${PAGES_BRANCH}에 올렸습니다` : `올리지 않았습니다. 확인 후 --push로 다시 실행하세요`);

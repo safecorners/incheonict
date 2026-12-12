@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deploy, pagesFiles, deployMessage } from '../scripts/deploy.mjs';
+import { deploy, pagesFiles, deployMessage, parseDeployArgs } from '../scripts/deploy.mjs';
 
 const BUILD = { commit: '51ffefa0123456789abcdef0123456789abcdef0', dirty: false, region: 'namdong' };
 const PAGE = `<!DOCTYPE html><html><head><meta name="build" content="${JSON.stringify(BUILD).replace(/"/g, '&quot;')}"></head><body></body></html>`;
@@ -87,5 +87,21 @@ describe('gitOk', () => {
 
   test('실패한 git 명령은 false', () => {
     assert.equal(gitOk(['rev-parse', '--verify', '--quiet', 'refs/heads/no-such-branch-xyz']), false);
+  });
+});
+
+describe('parseDeployArgs (공개 게시는 지역을 꼭 적는다)', () => {
+  test('--region이 없으면 기본 지역으로 올리지 않고 실패한다', () => {
+    assert.throws(() => parseDeployArgs(['--push']), /--region/);
+    assert.throws(() => parseDeployArgs([]), /--region/);
+  });
+
+  test('--region과 --push를 받는다', () => {
+    assert.deepEqual(parseDeployArgs(['--region', 'incheon', '--push']), { region: 'incheon', push: true });
+    assert.deepEqual(parseDeployArgs(['--region=namdong']), { region: 'namdong', push: false });
+  });
+
+  test('모르는 옵션은 거부한다', () => {
+    assert.throws(() => parseDeployArgs(['--region', 'incheon', '--force']), /알 수 없는 옵션: --force/);
   });
 });

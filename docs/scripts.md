@@ -22,8 +22,8 @@
 | 명령 | 하는 일 |
 |---|---|
 | `node scripts/build.mjs [--region namdong] [--min-area 20] [--buffer 500]` | `src/index.html` 템플릿에 부트스트랩, 앱 JS(로컬 모듈을 하나로 묶음), 데이터 블록을 넣어 `dist/<지역 output>`을 만든다. 건물·도로·노드는 압축 형식(`src/geo/codec.js`), 나머지는 정제 JSON 그대로. 페이지 제목은 지역 설정 `title`로 바꾸고, 정제용 제외 경계 도형은 싣지 않는다. 레이어별 바이트 표를 출력한다(상한 없음). |
-| `node scripts/verify.mjs <html> [--no-repo-files]` | 크기(원본·gzip, 상한 없이 출력만), 외부 호스트, 인증키 문자열, 외부 `fetch(`, 깨진 글자(U+FFFD), 데이터 블록 순서·도착 신호, modulepreload 버전, 막는 스타일시트, 레이어별 바이트. `--no-repo-files`를 빼면 `maps/manifest.json`과 `docs/process-log.md`에서도 키 문자열을 찾는다. |
-| `node scripts/deploy.mjs [--region namdong] [--push]` | 빌드 → 검증 → `gh-pages` 브랜치(git worktree)에 `index.html`을 커밋. `--push`일 때만 원격에 올린다. 원본 SHP가 저장소에 없어 CI에서 빌드할 수 없으므로 로컬에서 검증한 결과물만 올린다. 커밋하지 않은 변경으로 만든 빌드는 소스를 찾아갈 수 없어 올리지 않는다. |
+| `node scripts/verify.mjs [<html> \| --region <지역>] [--no-repo-files]` | 파일을 주지 않으면 지역 빌드 결과(`dist/<지역 output>`, 기본 인천)를 검사한다. 크기(원본·gzip, 상한 없이 출력만), 외부 호스트, 인증키 문자열, 외부 `fetch(`, 깨진 글자(U+FFFD), 데이터 블록 순서·도착 신호, modulepreload 버전, 막는 스타일시트, 레이어별 바이트. `--no-repo-files`를 빼면 `maps/manifest.json`과 `docs/process-log.md`에서도 키 문자열을 찾는다. |
+| `node scripts/deploy.mjs --region <지역> [--push]` | 공개 게시라 `--region`을 꼭 적는다(기본 지역으로 실수로 올리지 않게). 빌드 → 검증 → `gh-pages` 브랜치(git worktree)에 `index.html`을 커밋. `--push`일 때만 원격에 올린다. 원본 SHP가 저장소에 없어 CI에서 빌드할 수 없으므로 로컬에서 검증한 결과물만 올린다. 커밋하지 않은 변경으로 만든 빌드는 소스를 찾아갈 수 없어 올리지 않는다. |
 
 ## 미리보기·측정
 

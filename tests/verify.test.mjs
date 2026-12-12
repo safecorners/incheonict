@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { verifyHtml } from '../scripts/verify.mjs';
+import { verifyHtml, verifyTarget } from '../scripts/verify.mjs';
 
 const VERIFY = fileURLToPath(new URL('../scripts/verify.mjs', import.meta.url));
 
@@ -147,5 +147,21 @@ describe('verify.mjs CLI', () => {
     await writeFile(file, page());
     const r = spawnSync(process.execPath, [VERIFY, file, '--no-repo-files'], { env: { ...process.env, VWORLD_API_KEY: 'VW-KEY-1234' }, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+});
+
+describe('verifyTarget (검사할 파일)', () => {
+  test('파일을 주지 않으면 기본 지역(인천) 빌드 결과를 검사한다', async () => {
+    const t = await verifyTarget([]);
+    assert.match(t.file, /dist\/incheon-map\.html$/);
+    assert.equal(t.repoFiles, true);
+  });
+
+  test('--region으로 지역 빌드 결과를 고른다', async () => {
+    assert.match((await verifyTarget(['--region', 'namdong'])).file, /dist\/namdong-map\.html$/);
+  });
+
+  test('파일 경로를 주면 그 파일이고, --no-repo-files로 저장소 파일 검사를 뺀다', async () => {
+    assert.deepEqual(await verifyTarget(['dist/x.html', '--no-repo-files']), { file: 'dist/x.html', repoFiles: false });
   });
 });

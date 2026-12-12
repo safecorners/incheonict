@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ROOT, secretForms } from './lib/common.mjs';
+import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 
 export const ALLOWED_HOSTS = ['cdn.jsdelivr.net'];
 export const DATA_BLOCK_ORDER = [
@@ -113,13 +114,20 @@ export async function repoFileProblems(env = process.env) {
 
 const fmt = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MiB` : `${(b / 1024).toFixed(1)} KiB`);
 
+export async function verifyTarget(args) {
+  const { region, rest } = parseRegionArgs(args);
+  const given = rest.find((a) => !a.startsWith('--'));
+  const file = given ?? outputPath(await loadRegion(region));
+  return { file, repoFiles: !rest.includes('--no-repo-files') };
+}
+
 async function main(args) {
-  const file = args.find((a) => !a.startsWith('--'));
-  if (!file) throw new Error('사용법: node scripts/verify.mjs <html 파일> [--no-repo-files]');
+  const { file, repoFiles } = await verifyTarget(args);
+  if (!existsSync(file)) throw new Error(`${file}이 없습니다. 먼저 node scripts/build.mjs를 실행하세요 (사용법: node scripts/verify.mjs [html 파일 | --region <지역>] [--no-repo-files])`);
   const html = await readFile(file, 'utf8');
   const { problems, hosts, sizes } = verifyHtml(html);
 
-  if (!args.includes('--no-repo-files')) problems.push(...await repoFileProblems());
+  if (repoFiles) problems.push(...await repoFileProblems());
 
   console.log(`파일: ${file}`);
   console.log(`크기: ${fmt(sizes.total)} (gzip ${fmt(sizes.gzip)})`);
