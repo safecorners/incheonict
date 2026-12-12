@@ -1,13 +1,14 @@
-// OSM Overpass 수집: 남동구 경계 → 데이터 창 → 창 안의 도로·수계.
+// OSM Overpass 수집: 지역 경계 → 데이터 창 → 창 안의 도로·수계. 지역 값은 regions/<지역>.json에서 온다.
 // 원본은 maps/raw/osm/에 쿼리 해시를 붙여 보관하고, 같은 쿼리는 다시 보내지 않는다.
-//   node scripts/collect-osm.mjs            # 직접 연결
-//   node scripts/collect-osm.mjs --via-vpn  # VPN으로 받았음을 기록
+//   node scripts/collect-osm.mjs [--region namdong]            # 직접 연결
+//   node scripts/collect-osm.mjs [--region namdong] --via-vpn  # VPN으로 받았음을 기록
 import { createHash } from 'node:crypto';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { ROOT, runMain, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
 import { parseOverpass, buildBoundary, computeWindow, VEHICLE_HIGHWAY } from './process/osm.mjs';
+import { loadRegion, parseRegionArgs, processedDir } from './lib/region.mjs';
 import { toLocal, fromLocal } from '../src/geo/project.js';
 
 // overpass-api.de(주 서버)는 2026-12-12 이 IP를 영구 차단했다고 응답해 목록에서 뺀다.
@@ -19,17 +20,20 @@ export const MIRRORS = [
 ];
 
 const RAW_DIR = join(ROOT, 'maps', 'raw', 'osm');
-const BUFFER_M = 2000;
-// 집중구역: 간석오거리역(OSM node 11379638577) 중심 약 2 km × 1.5 km
-const FOCUS = { name: '간석오거리역 집중구역', center: [126.7079, 37.4680], size_m: [2000, 1500], osmNode: 11379638577 };
 
 const bboxFilter = ([w, s, e, n]) => `(${s},${w},${n},${e})`;
 
+// 지역 경계 relation 쿼리. 남동구 쿼리는 V1과 글자까지 같아 원본 캐시(쿼리 해시)를 그대로 쓴다.
+export function boundaryQuery({ aoi }) {
+  if (aoi.include.length !== 1) throw new Error('경계 쿼리는 아직 포함 경계 하나만 지원합니다 (인천 내륙은 Task 5)');
+  const [inc] = aoi.include;
+  return `[out:json][timeout:180];
+area["boundary"="administrative"]["admin_level"="${aoi.within.adminLevel}"]["name"="${aoi.within.name}"]->.inc;
+rel(area.inc)["boundary"="administrative"]["admin_level"="${inc.adminLevel}"]["name"="${inc.name}"];
+out geom;`;
+}
+
 const QUERIES = {
-  boundary: () => `[out:json][timeout:180];
-area["boundary"="administrative"]["admin_level"="4"]["name"="인천광역시"]->.inc;
-rel(area.inc)["boundary"="administrative"]["admin_level"="6"]["name"="남동구"];
-out geom;`,
   roads: (bbox) => `[out:json][timeout:600][maxsize:1073741824];
 way["highway"~"${VEHICLE_HIGHWAY.source}"]${bboxFilter(bbox)};
 out body;
@@ -88,29 +92,33 @@ async function runQuery(name, query) {
   return { json, record: { file: relative(ROOT, file), hash, cached, server, osmBase: json.osm3s?.timestamp_osm_base, elements: json.elements.length, tries } };
 }
 
-function focusBbox() {
-  const [cx, cz] = toLocal(FOCUS.center);
-  const [hw, hh] = [FOCUS.size_m[0] / 2, FOCUS.size_m[1] / 2];
-  const [w, n] = fromLocal([cx - hw, cz - hh]);
-  const [e, s] = fromLocal([cx + hw, cz + hh]);
+// 첫 화면 집중구역: 지역 설정 focus.center 중심 focus.size_m 크기의 bbox
+export function focusBbox({ focus, origin }) {
+  const [cx, cz] = toLocal(focus.center, origin);
+  const [hw, hh] = [focus.size_m[0] / 2, focus.size_m[1] / 2];
+  const [w, n] = fromLocal([cx - hw, cz - hh], origin);
+  const [e, s] = fromLocal([cx + hw, cz + hh], origin);
   return [w, s, e, n].map((v) => Math.round(v * 1e6) / 1e6);
 }
 
-runMain(async (args) => {
-  const viaVpn = args.includes('--via-vpn');
+async function main(args) {
+  const { region: id, rest } = parseRegionArgs(args);
+  const region = await loadRegion(id);
+  const dir = processedDir(region);
+  const viaVpn = rest.includes('--via-vpn');
   const network = viaVpn ? 'VPN' : '직접 연결 (VPN 없음)';
   const fetchedAt = nowKst();
   const previous = await readManifestEntry('osm');
 
   const results = {};
   try {
-    const boundary = await runQuery('boundary', QUERIES.boundary());
+    const boundary = await runQuery('boundary', boundaryQuery(region));
     results.boundary = boundary.record;
-    const b = buildBoundary(boundary.json);
-    const window = { ...computeWindow(b.geometry, BUFFER_M), focus: { ...FOCUS, bbox: focusBbox() }, generatedAt: nowKst() };
-    await mkdir(join(ROOT, 'maps', 'processed'), { recursive: true });
-    await writeFile(join(ROOT, 'maps', 'processed', 'window.json'), `${JSON.stringify(window, null, 2)}\n`);
-    console.log(`✓ 데이터 창: [${window.bbox.join(', ')}] (AOI + ${BUFFER_M} m)`);
+    const b = buildBoundary(boundary.json, region.aoi.include[0].name);
+    const window = { ...computeWindow(b.geometry, region.buffer_m), origin: region.origin, focus: { ...region.focus, bbox: focusBbox(region) }, generatedAt: nowKst() };
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'window.json'), `${JSON.stringify(window, null, 2)}\n`);
+    console.log(`✓ 데이터 창: [${window.bbox.join(', ')}] (AOI + ${region.buffer_m} m)`);
 
     results.roads = (await runQuery('roads', QUERIES.roads(window.bbox))).record;
     for (const [name, query] of Object.entries(QUERIES.water(window.bbox))) {
@@ -160,4 +168,6 @@ runMain(async (args) => {
     lines.push(`${k}: ${new URL(r.server).host}에서 받음, 요소 ${r.elements}개, OSM 기준 ${r.osmBase}, 시도 ${r.tries.length}회${failed.length ? ` (실패: ${failed.join('; ')})` : ''}`);
   }
   if (Object.values(results).some((r) => !r.cached)) await appendProcessLog('OSM 수집', lines);
-});
+}
+
+if (import.meta.main) runMain(main);

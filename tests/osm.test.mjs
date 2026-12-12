@@ -196,3 +196,19 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
     assert.ok(existsSync(processed('window.json')));
   });
 });
+
+import { boundaryQuery, focusBbox } from '../scripts/collect-osm.mjs';
+import { loadRegion } from '../scripts/lib/region.mjs';
+
+describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
+  test('namdong 경계 쿼리는 V1 원본 쿼리와 글자 하나까지 같다 (원본 캐시 해시 유지)', async () => {
+    const v1 = readFileSync(join(ROOT, 'maps', 'raw', 'osm', 'boundary-7f7ace4da8.overpassql'), 'utf8');
+    assert.equal(`${boundaryQuery(await loadRegion('namdong'))}\n`, v1);
+  });
+
+  test('namdong 집중구역 bbox는 V1 window.json의 focus.bbox와 같다', async () => {
+    const region = await loadRegion('namdong');
+    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8'));
+    assert.deepEqual(focusBbox(region), win.focus.bbox);
+  });
+});

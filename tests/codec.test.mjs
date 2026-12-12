@@ -5,8 +5,12 @@ import { join } from 'node:path';
 
 import { encodeInts, decodeInts, encodeBuildings, encodeRoads, QUANTUM_M } from '../src/geo/codec.js';
 import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
-import { toLocal } from '../src/geo/project.js';
+import { toLocal, setOrigin } from '../src/geo/project.js';
 import { ROOT } from '../scripts/lib/common.mjs';
+
+// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
+const ORIGIN = { lon: 126.7317, lat: 37.447 };
+setOrigin(ORIGIN);
 
 describe('정수 열 (zigzag varint + base64)', () => {
   test('음수, 0, 큰 수가 왕복한다', () => {

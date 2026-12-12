@@ -69,7 +69,7 @@ import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
 const ring = (lon, lat, d = 0.0002) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
 const building = (lon, lat, area_m2) => ({ id: `b${lon}`, ring: ring(lon, lat), height_m: 9, heightSource: 'floors', floors: 3, area_m2, pnu: '2820010300101230001' });
 const PROCESSED = () => ({
-  window: { aoiBbox: [126.70, 37.40, 126.75, 37.45], bbox: [126.68, 37.38, 126.77, 37.47], buffer_m: 2000 },
+  window: { aoiBbox: [126.70, 37.40, 126.75, 37.45], bbox: [126.68, 37.38, 126.77, 37.47], buffer_m: 2000, origin: { lon: 126.70, lat: 37.40 } },
   boundary: { meta: {}, geometry: { type: 'Polygon', coordinates: [ring(126.70, 37.40, 0.05)] } },
   water: { meta: {}, features: [] },
   roads: { meta: { count: 2 }, roads: [{ id: 'r1', highway: 'primary', oneway: false, nodes: [1, 2] }, { id: 'r2', highway: 'residential', oneway: true, nodes: [2, 3] }] },
@@ -92,6 +92,19 @@ describe('prepareData (인라인 데이터 준비)', () => {
     assert.equal(decodeRoads(r).roads.length, 2);
     assert.deepEqual(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 2);
     assert.deepEqual(report.steps, ['1. 인코딩 압축']);
+  });
+
+  test('건물·도로 압축의 투영 원점은 data-window의 origin이다', () => {
+    const { blocks } = prepareData(PROCESSED());
+    assert.deepEqual(blocks.find(([id]) => id === 'data-buildings')[1].origin, [126.70, 37.40]);
+    assert.deepEqual(blocks.find(([id]) => id === 'data-roads')[1].origin, [126.70, 37.40]);
+    assert.deepEqual(blocks.find(([id]) => id === 'data-window')[1].origin, { lon: 126.70, lat: 37.40 });
+  });
+
+  test('window.json에 origin이 없으면 실패한다', () => {
+    const d = PROCESSED();
+    delete d.window.origin;
+    assert.throws(() => prepareData(d), /window\.json에 투영 원점\(origin\)이 없습니다/);
   });
 
   test('--min-area: 바닥면적 미만 건물을 빼고 뺀 수를 알린다', () => {
@@ -138,5 +151,21 @@ describe('markBrokenText (원본에서 깨진 글자)', () => {
     const html = jsonScript('data-x', { s: 'a�b' });
     assert.ok(!html.includes('�'));
     assert.match(html, /a\(글자 깨짐\)b/);
+  });
+});
+
+import { parseBuildArgs } from '../scripts/build.mjs';
+
+describe('parseBuildArgs', () => {
+  test('--region과 축소 옵션을 함께 받는다', () => {
+    assert.deepEqual(parseBuildArgs(['--region', 'namdong', '--min-area', '20']), { region: 'namdong', minArea_m2: 20 });
+  });
+
+  test('--region이 없으면 기본 지역', () => {
+    assert.equal(parseBuildArgs([]).region, 'namdong');
+  });
+
+  test('모르는 옵션은 거부한다', () => {
+    assert.throws(() => parseBuildArgs(['--foo']), /알 수 없는 옵션: --foo/);
   });
 });

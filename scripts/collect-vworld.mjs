@@ -6,6 +6,7 @@ import { stat, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { ROOT, runMain, readKey, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
+import { loadRegion, parseRegionArgs, processedDir } from './lib/region.mjs';
 import { parsePrj } from './lib/shp.mjs';
 import { SHP_DIR, SHP_BASE, checkShpSet } from './process/buildings.mjs';
 
@@ -71,9 +72,9 @@ export function satelliteTileUrl({ z, x, y }, key = '***') {
   return `https://api.vworld.kr/req/wmts/1.0.0/${key}/Satellite/${z}/${y}/${x}.jpeg`;
 }
 
-async function checkSatellite() {
+async function checkSatellite({ dir }) {
   const key = readKey('VWORLD_API_KEY');
-  const win = JSON.parse(await readFile(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8'));
+  const win = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const tile = tileOf(win.focus.center, 17);
   // 접근 확인용 1장: 응답 형식과 크기만 보고 파일로 저장하지 않는다.
   const res = await fetch(satelliteTileUrl(tile, key), { headers: { Referer: 'http://localhost/' }, signal: AbortSignal.timeout(30_000) });
@@ -102,11 +103,13 @@ async function checkSatellite() {
 const STEPS = { buildings: collectBuildings, satellite: checkSatellite };
 
 if (import.meta.main) runMain(async (args) => {
-  const names = args.length ? args : Object.keys(STEPS);
+  const { region: id, rest } = parseRegionArgs(args);
+  const ctx = { dir: processedDir(await loadRegion(id)) };
+  const names = rest.length ? rest : Object.keys(STEPS);
   for (const name of names) {
     const step = STEPS[name];
     if (!step) throw new Error(`알 수 없는 수집 단계: ${name} (가능: ${Object.keys(STEPS).join(', ')})`);
     console.log(`… ${name}`);
-    for (const line of await step()) console.log(`  ${line}`);
+    for (const line of await step(ctx)) console.log(`  ${line}`);
   }
 });

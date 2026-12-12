@@ -1,4 +1,4 @@
-// 어린이보호구역 정제: 표준데이터 전국 원본 → 데이터 창 안 → maps/processed/schoolzones.json
+// 어린이보호구역 정제: 표준데이터 전국 원본 → 데이터 창 안 → maps/processed/<지역>/schoolzones.json
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 

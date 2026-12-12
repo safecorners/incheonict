@@ -1,4 +1,4 @@
-// 소방용수시설(소화전·급수탑·저수조·비상소화장치) 정제: 표준데이터 원본 → maps/processed/hydrants.json
+// 소방용수시설(소화전·급수탑·저수조·비상소화장치) 정제: 표준데이터 원본 → maps/processed/<지역>/hydrants.json
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 

@@ -2,7 +2,7 @@
 // - 좌표: 로컬 평면(m)을 0.1 m 정수로 양자화한 뒤, 앞 점과의 차이만 저장한다. 절대값을 먼저 양자화하므로 오차가 쌓이지 않는다.
 // - 정수 열: zigzag varint 바이트를 base64 문자열 하나로 묶는다.
 // - 문자열 열: 사전(빈도순) + 번호 열. 번호 0은 값 없음.
-import { ORIGIN, toLocal } from './project.js';
+import { getOrigin, toLocal } from './project.js';
 
 export const QUANTUM_M = 0.1;
 export const TEXT_SEP = '|';
@@ -93,7 +93,7 @@ const ADDRESS_TAIL = / (?=[^ ]+$)/; // 마지막 공백에서 나눈다: "인천
 
 // 건물: shape 열에 건물마다 바깥 링 꼭짓점 수 × 2 + (구멍·부분 있음). 복잡한 건물만 구멍 수, 부분 수, 링별 꼭짓점 수를 덧붙인다.
 // 계약 필드 가운데 id(28자리 GIS건물통합식별번호)와 srcIndex는 HTML에 넣지 않는다(정제 JSON에는 있다).
-export function encodeBuildings(buildings, origin = ORIGIN) {
+export function encodeBuildings(buildings, origin = getOrigin()) {
   const shape = [];
   const coords = coordWriter(origin);
   const pnuHead = [];
@@ -142,7 +142,7 @@ export function encodeBuildings(buildings, origin = ORIGIN) {
 
 // 도로: way마다 (노드 수 × 2 + 일방통행), 노드 참조는 앞 참조와의 차이. 처음 나온 노드만 좌표 열에 순서대로 넣는다.
 // 노드 번호는 처음 나온 순서라, 이어진 노드끼리 번호 차이 +1이 대부분이다. OSM id는 HTML에 넣지 않는다.
-export function encodeRoads(roads, nodes, origin = ORIGIN) {
+export function encodeRoads(roads, nodes, origin = getOrigin()) {
   const head = [];
   const refs = [];
   const coords = coordWriter(origin);

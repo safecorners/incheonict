@@ -1,4 +1,4 @@
-// 건물 정제: 브이월드 GIS건물통합정보 인천 SHP(EPSG:5186) → 데이터 창에 든 건물 → maps/processed/buildings.json
+// 건물 정제: 브이월드 GIS건물통합정보 인천 SHP(EPSG:5186) → 데이터 창에 든 건물 → maps/processed/<지역>/buildings.json
 // 파일을 스트리밍으로 읽는다(.shp 청크, .dbf 레코드 단위). 속성 매핑과 높이 채우기 규칙은 SPEC «건물 속성 매핑».
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

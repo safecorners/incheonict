@@ -6,8 +6,12 @@ import {
   roadLabelCandidates, stationLabelCandidates, labelVisibleAt, labelBudget, declutter, estimateLabelWidth,
   MID_ROAD_MAX_DISTANCE_M, MINOR_ROAD_MAX_DISTANCE_M,
 } from '../src/layers/label-data.js';
-import { toLocal, ORIGIN } from '../src/geo/project.js';
+import { toLocal, setOrigin } from '../src/geo/project.js';
 import { projectToView } from '../src/camera-fit.js';
+
+// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
+const ORIGIN = { lon: 126.7317, lat: 37.447 };
+setOrigin(ORIGIN);
 
 // 원점에서 동쪽으로 x_m 떨어진 위경도
 const east = (x_m, north_m = 0) => [ORIGIN.lon + x_m / (111320 * Math.cos((ORIGIN.lat * Math.PI) / 180)), ORIGIN.lat + north_m / 111320];

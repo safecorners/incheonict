@@ -1,4 +1,4 @@
-// OSM Overpass 원본 → maps/processed/{boundary,roads,nodes,water,window}.json
+// OSM Overpass 원본 → maps/processed/<지역>/{boundary,roads,nodes,water,window}.json
 // 순수 변환 함수(build*)와 파일 입출력(processOsm)을 나눈다. 변환 함수는 픽스처로 테스트한다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';

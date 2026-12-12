@@ -67,7 +67,7 @@ describe('buildCredits (잘못된 manifest)', () => {
 describe('prepareData + manifest', () => {
   test('manifest를 넘기면 data-credits 블록이 생긴다', () => {
     const d = {
-      window: { aoiBbox: [0, 0, 1, 1], bbox: [0, 0, 1, 1] }, boundary: {}, water: {},
+      window: { aoiBbox: [0, 0, 1, 1], bbox: [0, 0, 1, 1], origin: { lon: 0.5, lat: 0.5 } }, boundary: {}, water: {},
       roads: { meta: {}, roads: [] }, nodes: { nodes: {} }, hydrants: { meta: {}, hydrants: [] },
       schoolzones: { meta: {}, zones: [] }, stations: { meta: {}, stations: [] }, buildings: { meta: {}, buildings: [] },
       manifest,

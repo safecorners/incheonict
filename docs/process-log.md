@@ -567,3 +567,33 @@
 3. **깨진 글자 «(글자 깨짐)» 표시**: 사용자가 지금 방식대로 두기로 했다. 지도 서비스(네이버·구글) 검색으로 글자를 메우는 안은 검토 후 쓰지 않는다. 근거: 원래 글자를 되살리는 게 아니라 추정이고(SPEC Never «지어내지 않는다»), 데이터 소스 표에 없는 출처이며, 지도 콘텐츠 재배포는 약관 문제가 있다. 출처 DB가 고쳐지면 재수집 때 자동 반영된다.
 
 → V1 종료. 다음은 V2 delta spec.
+
+---
+
+# V2: 인천 내륙 3D 지도 — three.js 성능 탐험
+
+계획: [tasks/plan.md](../tasks/plan.md), 작업 목록: [tasks/todo.md](../tasks/todo.md), 스펙: [SPEC-incheon-perf.md](../SPEC-incheon-perf.md)
+
+## Phase 1: 걷는 뼈대 (남동구 데이터로)
+
+### Task 1: 지역 설정과 지역별 정제 폴더 (2026-12-12)
+
+- **지역 설정**: `regions/namdong.json`에 V1 코드에 박혀 있던 값을 모았다.
+  - AOI(`within` 인천광역시 admin 4, `include` 남동구 admin 6, `exclude` 없음), 버퍼 2,000 m, 투영 원점, 첫 화면 초점, 출력 이름
+  - `scripts/lib/region.mjs`가 설정을 읽고 `--region <id>`를 해석한다. 정제 결과는 `maps/processed/<id>/`, 출력은 `dist/<output>`이다.
+  - **기본 지역은 아직 `namdong`이다.** SPEC은 기본값을 인천 내륙으로 정했지만 `regions/incheon.json`은 Task 5에서 생긴다. 그때 기본값을 바꾼다.
+- **투영 원점**: `src/geo/project.js`의 고정 상수 `ORIGIN`을 없앴다.
+  - 원점은 지역 설정 → `window.json`의 `origin` → `data-window` 블록으로 간다. 앱은 다른 좌표 변환보다 먼저 `setOrigin(window.origin)`을 부른다.
+  - 원점을 정하지 않고 `toLocal`·`fromLocal`을 부르면 오류가 난다. 남동구 값이 조용히 쓰이는 일을 막기 위해서다.
+  - 남동구 `window.json`에는 `origin`을 손으로 한 번 더했다(값은 V1 상수 그대로). 다음 OSM 수집부터는 `collect-osm.mjs`가 지역 설정에서 써 넣는다.
+- **OSM 수집기**: 경계 쿼리 속 구 이름, 버퍼, 초점을 지역 설정에서 받는다. 남동구로 만든 쿼리는 V1 원본 쿼리와 글자까지 같다(테스트). 그래서 원본 캐시 해시 `boundary-7f7ace4da8`을 그대로 쓴다.
+- **정제 폴더 이동**: V1 정제 결과를 `git mv`로 `maps/processed/namdong/`에 옮겼다. gitignore 대상인 `buildings.json`은 그냥 옮기고, gitignore 규칙을 `maps/processed/*/buildings.json`으로 넓혔다.
+  - 문제: 정제 결과 계약 테스트들은 파일이 없으면 «정제 결과 없음»으로 **조용히 건너뛴다**. 경로만 옮기면 테스트 수는 그대로 통과로 보이면서 실제로는 건너뛴다. 테스트 경로를 모두 `namdong/`으로 바꾸고 건너뜀 0건을 확인했다.
+- **V1 재생성 비교**: `node scripts/process.mjs --region namdong` 결과를 옮기기 전 V1 파일과 비교했다(`scripts/compare-processed.mjs`, `"generatedAt"` 값만 빼고 바이트 비교).
+  - boundary 9,176 B, buildings 46,530,771 B, hydrants 1,742,807 B, nodes 2,232,423 B, roads 2,446,010 B, schoolzones 119,343 B, stations 10,551 B, water 159,863 B, window 511 B
+  - **9개 파일 모두 같다.** 정제 2.9초.
+  - 정제가 manifest에 남긴 `processedAt` 갱신과 process-log 자동 절은 내용 변화가 없어 되돌렸다.
+- **빌드 비교**: `node scripts/build.mjs --region namdong` → `dist/namdong-map.html` 8.27 MiB, `verify.mjs` 통과.
+  - V1 HTML과 데이터 블록을 비교하면 `data-window`만 다르다(`origin` 추가, 319 → 358 B). 건물·도로 압축 블록은 같은 원점으로 인코딩되어 `generatedAt`을 빼면 같다.
+  - 브라우저(localhost): 레이어 패널 개수 도로 15,117, 소화전·급수탑 5,144, 소방서·안전센터 26, 어린이보호구역 369, 건물 106,535로 V1과 같다. 콘솔 0건.
+- 테스트: 266 → 288개, 모두 통과, 건너뜀 0.

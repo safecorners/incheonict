@@ -1,8 +1,8 @@
-// 남동구 소방 3D 지도 앱 진입점. build.mjs가 이 파일과 로컬 import를 한 모듈로 묶어 HTML에 넣는다.
+// 소방 3D 지도 앱 진입점(지역은 빌드가 넣은 data-window가 정한다). build.mjs가 이 파일과 로컬 import를 한 모듈로 묶어 HTML에 넣는다.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { toLocal } from './geo/project.js';
+import { toLocal, setOrigin } from './geo/project.js';
 import { createBaseLayers } from './layers/base.js';
 import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
@@ -20,13 +20,17 @@ import { runPerf, PERF_TARGET_FPS } from './perf.js';
 
 const readData = (id) => JSON.parse(document.getElementById(id).textContent);
 
+// 투영 원점은 지역 설정에서 온다(regions/<지역>.json → window.json → data-window). 다른 좌표 변환보다 먼저 정한다.
+const windowData = readData('data-window');
+setOrigin(windowData.origin);
+
 // 도로·노드는 압축 형식(src/geo/codec.js)으로 들어 있다.
 const roadsPayload = readData('data-roads');
 const roadNet = decodeRoads(roadsPayload);
 const buildingsPayload = readData('data-buildings');
 
 const data = {
-  window: readData('data-window'),
+  window: windowData,
   boundary: readData('data-boundary'),
   water: readData('data-water'),
   roads: { meta: roadsPayload.meta, roads: roadNet.roads },

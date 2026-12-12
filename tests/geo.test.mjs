@@ -1,9 +1,13 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ORIGIN, toLocal, fromLocal, normalizeLonLat } from '../src/geo/project.js';
+import { setOrigin, toLocal, fromLocal, normalizeLonLat } from '../src/geo/project.js';
 import { tmForward, tmInverse, EPSG5186, epsg5186ToWgs84, wgs84ToEpsg5186 } from '../src/geo/tm.js';
 import { pointInRing, pointInPolygon, pointInGeometry, bboxOf, bufferBbox } from '../src/geo/polygon.js';
+
+// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
+const ORIGIN = { lon: 126.7317, lat: 37.447 };
+setOrigin(ORIGIN);
 
 // 두 [lon, lat] 사이 거리(m). 로컬 평면 근사로 충분하다(수 m 이하 비교용).
 function groundDistance_m(a, b) {
@@ -13,6 +17,18 @@ function groundDistance_m(a, b) {
 }
 
 describe('project: 로컬 평면 투영', () => {
+  test('원점을 정하기 전에는 toLocal·fromLocal이 실패한다 (남동구 고정 원점 없음)', async () => {
+    const fresh = await import('../src/geo/project.js?no-origin');
+    assert.throws(() => fresh.toLocal([126.7, 37.4]), /투영 원점/);
+    assert.throws(() => fresh.fromLocal([0, 0]), /투영 원점/);
+  });
+
+  test('setOrigin은 숫자가 아닌 원점을 거부한다', async () => {
+    const fresh = await import('../src/geo/project.js?bad-origin');
+    assert.throws(() => fresh.setOrigin({ lon: '126.7', lat: 37.4 }), /투영 원점/);
+    assert.throws(() => fresh.setOrigin(undefined), /투영 원점/);
+  });
+
   test('ORIGIN은 (0, 0)으로 간다', () => {
     const [x, z] = toLocal([ORIGIN.lon, ORIGIN.lat]);
     assert.ok(x === 0 && z === 0, `${x}, ${z}`); // -0도 0으로 본다

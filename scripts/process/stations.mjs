@@ -1,4 +1,4 @@
-// 소방서·119안전센터 정제: stations(소방청 좌표, 2018 등록) + centers(인천 배치 차량, 2026) → maps/processed/stations.json
+// 소방서·119안전센터 정제: stations(소방청 좌표, 2018 등록) + centers(인천 배치 차량, 2026) → maps/processed/<지역>/stations.json
 // 두 데이터는 센터 이름으로 결합하고, 이름이 바뀐 센터는 주소로 결합한다. 좌표 필드 이름은 믿지 않고 값의 범위로 판별한다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';

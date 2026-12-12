@@ -2,7 +2,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { roadTier, roadSegments, ringToShapePoints } from '../src/layers/base-data.js';
-import { toLocal, ORIGIN } from '../src/geo/project.js';
+import { toLocal, setOrigin } from '../src/geo/project.js';
+
+// 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
+const ORIGIN = { lon: 126.7317, lat: 37.447 };
+setOrigin(ORIGIN);
 
 describe('roadTier', () => {
   test('간선·보조간선·기타로 나눈다 (_link 포함)', () => {

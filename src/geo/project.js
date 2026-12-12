@@ -1,16 +1,27 @@
-// 남동구 중심 기준 로컬 평면(m) 투영. 스크립트와 앱이 공유한다.
-// 좌표 순서는 항상 [lon, lat]이다.
-export const ORIGIN = { lon: 126.7317, lat: 37.4470 };
+// 지역 원점 기준 로컬 평면(m) 투영. 스크립트와 앱이 공유한다.
+// 좌표 순서는 항상 [lon, lat]이다. 원점은 지역 설정(regions/<id>.json → window.json)에서 받아 setOrigin으로 정한다.
 const R = 6378137;
 const DEG = Math.PI / 180;
 
-export function toLocal([lon, lat], o = ORIGIN) {
+let current = null;
+
+export function setOrigin(o) {
+  if (!Number.isFinite(o?.lon) || !Number.isFinite(o?.lat)) throw new Error(`투영 원점이 올바르지 않습니다: ${JSON.stringify(o)}`);
+  current = { lon: o.lon, lat: o.lat };
+}
+
+export function getOrigin() {
+  if (!current) throw new Error('투영 원점이 정해지지 않았습니다. setOrigin(window.origin)을 먼저 부르세요');
+  return current;
+}
+
+export function toLocal([lon, lat], o = getOrigin()) {
   const x_m = (lon - o.lon) * DEG * R * Math.cos(o.lat * DEG);
   const z_m = -(lat - o.lat) * DEG * R; // three.js: 북쪽 = -z
   return [x_m, z_m];
 }
 
-export function fromLocal([x_m, z_m], o = ORIGIN) {
+export function fromLocal([x_m, z_m], o = getOrigin()) {
   const lon = o.lon + x_m / (DEG * R * Math.cos(o.lat * DEG));
   const lat = o.lat - z_m / (DEG * R);
   return [lon, lat];

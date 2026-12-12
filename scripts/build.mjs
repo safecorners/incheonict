@@ -1,5 +1,5 @@
 // 단일 HTML 빌드: src/index.html 템플릿에 앱 JS(로컬 모듈을 하나로 묶음)와 데이터를 인라인으로 넣는다.
-//   node scripts/build.mjs  →  dist/namdong-map.html
+//   node scripts/build.mjs [--region namdong]  →  dist/<지역 설정 output> (남동구: dist/namdong-map.html)
 // 건물과 도로·노드는 압축 형식(src/geo/codec.js)으로, 나머지는 정제 JSON 그대로 넣는다. 레이어별 예산 표를 출력한다.
 //   node scripts/build.mjs [--min-area 20] [--buffer 500]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -10,6 +10,7 @@ import { ROOT, runMain } from './lib/common.mjs';
 import { MAX_BYTES } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
+import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -115,6 +116,8 @@ const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && 
 export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
   const steps = ['1. 인코딩 압축'];
   let win = d.window;
+  const { origin } = win;
+  if (!origin) throw new Error('window.json에 투영 원점(origin)이 없습니다 (regions/<지역>.json의 origin)');
   let { buildings } = d.buildings;
   let { hydrants } = d.hydrants;
   let { zones } = d.schoolzones;
@@ -146,11 +149,11 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
     ['data-window', win],
     ['data-boundary', d.boundary],
     ['data-water', d.water],
-    ['data-roads', { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes) }],
+    ['data-roads', { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes, origin) }],
     ['data-hydrants', { ...d.hydrants, hydrants }],
     ['data-schoolzones', { ...d.schoolzones, zones }],
     ['data-stations', { ...d.stations, stations }],
-    ['data-buildings', { meta: bMeta, ...encodeBuildings(buildings) }],
+    ['data-buildings', { meta: bMeta, ...encodeBuildings(buildings, origin) }],
   ];
   if (d.manifest) blocks.push(['data-credits', buildCredits(d.manifest)]);
   return { blocks, report: { steps } };
@@ -171,23 +174,26 @@ export function budgetLines(sizes, max) {
 }
 
 export function parseBuildArgs(args) {
-  const opts = {};
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--min-area') opts.minArea_m2 = Number(args[++i]);
-    else if (args[i] === '--buffer') opts.buffer_m = Number(args[++i]);
-    else throw new Error(`알 수 없는 옵션: ${args[i]} (가능: --min-area <m²>, --buffer <m>)`);
+  const { region, rest } = parseRegionArgs(args);
+  const opts = { region };
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--min-area') opts.minArea_m2 = Number(rest[++i]);
+    else if (rest[i] === '--buffer') opts.buffer_m = Number(rest[++i]);
+    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>)`);
   }
   return opts;
 }
 
 async function build(args) {
   const opts = parseBuildArgs(args);
+  const region = await loadRegion(opts.region);
+  const dir = processedDir(region);
   const template = await readFile(join(ROOT, 'src', 'index.html'), 'utf8');
   const app = await bundleModules(join(ROOT, 'src', 'app.js'));
   const processed = {};
   for (const [key, name] of Object.entries(PROCESSED_FILES)) {
-    const path = join(ROOT, 'maps', 'processed', name);
-    if (!existsSync(path)) throw new Error(`정제 데이터가 없습니다: maps/processed/${name} (node scripts/process.mjs 먼저 실행)`);
+    const path = join(dir, name);
+    if (!existsSync(path)) throw new Error(`정제 데이터가 없습니다: ${relative(ROOT, path)} (node scripts/process.mjs --region ${region.id} 먼저 실행)`);
     processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
   processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
@@ -201,7 +207,7 @@ async function build(args) {
   const html = template
     .replace('<!-- @DATA -->', () => scripts.join('\n'))
     .replace('<!-- @APP -->', () => appScript);
-  const outPath = join(ROOT, 'dist', 'namdong-map.html');
+  const outPath = outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
 
