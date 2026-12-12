@@ -30,9 +30,25 @@ export function rotateSpeedFor(duration_s) {
   return 60 / duration_s;
 }
 
-// 측정 실행: warmup_ms 기다린 뒤 자동 회전을 켜고 duration_s 동안 rAF 시각을 모은다.
+// rAF 시각 간격의 중앙값. 멈춰 있는 동안 재면 vsync 켬일 때 화면 주사율 주기가 된다(60 Hz ≈ 16.7 ms, 120 Hz ≈ 8.3 ms).
+export function medianInterval(times) {
+  const dt = [];
+  for (let i = 1; i < times.length; i++) dt.push(times[i] - times[i - 1]);
+  if (!dt.length) return null;
+  dt.sort((a, b) => a - b);
+  const mid = Math.floor(dt.length / 2);
+  return dt.length % 2 ? dt[mid] : (dt[mid - 1] + dt[mid]) / 2;
+}
+
+// 측정 실행: warmup_ms 동안 멈춘 화면의 rAF 간격(idleFrame_ms)을 재고, 자동 회전을 켜 duration_s 동안 rAF 시각을 모은다.
 export function runPerf({ controls, warmup_ms = 1500, duration_s = 10 }) {
   return new Promise((resolve) => {
+    const idle = [];
+    const idleStep = (now) => {
+      idle.push(now);
+      if (now - idle[0] < warmup_ms) requestAnimationFrame(idleStep);
+    };
+    requestAnimationFrame(idleStep);
     setTimeout(() => {
       const prev = { autoRotate: controls.autoRotate, speed: controls.autoRotateSpeed };
       controls.autoRotate = true;
@@ -46,7 +62,7 @@ export function runPerf({ controls, warmup_ms = 1500, duration_s = 10 }) {
         }
         controls.autoRotate = prev.autoRotate;
         controls.autoRotateSpeed = prev.speed;
-        resolve(summarizeFrames(times));
+        resolve({ rotation: summarizeFrames(times), idleFrame_ms: medianInterval(idle) });
       };
       requestAnimationFrame(step);
     }, warmup_ms);

@@ -56,6 +56,8 @@ export function chromeArgs({ userDataDir, vsync }) {
     '--remote-debugging-port=0',
     '--no-first-run',
     '--no-default-browser-check',
+    // 주 디스플레이에 띄운다. 화면마다 주사율이 다를 수 있다(측정 줄의 env.display에 남긴다).
+    '--window-position=0,0',
     `--window-size=${VIEWPORT[0]},${VIEWPORT[1] + 160}`,
     '--enable-precise-memory-info',
     // 다른 창에 가려지거나 뒤로 가도 rAF·타이머를 늦추지 않는다
@@ -80,7 +82,7 @@ export function resultLine({ perf, url, condition, build, flags, run, env, conso
     build,
     techniques: flags ? flags.split(',').map((s) => s.trim()).filter(Boolean) : [],
     condition,
-    env: { ...env, webglRenderer: perf.webgl?.renderer ?? null, webglVendor: perf.webgl?.vendor ?? null },
+    env: { ...env, webglRenderer: perf.webgl?.renderer ?? null, webglVendor: perf.webgl?.vendor ?? null, display: perf.display ?? null },
     run,
     rotation: perf.rotation,
     loading: perf.loading,
@@ -169,7 +171,7 @@ async function main(args) {
     const { rotation: r, loading: l } = line;
     console.log(`#${run} ${line.condition.load}${line.condition.throttle ? ` ${line.condition.throttle.preset}` : ''} vsync ${o.vsync}: `
       + `stage-1 ${fmt(l.stages['stage-1'], 0)} ms, 마지막 블록 ${fmt(l.lastBlock_ms, 0)} ms, ready ${fmt(l.stages.ready, 0)} ms · `
-      + `회전 평균 ${fmt(r.avg_ms, 2)} ms (${fmt(r.avgFps)} fps), p95 ${fmt(r.p95_ms, 2)} ms, 최대 ${fmt(r.max_ms, 1)} ms, 50 ms 초과 ${r.slowFrames} · 콘솔 오류 ${line.consoleErrors}`);
+      + `유휴 프레임 ${fmt(line.env.display?.idleFrame_ms, 2)} ms · 회전 평균 ${fmt(r.avg_ms, 2)} ms (${fmt(r.avgFps)} fps), p95 ${fmt(r.p95_ms, 2)} ms, 최대 ${fmt(r.max_ms, 1)} ms, 50 ms 초과 ${r.slowFrames} · 콘솔 오류 ${line.consoleErrors}`);
   }
   if (o.repeat > 1) {
     await appendFile(o.out, `${JSON.stringify(medianLine(lines))}\n`);

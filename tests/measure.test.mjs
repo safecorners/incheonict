@@ -48,7 +48,7 @@ describe('THROTTLE (Chrome DevTools 프리셋 실제 값)', () => {
 describe('chromeArgs', () => {
   test('임시 프로필, 디버깅 포트, 정밀 힙, 가려진 창도 멈추지 않게', () => {
     const a = chromeArgs({ userDataDir: '/tmp/p', vsync: 'on' });
-    for (const f of ['--user-data-dir=/tmp/p', '--remote-debugging-port=0', '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']) assert.ok(a.includes(f), f);
+    for (const f of ['--window-position=0,0', '--user-data-dir=/tmp/p', '--remote-debugging-port=0', '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']) assert.ok(a.includes(f), f);
     assert.ok(!a.includes('--disable-gpu-vsync'));
   });
 
@@ -82,6 +82,7 @@ describe('resultLine', () => {
     renderer: { calls: 14, triangles: 2, geometries: 3, textures: 0 },
     gpuBytes: 1234,
     webgl: { renderer: 'ANGLE (Apple, M3 Pro)', vendor: 'Google Inc. (Apple)' },
+    display: { screen: [1512, 982], availLeft: 0, idleFrame_ms: 8.33 },
   };
   const line = resultLine({
     perf, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'),
@@ -101,6 +102,10 @@ describe('resultLine', () => {
     assert.equal(line.condition.load, 'file');
     assert.equal(line.build.commit, 'abc123');
     assert.deepEqual(line.techniques, []);
+  });
+
+  test('측정 창이 뜬 디스플레이와 유휴 프레임 간격(주사율)을 남긴다', () => {
+    assert.deepEqual(line.env.display, { screen: [1512, 982], availLeft: 0, idleFrame_ms: 8.33 });
   });
 
   test('JSON 한 줄로 직렬화된다', () => {

@@ -264,7 +264,7 @@ if (window.location.hash === '#perf') {
     if (!box.checked) box.click();
   }
   card.show({ kind: '성능 측정 (#perf)', title: '측정 중… (10초 자동 회전)', rows: [] }, { pin: true });
-  runPerf({ controls }).then((r) => {
+  runPerf({ controls }).then(({ rotation: r, idleFrame_ms }) => {
     const info = renderer.info.render;
     const fmt = (v, d = 1) => v.toFixed(d);
     const gl = renderer.getContext();
@@ -285,6 +285,8 @@ if (window.location.hash === '#perf') {
       renderer: { calls: info.calls, triangles: info.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures },
       gpuBytes: gpuBufferBytes(objects),
       webgl: dbg ? { renderer: gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL), vendor: gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) } : null,
+      // 측정 창이 뜬 디스플레이. 여러 화면에서 주사율이 다르면(60/120 Hz) vsync 켬 수치가 달라진다.
+      display: { screen: [screen.width, screen.height], availLeft: screen.availLeft, idleFrame_ms },
       pixelRatio: renderer.getPixelRatio(),
       viewport: [container.clientWidth, container.clientHeight],
       layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),

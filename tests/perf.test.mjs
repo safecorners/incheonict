@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes } from '../src/perf.js';
+import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval } from '../src/perf.js';
 
 describe('summarizeFrames (rAF 시각 → 통계)', () => {
   test('고른 16.67 ms 간격이면 평균 60 fps, p95·최대도 16.67 ms', () => {
@@ -103,5 +103,15 @@ describe('gpuBufferBytes (앱이 만든 버퍼 크기 합, 추정)', () => {
       { name: 'group' },
     ];
     assert.equal(gpuBufferBytes(objects), 40 + 20 + 12 + 32 + 64 + 12);
+  });
+});
+
+describe('medianInterval (유휴 rAF 간격 → 화면 주사율 추정)', () => {
+  test('rAF 시각 간격의 중앙값', () => {
+    assert.equal(medianInterval([0, 8.3, 16.7, 25, 60]), 8.35);
+  });
+
+  test('간격이 없으면 null', () => {
+    assert.equal(medianInterval([1]), null);
   });
 });
