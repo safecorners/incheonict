@@ -20,7 +20,7 @@
 <!-- three.module.js가 three.core.js를 import해서, 미리 받지 않으면 둘째 파일 요청이 첫째 파일을 받은 뒤로 밀린다 -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
-<meta name="build" content="{&quot;commit&quot;:&quot;64c6cb6651534b900ad5db5926e16fe112eb6521&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;namdong&quot;}">
+<meta name="build" content="{&quot;commit&quot;:&quot;554eeeb55fff128f3d990cbf483305d0367e5e20&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;namdong&quot;}">
 <script>// 데이터 블록 도착 신호. 빌드가 블록마다 바로 뒤에 classic 스크립트 `__feed.push(id)`를 붙인다.
 // 이 파일은 빌드가 `export`를 떼고 부트스트랩(classic 스크립트)에 그대로 넣으므로 import 없이 쓴다.
 // expect: { 블록 id: 바이트 } — 빌드가 넣은 블록과 그 크기. 진행률은 받은 블록 바이트 / 합이다.
@@ -29,6 +29,7 @@ function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
   const order = [];
   const waiters = new Map();
   let received = 0;
+  let failure = null;
 
   const check = (id) => {
     if (!(id in expect)) throw new Error(`예상하지 않은 데이터 블록: ${id}`);
@@ -42,19 +43,27 @@ function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
       received += expect[id];
       mark(`block:${id}`);
       onProgress(total ? received / total : 1);
-      for (const resolve of waiters.get(id) ?? []) resolve();
+      for (const { resolve } of waiters.get(id) ?? []) resolve();
       waiters.delete(id);
     },
     wait(id) {
       check(id);
       if (order.includes(id)) return Promise.resolve();
-      return new Promise((resolve) => {
+      if (failure) return Promise.reject(failure);
+      return new Promise((resolve, reject) => {
         if (!waiters.has(id)) waiters.set(id, []);
-        waiters.get(id).push(resolve);
+        waiters.get(id).push({ resolve, reject });
       });
+    },
+    // 더 오지 않을 블록(문서가 끝남)을 기다리는 쪽을 모두 거부한다. 이미 온 블록은 그대로 읽힌다.
+    fail(error) {
+      failure = error;
+      for (const list of waiters.values()) for (const { reject } of list) reject(error);
+      waiters.clear();
     },
     has: (id) => order.includes(id),
     arrived: () => [...order],
+    missing: () => Object.keys(expect).filter((id) => !order.includes(id)),
     progress: () => (total ? received / total : 1),
   };
 }
@@ -65,9 +74,20 @@ function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
 // 0단계(모눈종이·제목·로딩 %)는 HTML/CSS로 이미 그려진다. 여기서는 진행률을 적고 단계 표시(performance.mark)를 남긴다.
 (function () {
   const mark = (name) => performance.mark(name);
-  const showProgress = (p) => {
+  const setProgressText = (text) => {
     const el = document.getElementById('progress');
-    if (el) el.textContent = `${Math.floor(p * 100)}%`;
+    if (el) el.textContent = text;
+  };
+  // 한 번 실패하면 그 문구를 남긴다. 뒤이어 오는 도착 신호가 %로 덮어쓰면 실패가 보이지 않는다.
+  let failed = false;
+  const showProgress = (p) => {
+    if (!failed) setProgressText(`${Math.floor(p * 100)}%`);
+  };
+  const fail = (error) => {
+    console.error(error);
+    if (failed) return;
+    failed = true;
+    setProgressText('불러오기 실패');
   };
   // 50 ms 넘는 메인 스레드 작업(Long Tasks). 문서 맨 앞에서 관측을 시작한다. 지원하지 않으면 null.
   let longTasks = null;
@@ -82,18 +102,23 @@ function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
   window.__boot = {
     longTasks,
     init(expect) {
-      window.__feed = createFeed({ expect, mark, onProgress: showProgress });
+      const feed = createFeed({ expect, mark, onProgress: showProgress });
+      window.__feed = feed;
+      // 문서 파싱이 끝났는데 안 온 블록이 있으면(전송이 중간에 끊김) 그 블록을 기다리는 앱을 거부하고 실패를 보인다.
+      document.addEventListener('DOMContentLoaded', () => {
+        const missing = feed.missing();
+        if (!missing.length) return;
+        const error = new Error(`데이터가 끝까지 오지 않았습니다: ${missing.join(', ')}`);
+        feed.fail(error);
+        fail(error);
+      });
     },
     // #app-src 바로 뒤에서 부른다. 그 앞의 0단계 화면은 이미 문서에 들어와 있다.
     start() {
       mark('stage-0');
       const src = document.getElementById('app-src').textContent;
       const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
-      import(url).catch((e) => {
-        console.error(e);
-        const el = document.getElementById('progress');
-        if (el) el.textContent = '불러오기 실패';
-      });
+      import(url).catch(fail);
     },
   };
 })();
