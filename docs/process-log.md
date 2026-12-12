@@ -1180,3 +1180,30 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - 본 빌드(http): 시설 수 9,414 / 53 / 531이 그대로다. 소방서 카드(소속·전화·차량 대수·위치 출처)와 소화전 카드(보호틀 있음, 설치연도, 출수압력, 시설번호)에 속성이 그대로 나온다. 패널 링크는 `variants/incheon-map-codec-json.html`이다.
   - JSON 변형(`file://`, headless Chrome 한 번): `codec` 끔, 397조각 모두 워커, 건물 214,581, 시설 수 같음, 링크 `../incheon-map.html`, 콘솔 오류 0건. 변형도 verify를 통과한다.
   - 97 MiB 변형은 앱 안 브라우저에 띄우지 않았다.
+
+### M3 준비: 측정 목록과 `--plan` (2026-12-13)
+
+- **측정 목록** `docs/perf/runs-phase3.json`: 빌드 4개(main, codec-json, chunk-500, chunk-2000), 실행 24개, `results.jsonl`에 93줄이 늘어난다. 실행마다 `for`로 todo의 (M3) 항목을 적었다.
+  - 로딩: `file`과 Fast 4G에서 각각 기본 / `worker=off` / `stream=off` / codec-json을 잰다. `file`에서는 조각 500 m·2000 m도 잰다.
+  - 프레임(vsync 해제, 첫 화면과 2 km 시점): 기본 / `merge` / `lod=off` / `lodShape=roof` / 조각 500 m·2000 m.
+  - `naive`는 첫 화면만, 맨 뒤에 돈다.
+  - 반복은 3회다. 스크린샷 실행만 1회.
+- **`measure.mjs --plan`**:
+  - 빌드마다 `build.mjs --out dist/measure/<이름>.html`로 만든다. 모든 측정 빌드가 같은 소스 커밋인지, dirty가 아닌지 확인한다(`--allow-dirty`로만 넘어간다).
+  - 실행마다 Chrome 하나를 띄웠다 닫는다(기존 `measureOnce`).
+  - `--dry-run`은 목록만 출력한다. `--only`, `--skip-builds`는 일부를 다시 잴 때 쓴다.
+  - 줄마다 `plan {file, run}`을 남긴다.
+  - 목록을 미리 검사한다: 실행 이름 겹침, 목록에 없는 빌드, 모르는 키, 앱이 모르는 플래그(`codec`처럼 빌드가 정하는 기법 포함), `file` 실행에 건 스로틀. 오타 때문에 조건이 조용히 빠지지 않게 하려는 것이다.
+- **gzip 서버**(`serve.mjs --gzip`, `--plan`의 network 실행):
+  - Pages는 HTML을 gzip으로 보낸다. 그런데 로컬 서버는 압축하지 않아서, Fast 4G 로컬 측정이 Pages보다 2배 넘게 받았다(본 빌드 14.19 MiB vs gzip 약 6.8 MiB).
+  - `Accept-Encoding: gzip`이면 gzip 6으로 보낸다. 압축은 서버를 시작할 때 미리 해 둔다.
+  - 고치는 중 `--rate 512`를 포트 없이 주면 512를 포트로 읽는 문제를 테스트로 찾아 고쳤다.
+- **단계 스크린샷**: `screens` 실행은 100 ms마다 단계 표시를 보고, 새 표시가 생기면 찍는다. 줄에 표시 시각(`mark_ms`)과 찍은 시각(`shot_ms`)을 함께 남긴다. 찍는 동안 로딩이 늦어지므로 이 실행은 시간 비교에 쓰지 않는다.
+- **로딩 CPU 시간**(`loading.cpu_ms`): Task 16의 «파싱·디코딩 시간»을 재기 위해 넣었다.
+  - `mainParse`: 메인 스레드 블록 `JSON.parse`.
+  - `mainDecode`: 도로·시설 디코딩.
+  - `chunkParse` / `chunkPrepare`: 조각 파싱 / 형상 준비. 워커에서 했으면 워커 CPU 시간이다. 메인 스레드를 막은 시간이 아니고, 메인 스레드에 미친 영향은 긴 작업 수와 단계 시각으로 본다.
+- **확인(측정값 아님)**:
+  - `--plan --only screens-4g`를 연기 시험으로 한 번 돌렸다(출력은 scratchpad). 측정 빌드 → gzip 서버 → Fast 4G → 단계 스크린샷 6장 → `plan`·`screens`·`cpu_ms`가 든 줄 1줄(예상 1)까지 이어졌다. 콘솔 오류 0건이다.
+  - 스크린샷: 단계 3은 «데이터 받는 중 20%»에 가운데 조각 와이어만 보이고, 단계 4는 모든 레이어가 보인다.
+  - 이 실행의 숫자와 스크린샷은 기록하지 않았다(지웠다). M3에서 다시 찍는다.
