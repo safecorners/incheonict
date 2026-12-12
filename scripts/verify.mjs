@@ -56,6 +56,19 @@ function requestedUrls(html) {
   return urls;
 }
 
+// modulepreload는 importmap의 three와 같은 버전이어야 한다. 버전을 올리며 한쪽만 바꾸면
+// 쓰지 않을 파일을 미리 받느라 대역만 쓰고 실제 모듈은 늦게 받는다.
+function preloadProblems(html) {
+  const map = /<script\b[^>]*type\s*=\s*["']importmap["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  const want = map && /three@[^/]+/.exec(JSON.parse(map[1]).imports?.three ?? '')?.[0];
+  const problems = [];
+  for (const m of html.matchAll(/<link\b[^>]*\brel\s*=\s*["']?modulepreload["']?[^>]*>/gi)) {
+    const got = /three@[^/"'\s>]+/.exec(m[0])?.[0];
+    if (got && got !== want) problems.push(`modulepreload의 ${got}가 importmap의 ${want ?? '(three 없음)'}와 다릅니다`);
+  }
+  return problems;
+}
+
 export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {}) {
   const problems = [];
   const total = Buffer.byteLength(html);
@@ -68,6 +81,8 @@ export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {
   // 아티팩트 CSP는 jsdelivr 가운데 /npm/ 경로만 스크립트·스타일·폰트로 허용한다.
   const offPath = urls.filter((u) => u.host === 'cdn.jsdelivr.net' && !u.path.startsWith('/npm/'));
   if (offPath.length) problems.push(`jsdelivr는 /npm/ 경로만 쓸 수 있습니다: ${[...new Set(offPath.map((u) => u.path))].join(', ')}`);
+
+  problems.push(...preloadProblems(html));
 
   if (/\bfetch\(\s*["'`](?:https?:)?\/\//.test(html)) problems.push('외부 URL로 가는 fetch( 호출이 있습니다');
   const broken = (html.match(/\uFFFD/g) ?? []).length;

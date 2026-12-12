@@ -21,6 +21,16 @@ ${head}</head><body>
 ${body}</body></html>`;
 
 describe('verifyHtml', () => {
+  test('modulepreload가 importmap과 다른 three 버전을 가리키면 실패한다', () => {
+    const html = page({ head: '<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.core.js">' });
+    assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('modulepreload') && p.includes('three@0.186.0')));
+  });
+
+  test('importmap과 같은 three 버전의 modulepreload는 통과한다', () => {
+    const html = page({ head: '<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">' });
+    assert.deepEqual(verifyHtml(html, { env: {} }).problems.filter((p) => p.includes('modulepreload')), []);
+  });
+
   test('데이터 블록이 가벼운 순서(경계 → 수계 → 도로 → 시설 → 건물)가 아니면 실패한다', () => {
     const html = page().replace(
       /(<script type="application\/json" id="data-water">[\s\S]*?push\("data-water"\)<\/script>)\n(<script type="application\/json" id="data-roads">[\s\S]*?push\("data-roads"\)<\/script>)/,

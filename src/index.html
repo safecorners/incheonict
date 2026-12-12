@@ -16,6 +16,9 @@
   }
 }
 </script>
+<!-- three.module.js가 three.core.js를 import해서, 미리 받지 않으면 둘째 파일 요청이 첫째 파일을 받은 뒤로 밀린다 -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
 <!-- @BOOT -->
 <style>
   :root {
