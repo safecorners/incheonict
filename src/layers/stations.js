@@ -2,8 +2,9 @@ import * as THREE from 'three';
 
 import { createMarkers } from './markers.js';
 import { stationCard } from './facility-data.js';
+import { THEME } from '../theme.js';
 
-export const STATION_COLOR = '#d7261e';
+const STATION_COLOR = THEME.scene.facilities.station;
 const SIZE_FACTOR = 2.6;
 
 export function createStationLayer({ stations }) {

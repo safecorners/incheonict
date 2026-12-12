@@ -11,6 +11,7 @@ import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/reg
 import { osmRecordFor } from './process/osm.mjs';
 import { chunkBuildings, chunkBlockId, DEFAULT_CHUNK_M } from './lib/building-chunks.mjs';
 import { toLocal } from '../src/geo/project.js';
+import { THEME, themeCss } from '../src/theme.js';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+((?:async\s+)?function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -189,7 +190,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_
 const LOADER_DIR = join(ROOT, 'src', 'loader');
 
 export function bootScript(expect) {
-  const feed = readFileSync(join(LOADER_DIR, 'feed.js'), 'utf8').replace(/^export function /m, 'function ');
+  const feed = readFileSync(join(LOADER_DIR, 'feed.js'), 'utf8').replace(/^export function /gm, 'function ');
   if (/^export\s/m.test(feed)) throw new Error('src/loader/feed.js: 부트스트랩에 넣을 수 없는 export가 있습니다');
   const boot = readFileSync(join(LOADER_DIR, 'bootstrap.js'), 'utf8');
   return `${feed}\n${boot}\n__boot.init(${JSON.stringify(expect)});\n`;
@@ -230,15 +231,17 @@ function sourceBlock(id, source) {
   return `<script type="text/plain" id="${id}">\n${source}</script>`;
 }
 
-export function assembleHtml(template, { boot, app, worker = null, blocks, build = null }) {
+export function assembleHtml(template, { boot, app, worker = null, blocks, build = null, themeCss = '' }) {
   for (const marker of ['<!-- @BOOT -->', '<!-- @APP -->', '<!-- @DATA -->']) {
     if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
   }
+  if (/<\/style/i.test(themeCss)) throw new Error('테마 CSS에 </style이 있어 스타일 요소를 닫습니다');
+  const themeStyle = themeCss ? `<style id="theme">${themeCss}</style>\n` : '';
   const workerScript = worker === null ? '' : `${sourceBlock('worker-src', worker)}\n`;
   const appScript = `${workerScript}${sourceBlock('app-src', app)}\n<script>__boot.start()</script>`;
   const data = blocks.map(([id, html]) => `${html}${feedSignal(id)}`).join('\n');
   return template
-    .replace('<!-- @BOOT -->', () => `${build ? `<meta name="build" content="${escapeAttr(JSON.stringify(build))}">\n` : ''}<script>${boot}</script>`)
+    .replace('<!-- @BOOT -->', () => `${build ? `<meta name="build" content="${escapeAttr(JSON.stringify(build))}">\n` : ''}${themeStyle}<script>${boot}</script>`)
     .replace('<!-- @APP -->', () => appScript)
     .replace('<!-- @DATA -->', () => data);
 }
@@ -291,7 +294,7 @@ async function build(args) {
   const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
   const boot = bootScript(expect);
   const build = buildMeta(sourceCommit(), region, opts);
-  const html = assembleHtml(template, { boot, app, worker, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
+  const html = assembleHtml(template, { boot, app, worker, blocks: blocks.map(([id], i) => [id, scripts[i]]), build, themeCss: themeCss(THEME) });
   const outPath = opts.out ? resolve(ROOT, opts.out) : opts.variant ? variantOutputPath(region, opts.variant) : outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);

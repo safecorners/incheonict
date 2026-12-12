@@ -2,8 +2,9 @@ import * as THREE from 'three';
 
 import { toLocal } from '../geo/project.js';
 import { schoolzoneCard } from './facility-data.js';
+import { THEME } from '../theme.js';
 
-export const SCHOOLZONE_COLOR = '#e89a00';
+const SCHOOLZONE_COLOR = THEME.scene.facilities.schoolzone;
 const ORDER = { fill: -41, edge: -40 };
 
 export function createSchoolzoneLayer({ zones }) {
@@ -12,12 +13,12 @@ export function createSchoolzoneLayer({ zones }) {
   const flat = (geo) => geo.rotateX(-Math.PI / 2);
   const fill = new THREE.InstancedMesh(
     flat(new THREE.CircleGeometry(1, 48)),
-    new THREE.MeshBasicMaterial({ color: SCHOOLZONE_COLOR, transparent: true, opacity: 0.16, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: SCHOOLZONE_COLOR, transparent: true, ...THEME.materials.schoolzoneFill, depthWrite: false }),
     zones.length,
   );
   const edge = new THREE.InstancedMesh(
     flat(new THREE.RingGeometry(0.975, 1, 64)),
-    new THREE.MeshBasicMaterial({ color: SCHOOLZONE_COLOR, transparent: true, opacity: 0.85, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: SCHOOLZONE_COLOR, transparent: true, ...THEME.materials.schoolzoneLine, depthWrite: false }),
     zones.length,
   );
   fill.renderOrder = ORDER.fill;

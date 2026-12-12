@@ -2,8 +2,9 @@ import * as THREE from 'three';
 
 import { createMarkers } from './markers.js';
 import { hydrantCard } from './facility-data.js';
+import { THEME } from '../theme.js';
 
-export const HYDRANT_COLOR = '#1f5fbf';
+const HYDRANT_COLOR = THEME.scene.facilities.hydrant;
 
 export function createHydrantLayer({ hydrants }) {
   const geometry = new THREE.CylinderGeometry(1, 1, 1.6, 14).translate(0, 0.8, 0);

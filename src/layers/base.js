@@ -5,15 +5,9 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 import { toLocal } from '../geo/project.js';
 import { ROAD_TIERS, roadSegments, ringToShapePoints } from './base-data.js';
+import { THEME } from '../theme.js';
 
-export const COLORS = {
-  ground: '#ffffff',
-  outside: '#f1f2f4',
-  boundary: '#4a4f57',
-  water: '#dbe6ef',
-  waterLine: '#c3d4e3',
-  road: { major: '#9aa0a8', mid: '#b3b7be', minor: '#c9ccd1' },
-};
+const COLORS = THEME.scene.map;
 
 const ROAD_WIDTH_M = { major: 14, mid: 9, minor: 4.5 };
 

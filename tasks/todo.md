@@ -353,13 +353,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** `src/theme.js`에 A안의 색, 재질, 후처리 묶음, 글래스 바탕색을 모은다. 0~3단계 화면을 이 프로젝트의 디자인으로 다듬는다(모눈종이, 제목, 바이트 기준 로딩 %). 단계 4→5 전환을 정리한다. 레퍼런스의 색값·글꼴 조합·레이아웃은 옮기지 않는다.
 
 **Acceptance criteria:**
-- [ ] 색·재질 값이 `theme.js` 밖에 하드코딩되어 있지 않다(검색 테스트).
-- [ ] 로딩 %가 받은·처리한 바이트에서 계산된다(흉내 내는 진행률 없음).
-- [ ] 제목은 클릭을 받지 않고(그 위 드래그로 회전), 링크는 클릭된다.
+- [x] 색·재질 값이 `theme.js` 밖에 하드코딩되어 있지 않다(검색 테스트).
+- [x] 로딩 %가 받은·처리한 바이트에서 계산된다(흉내 내는 진행률 없음).
+- [x] 제목은 클릭을 받지 않고(그 위 드래그로 회전), 링크는 클릭된다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] 단계 0~5 스크린샷 (Pages + Fast 4G)
+- [x] `node --test tests/`
+- [ ] 단계 0~5 스크린샷 (Pages + Fast 4G) — 측정 승인 뒤
 
 **Dependencies:** Task 14
 **Files likely touched:** `src/theme.js`, `src/loader/bootstrap.js`, `src/index.html`, `src/layers/base.js`, `tests/theme.test.mjs`

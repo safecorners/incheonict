@@ -4,9 +4,16 @@
     const el = document.getElementById('progress');
     if (el) el.textContent = text;
   };
+  const setProgressBar = (percent) => {
+    const el = document.getElementById('progress-bar');
+    if (el) el.style.width = `${percent}%`;
+  };
   let failed = false;
-  const showProgress = (p) => {
-    if (!failed) setProgressText(`${Math.floor(p * 100)}%`);
+  const showProgress = (fractions) => {
+    if (failed) return;
+    const { percent, text } = loadingProgress(fractions);
+    setProgressText(text);
+    setProgressBar(percent);
   };
   const fail = (error) => {
     console.error(error);

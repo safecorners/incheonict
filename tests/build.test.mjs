@@ -262,6 +262,16 @@ describe('스트리밍 HTML 조립', () => {
   const rendered = blocks.map(([id, value]) => [id, jsonScript(id, value)]);
   const html = () => assembleHtml(TEMPLATE, { boot: 'window.__x = 1;', app: "import * as THREE from 'three';", blocks: rendered });
 
+  test('테마 CSS는 부트스트랩 앞, 첫 그림 전에 들어간다', () => {
+    const h = assembleHtml(TEMPLATE, { boot: 'window.__x = 1;', app: '', blocks: rendered, themeCss: ':root{--ink:#111111}' });
+    assert.ok(h.indexOf('<style id="theme">:root{--ink:#111111}</style>') >= 0);
+    assert.ok(h.indexOf('<style id="theme">') < h.indexOf('<script>window.__x = 1;'));
+  });
+
+  test('테마 CSS가 스타일 요소를 닫을 수 있으면 실패한다', () => {
+    assert.throws(() => assembleHtml(TEMPLATE, { boot: '', app: '', blocks: rendered, themeCss: ':root{}</style><script>' }), /테마 CSS/);
+  });
+
   test('prepareData는 블록을 가벼운 순서(DATA_BLOCK_ORDER)로 준다', () => {
     const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
     const d = { ...PROCESSED(), manifest };
@@ -325,14 +335,33 @@ describe('bootScript (classic 부트스트랩)', () => {
   function runBoot(expect) {
     const marks = [];
     const progressEl = { textContent: '' };
+    const barEl = { style: { width: '' } };
     const ctx = {
       performance: { mark: (n) => marks.push(n) },
-      document: { getElementById: (id) => (id === 'progress' ? progressEl : null), addEventListener: () => {} },
+      document: { getElementById: (id) => ({ progress: progressEl, 'progress-bar': barEl })[id] ?? null, addEventListener: () => {} },
     };
     ctx.window = ctx;
     vm.runInNewContext(bootScript(expect), ctx);
-    return { ctx, marks, progressEl };
+    return { ctx, marks, progressEl, barEl };
   }
+
+  test('feed.js의 export를 모두 벗겨 classic 스크립트로 넣는다', () => {
+    const boot = bootScript({});
+    assert.doesNotMatch(boot, /^export\s/m);
+    assert.match(boot, /function loadingProgress/);
+  });
+
+  test('로딩 줄 글과 막대 너비를 받은·처리한 바이트로 채운다', () => {
+    const { ctx, progressEl, barEl } = runBoot({ 'data-window': 10, 'data-roads': 30 });
+    ctx.__feed.push('data-window');
+    assert.equal(progressEl.textContent, '데이터 받는 중 12%');
+    assert.equal(barEl.style.width, '12%');
+    ctx.__feed.push('data-roads');
+    ctx.__feed.processed('data-window');
+    ctx.__feed.processed('data-roads');
+    assert.equal(progressEl.textContent, '그리는 중 100%');
+    assert.equal(barEl.style.width, '100%');
+  });
 
   test('export 없는 classic 스크립트로 실행되어 __feed와 __boot를 만든다', async () => {
     const { ctx, marks } = runBoot({ 'data-window': 10, 'data-roads': 30 });
@@ -361,14 +390,6 @@ describe('bootScript (classic 부트스트랩)', () => {
   test('관측할 수 없으면 longTasks는 null', () => {
     const { ctx } = runBoot({ 'data-window': 1 });
     assert.equal(ctx.__boot.longTasks, null);
-  });
-
-  test('도착 신호마다 로딩 %를 받은 바이트 기준으로 적는다', () => {
-    const { ctx, progressEl } = runBoot({ 'data-window': 10, 'data-roads': 30 });
-    ctx.__feed.push('data-window');
-    assert.equal(progressEl.textContent, '25%');
-    ctx.__feed.push('data-roads');
-    assert.equal(progressEl.textContent, '100%');
   });
 
   function runBootFull(expect) {
@@ -415,7 +436,7 @@ describe('bootScript (classic 부트스트랩)', () => {
     const { ctx, progressEl, docListeners } = runBootFull({ 'data-window': 10 });
     ctx.__feed.push('data-window');
     docListeners.DOMContentLoaded();
-    assert.equal(progressEl.textContent, '100%');
+    assert.equal(progressEl.textContent, '그리는 중 50%');
   });
 });
 

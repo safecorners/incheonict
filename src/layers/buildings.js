@@ -5,11 +5,9 @@ import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createWireStage } from './wire-stage.js';
 import { farChunks } from '../techniques/lod.js';
+import { THEME } from '../theme.js';
 
-export const BUILDING_COLOR = '#f5f5f3';
-export const BUILDING_SWATCH = '#b9bec6';
-const WIRE_COLOR = '#7b8594';
-const SELECT_COLOR = '#2b2f36';
+const COLORS = THEME.scene.buildings;
 
 export const triangulate = triangulatorFrom(THREE);
 
@@ -191,8 +189,8 @@ function createChunkPicking(chunks) {
 }
 
 export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, now = () => performance.now() }) {
-  const material = new THREE.MeshLambertMaterial({ color: BUILDING_COLOR, vertexColors: true, flatShading: true });
-  const wireMaterial = new THREE.LineBasicMaterial({ color: WIRE_COLOR });
+  const material = new THREE.MeshLambertMaterial({ color: COLORS.face, vertexColors: true, flatShading: true });
+  const wireMaterial = new THREE.LineBasicMaterial({ color: COLORS.wire });
   const facesSharePositions = meshMode === 'chunk';
   const positionAttributes = new Array(chunkCount).fill(null);
   const positionOf = (k, c) => (positionAttributes[k] ??= new THREE.BufferAttribute(c.positions, 3));
@@ -207,8 +205,8 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     if (!hit || hit.distance < raycaster.near) return;
     intersects.push({ distance: hit.distance, point: new THREE.Vector3(...hit.point), object: group, building: { chunk: hit.chunk, index: hit.building } });
   };
-  const selectFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SELECT_COLOR, transparent: true, opacity: 0.16, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
-  const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: SELECT_COLOR }));
+  const selectFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: COLORS.select, transparent: true, ...THEME.materials.selectFill, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
+  const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.select }));
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
 
   const lod = createChunkLod(material);
@@ -250,7 +248,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   const layer = {
     id: 'buildings',
     label: '건물',
-    color: BUILDING_SWATCH,
+    color: COLORS.swatch,
     object3d: group,
     mode: meshMode,
     built: null,

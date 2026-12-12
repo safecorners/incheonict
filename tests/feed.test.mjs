@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createFeed } from '../src/loader/feed.js';
+import { createFeed, loadingProgress } from '../src/loader/feed.js';
 
 function harness(expect) {
   const marks = [];
@@ -41,20 +41,35 @@ describe('createFeed (데이터 블록 도착 신호)', () => {
     assert.deepEqual(await run(['data-a', 'data-b', 'data-c']), await run(['data-c', 'data-a', 'data-b']));
   });
 
-  test('진행률은 받은 블록 바이트 / 예상 바이트 합이다 (흉내 내지 않는다)', () => {
+  test('진행률은 받은 바이트와 처리한 바이트를 예상 바이트 합으로 나눈 값이다 (흉내 내지 않는다)', () => {
     const { feed, progress } = harness({ 'data-a': 10, 'data-b': 30 });
-    assert.equal(feed.progress(), 0);
+    assert.deepEqual(feed.progress(), { received: 0, processed: 0 });
     feed.push('data-a');
     feed.push('data-b');
-    assert.deepEqual(progress, [0.25, 1]);
+    feed.processed('data-a');
+    feed.processed('data-b');
+    assert.deepEqual(progress, [
+      { received: 0.25, processed: 0 },
+      { received: 1, processed: 0 },
+      { received: 1, processed: 0.25 },
+      { received: 1, processed: 1 },
+    ]);
   });
 
-  test('같은 블록 신호가 두 번 와도 한 번만 센다', () => {
+  test('같은 블록 신호나 처리 알림이 두 번 와도 한 번만 센다', () => {
     const { feed, marks, progress } = harness({ 'data-a': 10, 'data-b': 30 });
     feed.push('data-a');
     feed.push('data-a');
+    feed.processed('data-a');
+    feed.processed('data-a');
     assert.deepEqual(marks, ['block:data-a']);
-    assert.deepEqual(progress, [0.25]);
+    assert.deepEqual(progress, [{ received: 0.25, processed: 0 }, { received: 0.25, processed: 0.25 }]);
+  });
+
+  test('도착하지 않은 블록을 처리했다고 알리면 오류다', () => {
+    const { feed } = harness({ 'data-a': 10 });
+    assert.throws(() => feed.processed('data-a'), /도착하지 않은 블록을 처리: data-a/);
+    assert.throws(() => feed.processed('data-x'), /예상하지 않은 데이터 블록: data-x/);
   });
 
   test('예상 목록에 없는 블록 신호는 오류다 (빌드와 앱이 어긋남)', () => {
@@ -89,5 +104,17 @@ describe('createFeed (데이터 블록 도착 신호)', () => {
     await assert.rejects(pending, /끝까지 오지 않았습니다/);
     await assert.rejects(feed.wait('data-b'), /끝까지 오지 않았습니다/);
     await feed.wait('data-a');
+  });
+});
+
+describe('loadingProgress (로딩 줄 글과 막대)', () => {
+  test('받는 동안은 «데이터 받는 중», 다 받은 뒤는 «그리는 중», 값은 받은·처리한 바이트의 평균', () => {
+    assert.deepEqual(loadingProgress({ received: 0.5, processed: 0.2 }), { percent: 35, text: '데이터 받는 중 35%' });
+    assert.deepEqual(loadingProgress({ received: 1, processed: 0.5 }), { percent: 75, text: '그리는 중 75%' });
+    assert.deepEqual(loadingProgress({ received: 1, processed: 1 }), { percent: 100, text: '그리는 중 100%' });
+  });
+
+  test('100%는 모두 받고 모두 처리했을 때만 (내림)', () => {
+    assert.equal(loadingProgress({ received: 1, processed: 0.999 }).percent, 99);
   });
 });

@@ -21,110 +21,124 @@
 <!-- @BOOT -->
 <style>
   :root {
-    --text: #2b2f36;
-    --muted: #6b7079;
-    --card: #ffffff;
-    --shadow: 0 1px 2px rgba(20, 24, 31, .08), 0 4px 16px rgba(20, 24, 31, .08);
     font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
-    color: var(--text);
-    background: #ffffff;
+    color: var(--ink);
+    background: var(--finish);
   }
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  #map {
-    position: fixed; inset: 0;
-    background-color: #f5f6f2;
+  #map { position: fixed; inset: 0; background-color: var(--finish); }
+  #map::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-color: var(--paper);
     background-image:
-      linear-gradient(rgba(64, 96, 128, .16) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(64, 96, 128, .16) 1px, transparent 1px),
-      linear-gradient(rgba(64, 96, 128, .07) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(64, 96, 128, .07) 1px, transparent 1px);
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-minor) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
     background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    transition: opacity .9s ease-out;
   }
-  #title .loading { margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #map.finished::before { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { #map::before { transition: none; } }
+  #map canvas { display: block; position: relative; }
+  #title { pointer-events: none; }
+  #title a { pointer-events: auto; color: var(--ink-muted); text-underline-offset: 2px; }
+  #title a:hover, #title a:focus-visible { color: var(--ink); }
+  #title .links { margin-top: 4px; font-size: 12px; }
+  #title .loading { margin-top: 8px; font-variant-numeric: tabular-nums; }
   #title .loading[hidden] { display: none; }
-  #map canvas { display: block; }
+  #title .bar { display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--progress-track); overflow: hidden; }
+  #title .bar > span { display: block; height: 100%; width: 0; background: var(--progress-fill); }
   .card {
-    position: fixed; background: var(--card); border-radius: 10px; box-shadow: var(--shadow);
+    position: fixed; background: var(--card); border-radius: 10px; box-shadow: var(--card-shadow);
     padding: 12px 14px; font-size: 13px; line-height: 1.5;
   }
   .card:empty { display: none; }
-  #title { top: 16px; left: 16px; }
+  #left-column {
+    position: fixed; top: 16px; left: 16px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+    max-height: calc(100vh - 32px); pointer-events: none;
+  }
+  #left-column > .card { position: relative; }
+  #left-column > #layers { pointer-events: auto; }
   #title h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-  #title p { margin: 2px 0 0; color: var(--muted); }
-  #layers { top: 88px; left: 16px; min-width: 200px; padding: 10px 12px; }
-  #layers h2, #info .kind { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  #title p { margin: 2px 0 0; color: var(--ink-muted); }
+  #layers { min-width: 200px; padding: 10px 12px; }
+  #layers h2, #info .kind { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); letter-spacing: .02em; }
   #layers ul { list-style: none; margin: 0; padding: 0; }
   #layers li + li { margin-top: 2px; }
   #layers label { display: flex; align-items: center; gap: 8px; padding: 3px 2px; cursor: pointer; border-radius: 6px; }
-  #layers label:hover { background: #f4f5f7; }
-  #layers input { margin: 0; accent-color: #2b2f36; }
+  #layers label:hover { background: var(--hover); }
+  #layers input { margin: 0; accent-color: var(--ink); }
   #layers .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
   #layers .name { flex: 1; }
-  #layers .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #layers .count { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
   #techniques { left: 16px; bottom: 16px; min-width: 200px; max-width: 260px; padding: 10px 12px; }
   #techniques:empty { display: none; }
-  #techniques h2, #techniques legend { margin: 0 0 6px; padding: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  #techniques h2, #techniques legend { margin: 0 0 6px; padding: 0; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); letter-spacing: .02em; }
   #techniques fieldset { border: 0; margin: 0 0 6px; padding: 0; }
   #techniques label { display: flex; align-items: center; gap: 8px; padding: 3px 2px; cursor: pointer; border-radius: 6px; }
-  #techniques label:hover { background: #f4f5f7; }
-  #techniques input { margin: 0; accent-color: #2b2f36; }
+  #techniques label:hover { background: var(--hover); }
+  #techniques input { margin: 0; accent-color: var(--ink); }
   #techniques .name { flex: 1; }
-  #techniques code { font-size: 11px; color: var(--muted); }
-  #techniques .apply { color: var(--muted); }
+  #techniques code { font-size: 11px; color: var(--ink-muted); }
+  #techniques .apply { color: var(--ink-muted); }
   #techniques .slider { display: flex; align-items: center; gap: 8px; padding: 2px 2px 4px 24px; }
   #techniques .slider input { flex: 1; min-width: 0; }
-  #techniques output { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  #techniques output { font-variant-numeric: tabular-nums; color: var(--ink-muted); white-space: nowrap; }
   #techniques .link { display: flex; align-items: baseline; gap: 8px; margin: 4px 2px; }
-  #techniques .notice { margin: 6px 2px 0; color: #9a3412; font-size: 12px; }
+  #techniques .notice { margin: 6px 2px 0; color: var(--warn); font-size: 12px; }
   #info { top: 16px; right: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto; }
   #info[hidden] { display: none; }
-  #info.pinned { outline: 1.5px solid #2b2f36; }
+  #info.pinned { outline: 1.5px solid var(--ink); }
   #info h2 { margin: 0 24px 8px 0; font-size: 15px; font-weight: 700; }
   #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
-  #info dt { color: var(--muted); }
+  #info dt { color: var(--ink-muted); }
   #info dd { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
-  #info .close { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 6px; color: var(--muted); cursor: pointer; border-radius: 6px; }
-  #info .close:hover, #info .close:focus-visible { background: #f1f2f4; color: var(--text); }
+  #info .close { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 6px; color: var(--ink-muted); cursor: pointer; border-radius: 6px; }
+  #info .close:hover, #info .close:focus-visible { background: var(--hover-strong); color: var(--ink); }
   #info { z-index: 2; }
   @media (max-width: 720px) {
     #info { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; max-height: 45vh; }
     #source { font-size: 10.5px; }
   }
-  #source { right: 16px; bottom: 16px; max-width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto; font-size: 11.5px; color: var(--muted); padding: 8px 12px; box-sizing: border-box; }
+  #source { right: 16px; bottom: 16px; max-width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto; font-size: 11.5px; color: var(--ink-muted); padding: 8px 12px; box-sizing: border-box; }
   #source summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; border-radius: 6px; }
   #source summary::-webkit-details-marker { display: none; }
-  #source summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+  #source summary::before { content: "▸"; color: var(--ink-muted); transition: transform .15s; }
   #source details[open] summary::before { transform: rotate(90deg); }
-  #source summary:focus-visible { outline: 2px solid #2b2f36; outline-offset: 2px; }
-  #source .summary-title { font-weight: 600; color: var(--text); white-space: nowrap; }
+  #source summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #source .summary-title { font-weight: 600; color: var(--ink); white-space: nowrap; }
   #source details[open] { width: min(436px, calc(100vw - 56px)); }
   #source ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px; }
   #source .row-head { display: flex; justify-content: space-between; gap: 12px; }
-  #source .data { font-weight: 600; color: var(--text); }
+  #source .data { font-weight: 600; color: var(--ink); }
   #source .date { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #source .note { font-size: 11px; }
-  #source li.excluded .data { color: var(--muted); }
+  #source li.excluded .data { color: var(--ink-muted); }
   #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
   .label {
     position: absolute; left: 0; top: 0; height: 18px; line-height: 18px; text-align: center; white-space: nowrap;
-    will-change: transform; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+    will-change: transform; text-shadow: 0 0 2px var(--label-halo), 0 0 2px var(--label-halo), 0 0 3px var(--label-halo), 0 0 4px var(--label-halo);
   }
   .label[hidden] { display: none; }
-  .label.station { color: #b51d16; font-size: 12.5px; font-weight: 650; }
-  .label.road.major { color: #3d424a; font-size: 12.5px; font-weight: 600; }
-  .label.road.mid { color: #555b64; font-size: 12px; font-weight: 500; }
-  .label.road.minor { color: #6b7079; font-size: 11.5px; font-weight: 500; }
+  .label.station { color: var(--label-station); font-size: 12.5px; font-weight: 650; }
+  .label.road.major { color: var(--label-road-major); font-size: 12.5px; font-weight: 600; }
+  .label.road.mid { color: var(--label-road-mid); font-size: 12px; font-weight: 500; }
+  .label.road.minor { color: var(--label-road-minor); font-size: 11.5px; font-weight: 500; }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="labels" aria-hidden="true"></div>
+<div id="left-column">
 <header id="title" class="card">
   <h1>인천 남동구 소방 3D 지도</h1>
   <p>시설에 마우스를 올리거나 눌러 정보를 봅니다</p>
-  <p class="loading" id="loading" role="status">데이터 받는 중 <span id="progress">0%</span></p>
+  <p class="links"><a href="https://github.com/safecorners/incheonict">소스와 측정 기록</a></p>
+  <p class="loading" id="loading" role="status"><span id="progress">데이터 받는 중 0%</span><span class="bar" aria-hidden="true"><span id="progress-bar"></span></span></p>
 </header>
 <section id="layers" class="card" aria-label="레이어"></section>
+</div>
 <section id="techniques" class="card" aria-label="기법"></section>
 <aside id="info" class="card"></aside>
 <footer id="source" class="card" aria-label="데이터 출처와 기준일"></footer>

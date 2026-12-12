@@ -24,6 +24,7 @@ import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
+import { THEME } from './theme.js';
 
 function readBuildMeta() {
   const content = document.querySelector('meta[name="build"]')?.content;
@@ -67,7 +68,9 @@ const readText = async (id) => {
 const loadCpu = createStopwatch();
 const readData = async (id) => {
   const text = await readText(id);
-  return loadCpu.time('mainParse', () => JSON.parse(text));
+  const value = loadCpu.time('mainParse', () => JSON.parse(text));
+  feed.processed(id);
+  return value;
 };
 const decodeFacility = (block) => loadCpu.time('mainDecode', () => decodeFacilityBlock(block));
 
@@ -108,16 +111,13 @@ const container = document.getElementById('map');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(container.clientWidth, container.clientHeight);
-const PAPER_WHITE = '#ffffff';
-const showGridPaperThroughCanvas = () => renderer.setClearColor(PAPER_WHITE, 0);
-const coverGridPaperWithWhite = () => renderer.setClearColor(PAPER_WHITE, 1);
-showGridPaperThroughCanvas();
+renderer.setClearColor(THEME.scene.finish, 0);
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight('#ffffff', '#e6e8ec', 1.2));
-const sun = new THREE.DirectionalLight('#ffffff', 1.6);
-sun.position.set(-3000, 6000, 2000);
+scene.add(new THREE.HemisphereLight(THEME.scene.lights.sky, THEME.scene.lights.ground, THEME.lights.hemisphereIntensity));
+const sun = new THREE.DirectionalLight(THEME.scene.lights.sun, THEME.lights.sunIntensity);
+sun.position.set(...THEME.lights.sunPosition);
 scene.add(sun);
 
 const boundary = await readData('data-boundary');
@@ -165,7 +165,7 @@ renderer.setAnimationLoop((now) => {
 function createBoundaryAndCoastWire(boundary, water) {
   const wire = new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(wireSegments(boundary, water).positions, 3)),
-    new THREE.LineBasicMaterial({ color: '#56606e' }),
+    new THREE.LineBasicMaterial({ color: THEME.scene.stage1Wire }),
   );
   wire.name = 'stage-1-wire';
   return wire;
@@ -220,7 +220,10 @@ const { chunks: preparedChunks, preparedIn, timing: chunkTiming } = await prepar
   preparer: chunkPreparer,
   prepareOnMain: (text) => prepareChunkText(text, triangulate, { wire: techniques.stream }),
   onFallback: warnFallbackOnce,
-  onPrepared: uploadQueue ? queueWire : undefined,
+  onPrepared: (k, chunk) => {
+    feed.processed(chunkIds[k]);
+    if (uploadQueue) queueWire(k, chunk);
+  },
 });
 chunkPreparer?.close();
 loadCpu.add('chunkParse', chunkTiming.parse_ms);
@@ -233,18 +236,23 @@ for (const layer of facilityLayers) scene.add(layer.object3d);
 await buildingLayer.fill(preparedChunks, { queue: uploadQueue, onFirstFace: markAfterRenderOnce('stage-4') });
 
 const layers = [
-  { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
+  { id: 'roads', label: '도로', color: THEME.scene.map.road.major, object3d: base.roads, count: base.counts.roads },
   ...facilityLayers,
   buildingLayer,
 ];
 const pickable = layers.filter((l) => l.pick);
 
-removeAndDispose(stage1Wire);
-coverGridPaperWithWhite();
+function enterFinishStage() {
+  removeAndDispose(stage1Wire);
+  container.classList.add('finished');
+}
+enterFinishStage();
+await afterNextRender();
+perfMark('stage-5');
 
 const halo = new THREE.Mesh(
   new THREE.RingGeometry(1.35, 1.75, 40).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: '#2b2f36', depthTest: false, transparent: true, opacity: 0.85 }),
+  new THREE.MeshBasicMaterial({ color: THEME.scene.halo, depthTest: false, transparent: true, ...THEME.materials.halo }),
 );
 halo.renderOrder = 10;
 halo.visible = false;

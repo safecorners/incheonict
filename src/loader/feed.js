@@ -3,7 +3,10 @@ export function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
   const order = [];
   const waiters = new Map();
   let received = 0;
+  let processedBytes = 0;
+  const processedIds = new Set();
   let failure = null;
+  const fractions = () => (total ? { received: received / total, processed: processedBytes / total } : { received: 1, processed: 1 });
 
   const check = (id) => {
     if (!(id in expect)) throw new Error(`예상하지 않은 데이터 블록: ${id}`);
@@ -16,7 +19,7 @@ export function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
       order.push(id);
       received += expect[id];
       mark(`block:${id}`);
-      onProgress(total ? received / total : 1);
+      onProgress(fractions());
       for (const { resolve } of waiters.get(id) ?? []) resolve();
       waiters.delete(id);
     },
@@ -34,9 +37,22 @@ export function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
       for (const list of waiters.values()) for (const { reject } of list) reject(error);
       waiters.clear();
     },
+    processed(id) {
+      check(id);
+      if (!order.includes(id)) throw new Error(`도착하지 않은 블록을 처리: ${id}`);
+      if (processedIds.has(id)) return;
+      processedIds.add(id);
+      processedBytes += expect[id];
+      onProgress(fractions());
+    },
     has: (id) => order.includes(id),
     arrived: () => [...order],
     missing: () => Object.keys(expect).filter((id) => !order.includes(id)),
-    progress: () => (total ? received / total : 1),
+    progress: fractions,
   };
+}
+
+export function loadingProgress({ received, processed }) {
+  const percent = Math.floor(((received + processed) / 2) * 100);
+  return { percent, text: `${received < 1 ? '데이터 받는 중' : '그리는 중'} ${percent}%` };
 }
