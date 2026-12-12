@@ -221,12 +221,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 테스트 픽스처는 손으로 만든 작은 SHP/DBF를 쓴다.
 
 **Acceptance criteria:**
-- [ ] 픽스처에서 링, 구멍, 한글 속성, NUL로 채운 빈 필드가 정확히 읽힌다.
-- [ ] 실제 `AL_D010_28_20261209.prj`에서 EPSG:5186 파라미터를 추출한다.
-- [ ] 실제 파일 앞 1,000건을 읽을 때 메모리 증가가 100 MB 미만이다 (측정값을 process-log에 기록).
+- [x] 픽스처에서 링, 구멍, 한글 속성, NUL로 채운 빈 필드가 정확히 읽힌다.
+- [x] 실제 `AL_D010_28_20261209.prj`에서 EPSG:5186 파라미터를 추출한다.
+- [x] 실제 파일 앞 1,000건을 읽을 때 메모리 증가가 100 MB 미만이다 (측정값을 process-log에 기록).
 
 **Verification:**
-- [ ] `node --test tests/shp.test.mjs`
+- [x] `node --test tests/shp.test.mjs`
 
 **Dependencies:** Task 1
 **Files:** `scripts/lib/shp.mjs`, `scripts/lib/dbf.mjs`, `tests/shp.test.mjs`, `tests/fixtures/mini.shp|shx|dbf`
