@@ -1,0 +1,17 @@
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets — 인증키는 환경변수로만 다룬다
+.env
+.env.*
+.claude/settings.local.json
+
+# Node
+node_modules/
+
+# 브이월드 원본: 용량이 크고(수백 MB, GitHub 100 MB 한도 초과) 로그인 다운로드 데이터라 공개 저장소에 올리지 않는다
+maps/raw/manual/vworld-buildings/
+# 위성 타일: 브이월드 약관 확인 전까지 공개 저장소에 올리지 않는다
+maps/raw/vworld/
