@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -34,6 +34,13 @@ describe('buildBuilding', () => {
     assert.equal(building.area_m2, 98.5);
     assert.equal(building.pnu, VALUES.A2);
     assert.equal(building.srcIndex, 7);
+  });
+
+  test('안팎 판정은 결과에 쓰는 반올림한 좌표로 한다', () => {
+    const isRounded7 = (v) => Math.round(v * 1e7) / 1e7 === v;
+    const onlyRoundedPoints = ([lon, lat]) => isRounded7(lon) && isRounded7(lat);
+    const r = buildBuilding(rec(), VALUES, { window: onlyRoundedPoints });
+    assert.equal(r.reason, undefined);
   });
 
   test('외곽선을 WGS84 [lon, lat]로 바꾸고 원본 꼭짓점 순서를 지킨다', () => {
@@ -125,6 +132,29 @@ describe('createBuildingsWriter (결과를 모아 두지 않고 흘려 쓴다)',
     await writer.add({ id: 'x' });
     const bytes = await writer.finish({ count: 1 });
     assert.equal(bytes, Buffer.byteLength(legacyFormat({ count: 1 }, [{ id: 'x' }])));
+  });
+
+  test('abort하면 임시 파일을 지우고 이전 결과 파일을 건드리지 않는다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
+    const outPath = join(dir, 'out.json');
+    await writeFile(outPath, 'previous');
+    const writer = await createBuildingsWriter(outPath);
+    await writer.add({ id: 'x' });
+    await writer.abort();
+    assert.deepEqual(await readdir(dir), ['out.json']);
+    assert.equal(await readFile(outPath, 'utf8'), 'previous');
+  });
+
+  test('finish 전까지는 이전 결과 파일을 그대로 두고 마지막에 한 번에 바꾼다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
+    const outPath = join(dir, 'out.json');
+    await writeFile(outPath, 'previous');
+    const writer = await createBuildingsWriter(outPath);
+    await writer.add({ id: 'x' });
+    assert.equal(await readFile(outPath, 'utf8'), 'previous');
+    await writer.finish({ count: 1 });
+    assert.deepEqual(await readdir(dir), ['out.json']);
+    assert.equal(await readFile(outPath, 'utf8'), legacyFormat({ count: 1 }, [{ id: 'x' }]));
   });
 });
 

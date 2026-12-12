@@ -21,3 +21,5 @@ dist/
 
 # 건물 정제 결과(지역별): 남동구 44 MiB. gitignore된 원본 SHP에서 node scripts/process.mjs --region <지역> buildings로 다시 만든다
 maps/processed/*/buildings.json
+maps/processed/*/buildings.json.body
+maps/processed/*/buildings.json.tmp-*

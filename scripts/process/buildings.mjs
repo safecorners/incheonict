@@ -1,4 +1,4 @@
-import { readFile, mkdir, open, rm } from 'node:fs/promises';
+import { readFile, mkdir, open, rm, rename } from 'node:fs/promises';
 import { existsSync, createReadStream } from 'node:fs';
 import { join, dirname } from 'node:path';
 
@@ -63,10 +63,11 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   let inside = 0;
   let total = 0;
   const toWgs = (ring) => ring.map((xy) => {
-    const lonLat = tmInverse(xy, params);
+    const [lon, lat] = tmInverse(xy, params);
+    const point = [round7(lon), round7(lat)];
     total++;
-    if (isInside(lonLat)) inside++;
-    return [round7(lonLat[0]), round7(lonLat[1])];
+    if (isInside(point)) inside++;
+    return point;
   });
   const sized = polys.map((p) => ({ p, area: Math.abs(signedArea(p[0])) - p.slice(1).reduce((a, h) => a + Math.abs(signedArea(h)), 0) }));
   sized.sort((a, b) => b.area - a.area);
@@ -119,18 +120,28 @@ export async function createBuildingsWriter(outPath) {
     async finish(meta) {
       await flush();
       await body.close();
-      const out = await open(outPath, 'w');
+      const tmpPath = `${outPath}.tmp-${process.pid}`;
+      const out = await open(tmpPath, 'w');
       let bytes = 0;
       const write = async (chunk) => { bytes += (await out.write(chunk)).bytesWritten; };
       try {
         await write(`{"meta":${JSON.stringify(meta)},"buildings":[\n`);
         for await (const chunk of createReadStream(bodyPath)) await write(chunk);
         await write('\n]}\n');
-      } finally {
         await out.close();
+        await rename(tmpPath, outPath);
+      } catch (err) {
+        await out.close().catch(() => {});
+        await rm(tmpPath, { force: true });
+        throw err;
+      } finally {
         await rm(bodyPath, { force: true });
       }
       return bytes;
+    },
+    async abort() {
+      await body.close().catch(() => {});
+      await rm(bodyPath, { force: true });
     },
   };
 }
@@ -147,8 +158,8 @@ export async function processBuildings({ dir, region }) {
   const filterBbox = tmFilterBbox(win.bbox, 100, params);
   const area = await regionArea(region);
   const outPath = join(dir, 'buildings.json');
-  const writer = await createBuildingsWriter(outPath);
   const dbf = await openDbf(join(SHP_DIR, `${SHP_BASE}.dbf`));
+  const writer = await createBuildingsWriter(outPath);
   const ids = createIdAssigner();
   const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, bySigungu: {}, byAddressDistrict: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
   const refDates = new Set();
@@ -173,6 +184,9 @@ export async function processBuildings({ dir, region }) {
       if (r.building.parts) stats.multiPart++;
       if (r.referenceDate) refDates.add(r.referenceDate);
     }
+  } catch (err) {
+    await writer.abort();
+    throw err;
   } finally {
     await dbf.close();
   }
