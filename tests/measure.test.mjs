@@ -148,8 +148,32 @@ describe('createCdpClient', () => {
       send: (text) => sent.push(JSON.parse(text)),
       addEventListener: (type, fn) => { listeners[type] = fn; },
       receive: (msg) => listeners.message({ data: JSON.stringify(msg) }),
+      closeFromPeer: () => listeners.close?.({}),
     };
   }
+
+  test('소켓이 닫히면 응답을 기다리던 요청을 모두 거부한다 (Chrome이 죽음)', async () => {
+    const ws = fakeSocket();
+    const cdp = createCdpClient(ws);
+    const p = cdp.send('Runtime.evaluate', { expression: '1' });
+    ws.closeFromPeer();
+    await assert.rejects(p, /Runtime\.evaluate.*닫혔/);
+    await assert.rejects(cdp.send('Runtime.evaluate'), /닫혔/);
+  });
+
+  test('응답이 timeout_ms 안에 오지 않으면 거부한다 (응답 없는 대상)', async () => {
+    const ws = fakeSocket();
+    const cdp = createCdpClient(ws, { timeout_ms: 20 });
+    await assert.rejects(cdp.send('Runtime.evaluate', { expression: '1' }), /Runtime\.evaluate.*20 ms/);
+  });
+
+  test('제때 온 응답은 시간 제한 타이머를 남기지 않는다', async () => {
+    const ws = fakeSocket();
+    const cdp = createCdpClient(ws, { timeout_ms: 10_000 });
+    const p = cdp.send('Page.enable');
+    ws.receive({ id: ws.sent[0].id, result: {} });
+    assert.deepEqual(await p, {}); // 타이머가 남으면 node --test가 10초 동안 끝나지 않는다
+  });
 
   test('send는 같은 id의 응답으로 풀리고, 오류 응답은 거부된다', async () => {
     const ws = fakeSocket();

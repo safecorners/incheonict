@@ -6,28 +6,55 @@ import { join } from 'node:path';
 
 export const DEFAULT_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-// 소켓 하나 위의 요청·응답(id)과 이벤트(method) 처리. ws는 send(text)와 addEventListener('message')만 있으면 된다.
-export function createCdpClient(ws) {
+// 소켓 하나 위의 요청·응답(id)과 이벤트(method) 처리. ws는 send(text)와 addEventListener('message'|'close'|'error')만 있으면 된다.
+// 응답이 timeout_ms 안에 오지 않거나 소켓이 닫히면 요청을 거부한다. 그렇지 않으면 Chrome이 죽거나 멈췄을 때
+// 기다리는 쪽(measure.mjs의 측정 대기 등)이 마감 시각을 확인할 기회도 없이 영원히 멈춘다.
+export const CDP_TIMEOUT_MS = 30_000;
+
+export function createCdpClient(ws, { timeout_ms = CDP_TIMEOUT_MS } = {}) {
   let nextId = 1;
+  let closed = null;
   const pending = new Map();
   const handlers = new Map();
+  const settle = (id) => {
+    const p = pending.get(id);
+    if (!p) return null;
+    pending.delete(id);
+    clearTimeout(p.timer);
+    return p;
+  };
   ws.addEventListener('message', (event) => {
     const msg = JSON.parse(event.data);
     if (msg.id !== undefined) {
-      const p = pending.get(msg.id);
+      const p = settle(msg.id);
       if (!p) return;
-      pending.delete(msg.id);
       if (msg.error) p.reject(new Error(`${p.method}: ${msg.error.message}`));
       else p.resolve(msg.result);
     } else if (msg.method) {
       for (const fn of handlers.get(msg.method) ?? []) fn(msg.params);
     }
   });
+  const shutDown = (why) => {
+    closed ??= why;
+    for (const id of [...pending.keys()]) {
+      const p = settle(id);
+      p.reject(new Error(`${p.method}: CDP 연결이 닫혔습니다 (${closed})`));
+    }
+  };
+  ws.addEventListener('close', () => shutDown('소켓 닫힘'));
+  ws.addEventListener('error', () => shutDown('소켓 오류'));
   return {
     send(method, params = {}) {
+      if (closed) return Promise.reject(new Error(`${method}: CDP 연결이 닫혔습니다 (${closed})`));
       const id = nextId++;
-      ws.send(JSON.stringify({ id, method, params }));
-      return new Promise((resolve, reject) => pending.set(id, { resolve, reject, method }));
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          settle(id);
+          reject(new Error(`${method}: ${timeout_ms} ms 안에 응답이 없습니다`));
+        }, timeout_ms);
+        pending.set(id, { resolve, reject, method, timer });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
     },
     on(method, fn) {
       if (!handlers.has(method)) handlers.set(method, []);
