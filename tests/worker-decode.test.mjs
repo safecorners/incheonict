@@ -102,6 +102,14 @@ describe('createChunkPreparer (워커에 조각 준비 맡기기)', () => {
     preparer.close();
   });
 
+  test('워커가 잰 파싱·준비 시간이 조각에 붙어 온다', async () => {
+    const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: vmSpawn });
+    const chunk = await preparer.prepare('data-buildings-0', chunkText(building(126.7001, 37.4001, 12)));
+    assert.equal(typeof chunk.timing.parse_ms, 'number');
+    assert.equal(typeof chunk.timing.prepare_ms, 'number');
+    preparer.close();
+  });
+
   test('깨진 조각은 그 조각만 실패하고 이유를 알린다', async () => {
     const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: vmSpawn });
     const broken = preparer.prepare('data-buildings-0', '{');
@@ -144,6 +152,13 @@ describe('prepareAllChunks (도착한 조각부터 준비)', () => {
     const { chunks, preparedIn } = await prepareAllChunks(ids, { readText, preparer: null, prepareOnMain });
     assert.deepEqual(chunks.map((c) => c.text), ids.map((id) => `text:${id}`));
     assert.deepEqual(preparedIn, { worker: 0, main: 3 });
+  });
+
+  test('조각에 붙은 파싱·준비 시간을 합해 돌려준다 (시간이 없는 조각은 0으로)', async () => {
+    const timed = (text) => ({ text, timing: { parse_ms: 2, prepare_ms: 5 } });
+    const preparer = { prepare: async (id, text) => (id === 'data-buildings-2' ? { text } : timed(text)) };
+    const { timing } = await prepareAllChunks(ids, { readText, preparer, prepareOnMain });
+    assert.deepEqual(timing, { parse_ms: 4, prepare_ms: 10 });
   });
 
   test('워커가 실패한 조각만 메인 스레드로 돌리고 그 이유를 한 번씩 알린다', async () => {

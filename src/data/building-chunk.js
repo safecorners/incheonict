@@ -34,6 +34,15 @@ export function prepareChunk(payload, triangulate, { wire = false } = {}) {
   return chunk;
 }
 
+export function prepareChunkText(text, triangulate, options, now = () => performance.now()) {
+  const t0 = now();
+  const payload = JSON.parse(text);
+  const t1 = now();
+  const chunk = prepareChunk(payload, triangulate, options);
+  const t2 = now();
+  return { ...chunk, timing: { parse_ms: t1 - t0, prepare_ms: t2 - t1 } };
+}
+
 export function mergeChunks(chunks) {
   const sum = (key) => chunks.reduce((s, c) => s + c[key].length, 0);
   const positions = new Float32Array(sum('positions'));

@@ -116,3 +116,20 @@ export function perfRequest(hash) {
   if (hash === '#perf:near') return { view: 'near', distance_m: NEAR_VIEW_DISTANCE_M };
   return null;
 }
+
+export function createStopwatch(now = () => performance.now()) {
+  const totals = {};
+  const add = (label, ms) => { totals[label] = (totals[label] ?? 0) + ms; };
+  return {
+    add,
+    time(label, fn) {
+      const start = now();
+      try {
+        return fn();
+      } finally {
+        add(label, now() - start);
+      }
+    },
+    totals: () => ({ ...totals }),
+  };
+}

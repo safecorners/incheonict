@@ -16,10 +16,10 @@ import { createCreditsPanel } from './ui/credits.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './data/decode.js';
-import { prepareChunk } from './data/building-chunk.js';
+import { prepareChunkText } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
-import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest } from './perf.js';
+import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch } from './perf.js';
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
@@ -64,7 +64,12 @@ const readText = async (id) => {
   await feed.wait(id);
   return document.getElementById(id).textContent;
 };
-const readData = async (id) => JSON.parse(await readText(id));
+const loadCpu = createStopwatch();
+const readData = async (id) => {
+  const text = await readText(id);
+  return loadCpu.time('mainParse', () => JSON.parse(text));
+};
+const decodeFacility = (block) => loadCpu.time('mainDecode', () => decodeFacilityBlock(block));
 
 function startChunkPreparer() {
   try {
@@ -179,7 +184,7 @@ await afterNextRender();
 perfMark('stage-1');
 
 const roadsPayload = await readData('data-roads');
-const roadNet = decodeRoads(roadsPayload);
+const roadNet = loadCpu.time('mainDecode', () => decodeRoads(roadsPayload));
 const base = createBaseLayers({
   window: windowData,
   boundary,
@@ -192,9 +197,9 @@ await afterNextRender();
 perfMark('stage-2');
 
 const data = {
-  hydrants: decodeFacilityBlock(await readData('data-hydrants')),
-  schoolzones: decodeFacilityBlock(await readData('data-schoolzones')),
-  stations: decodeFacilityBlock(await readData('data-stations')),
+  hydrants: decodeFacility(await readData('data-hydrants')),
+  schoolzones: decodeFacility(await readData('data-schoolzones')),
+  stations: decodeFacility(await readData('data-stations')),
 };
 const buildingIndex = await readData('data-buildings-index');
 const chunkIds = buildingIndex.chunks.map(({ id }) => id);
@@ -210,14 +215,16 @@ const queueWire = (k, chunk) => uploadQueue.push({
     if (buildingLayer.showWire(k, chunk)) markStage3();
   },
 });
-const { chunks: preparedChunks, preparedIn } = await prepareAllChunks(chunkIds, {
+const { chunks: preparedChunks, preparedIn, timing: chunkTiming } = await prepareAllChunks(chunkIds, {
   readText,
   preparer: chunkPreparer,
-  prepareOnMain: (text) => prepareChunk(JSON.parse(text), triangulate, { wire: techniques.stream }),
+  prepareOnMain: (text) => prepareChunkText(text, triangulate, { wire: techniques.stream }),
   onFallback: warnFallbackOnce,
   onPrepared: uploadQueue ? queueWire : undefined,
 });
 chunkPreparer?.close();
+loadCpu.add('chunkParse', chunkTiming.parse_ms);
+loadCpu.add('chunkPrepare', chunkTiming.prepare_ms);
 
 const facilityLayers = [createHydrantLayer(data.hydrants), createStationLayer(data.stations), createSchoolzoneLayer(data.schoolzones)];
 base.group.add(base.roads);
@@ -381,6 +388,7 @@ if (perfRun) {
       loading: {
         ...loading,
         longTasks: summarizeLongTasks(window.__boot?.longTasks, loading.stages.ready),
+        cpu_ms: loadCpu.totals(),
         heapAtReady_bytes: heapAtReady,
         heapAfterRotation_bytes: performance.memory?.usedJSHeapSize ?? null,
       },
@@ -420,5 +428,6 @@ window.__incheonMap = {
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   credits,
   techniques,
+  loadCpu_ms: () => loadCpu.totals(),
   perf: null,
 };

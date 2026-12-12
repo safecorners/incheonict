@@ -38,7 +38,10 @@ export function createChunkPreparer({ source, threeCoreUrl, wire = false, spawn 
 
 export async function prepareAllChunks(ids, { readText, preparer, prepareOnMain, onFallback = () => {}, onPrepared = () => {} }) {
   const preparedIn = { worker: 0, main: 0 };
+  const timing = { parse_ms: 0, prepare_ms: 0 };
   const prepared = (k, chunk) => {
+    timing.parse_ms += chunk.timing?.parse_ms ?? 0;
+    timing.prepare_ms += chunk.timing?.prepare_ms ?? 0;
     onPrepared(k, chunk);
     return chunk;
   };
@@ -58,5 +61,5 @@ export async function prepareAllChunks(ids, { readText, preparer, prepareOnMain,
       (error) => { onFallback(error); return onMain(k, text); },
     ));
   }
-  return { chunks: await Promise.all(jobs), preparedIn };
+  return { chunks: await Promise.all(jobs), preparedIn, timing };
 }

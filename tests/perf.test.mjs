@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M } from '../src/perf.js';
+import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch } from '../src/perf.js';
 
 describe('summarizeFrames (rAF 시각 → 통계)', () => {
   test('고른 16.67 ms 간격이면 평균 60 fps, p95·최대도 16.67 ms', () => {
@@ -125,5 +125,33 @@ describe('perfRequest (주소 해시 → 측정 요청)', () => {
     assert.equal(perfRequest(''), null);
     assert.equal(perfRequest('#perfx'), null);
     assert.equal(perfRequest('#perf:far'), null);
+  });
+});
+
+describe('createStopwatch (이름별 CPU 시간 합)', () => {
+  const ticking = (steps) => {
+    let i = 0;
+    return () => steps[i++];
+  };
+
+  test('time은 함수 결과를 돌려주고 걸린 시간을 이름별로 더한다', () => {
+    const watch = createStopwatch(ticking([0, 5, 10, 12, 20, 23]));
+    assert.equal(watch.time('parse', () => 'a'), 'a');
+    assert.equal(watch.time('decode', () => 'b'), 'b');
+    watch.time('parse', () => null);
+    assert.deepEqual(watch.totals(), { parse: 8, decode: 2 });
+  });
+
+  test('함수가 던져도 그때까지의 시간을 더하고 오류는 그대로 올린다', () => {
+    const watch = createStopwatch(ticking([0, 4]));
+    assert.throws(() => watch.time('parse', () => { throw new Error('깨진 JSON'); }), /깨진 JSON/);
+    assert.deepEqual(watch.totals(), { parse: 4 });
+  });
+
+  test('add로 다른 곳(워커)에서 잰 시간을 더한다', () => {
+    const watch = createStopwatch(ticking([]));
+    watch.add('chunkParse', 1.5);
+    watch.add('chunkParse', 2);
+    assert.deepEqual(watch.totals(), { chunkParse: 3.5 });
   });
 });

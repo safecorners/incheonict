@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { prepareChunk, mergeChunks, triangulatorFrom, chunkTransferables } from '../src/data/building-chunk.js';
+import { prepareChunk, prepareChunkText, mergeChunks, triangulatorFrom, chunkTransferables } from '../src/data/building-chunk.js';
 import { encodeBuildings } from '../src/geo/codec.js';
 import { decodeBuildings } from '../src/data/decode.js';
 import { buildExtrusion, rayBoxSpan, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
@@ -58,6 +58,24 @@ describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
       const [x, y, z] = chunk.positions.subarray(k, k + 3);
       assert.ok(x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ);
     }
+  });
+});
+
+describe('prepareChunkText (블록 글 → 조각, 파싱·준비 시간 포함)', () => {
+  test('prepareChunk와 같은 조각에 JSON 파싱 시간과 준비 시간을 붙인다', () => {
+    const payload = encodeBuildings([building(126.7001, 37.4001, 12)], ORIGIN);
+    let t = 0;
+    const now = () => (t += 3);
+    const chunk = prepareChunkText(JSON.stringify(payload), fan, { wire: true }, now);
+    const plain = prepareChunk(payload, fan, { wire: true });
+    assert.deepEqual(chunk.timing, { parse_ms: 3, prepare_ms: 3 });
+    assert.deepEqual([...chunk.positions], [...plain.positions]);
+    assert.deepEqual([...chunk.wire], [...plain.wire]);
+  });
+
+  test('시간은 옮길 버퍼에 들어가지 않는다', () => {
+    const chunk = prepareChunkText(JSON.stringify(encodeBuildings([building(126.7001, 37.4001, 12)], ORIGIN)), fan);
+    assert.equal(chunkTransferables(chunk).length, chunkTransferables(prepareChunk(encodeBuildings([building(126.7001, 37.4001, 12)], ORIGIN), fan)).length);
   });
 });
 
