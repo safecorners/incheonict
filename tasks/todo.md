@@ -236,12 +236,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 인라인 소스를 Blob URL 워커로 띄워 건물·도로 압축 데이터를 풀고, 타입 배열을 transferable로 넘긴다. `?worker=off`면 메인 스레드에서 같은 디코더를 쓴다.
 
 **Acceptance criteria:**
-- [ ] 워커와 메인 스레드 디코딩 결과가 같다(테스트).
-- [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL).
+- [x] 워커와 메인 스레드 디코딩 결과가 같다(테스트).
+- [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL). — `file://`·localhost 확인, Pages는 CP3 게시 때
 - [ ] (M3) 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다.
 
 **Verification:**
-- [ ] `node --test tests/`
+- [x] `node --test tests/`
 - [ ] (M3) `node scripts/measure.mjs --flags worker=off` vs 기본, 두 조건
 
 **Dependencies:** Task 10

@@ -198,11 +198,17 @@ export function withRegionTitle(template, title) {
     .replaceAll(TEMPLATE_REGION_TITLE, () => title);
 }
 
-export function assembleHtml(template, { boot, app, blocks, build = null }) {
+function sourceBlock(id, source) {
+  if (/<\/script/i.test(source)) throw new Error(`${id} 소스에 </script가 있어 블록이 일찍 닫힙니다`);
+  return `<script type="text/plain" id="${id}">\n${source}</script>`;
+}
+
+export function assembleHtml(template, { boot, app, worker = null, blocks, build = null }) {
   for (const marker of ['<!-- @BOOT -->', '<!-- @APP -->', '<!-- @DATA -->']) {
     if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
   }
-  const appScript = `<script type="text/plain" id="app-src">\n${app}</script>\n<script>__boot.start()</script>`;
+  const workerScript = worker === null ? '' : `${sourceBlock('worker-src', worker)}\n`;
+  const appScript = `${workerScript}${sourceBlock('app-src', app)}\n<script>__boot.start()</script>`;
   const data = blocks.map(([id, html]) => `${html}${feedSignal(id)}`).join('\n');
   return template
     .replace('<!-- @BOOT -->', () => `${build ? `<meta name="build" content="${escapeAttr(JSON.stringify(build))}">\n` : ''}<script>${boot}</script>`)
@@ -241,6 +247,7 @@ async function build(args) {
   const dir = processedDir(region);
   const template = withRegionTitle(await readFile(join(ROOT, 'src', 'index.html'), 'utf8'), region.title);
   const app = await bundleModules(join(ROOT, 'src', 'app.js'));
+  const worker = await bundleModules(join(ROOT, 'src', 'workers', 'prepare-worker.js'));
   const processed = {};
   for (const [key, name] of Object.entries(PROCESSED_FILES)) {
     const path = join(dir, name);
@@ -255,7 +262,7 @@ async function build(args) {
   const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
   const boot = bootScript(expect);
   const build = { ...sourceCommit(), region: region.id };
-  const html = assembleHtml(template, { boot, app, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
+  const html = assembleHtml(template, { boot, app, worker, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
   const outPath = outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
@@ -263,6 +270,7 @@ async function build(args) {
   const sizes = {};
   blocks.forEach(([id], i) => { sizes[blockKind(id)] = (sizes[blockKind(id)] ?? 0) + Buffer.byteLength(scripts[i]); });
   sizes['app-js'] = Buffer.byteLength(app);
+  sizes['worker-js'] = Buffer.byteLength(worker);
   sizes.bootstrap = Buffer.byteLength(boot);
   sizes['html-shell'] = Buffer.byteLength(html) - Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB) · 소스 ${build.commit.slice(0, 7)}${build.dirty ? ' + 커밋 안 한 변경' : ''}`);

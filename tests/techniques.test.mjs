@@ -157,6 +157,14 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.deepEqual(parseFlags(toFlags(defaultState(TECHNIQUES), TECHNIQUES), TECHNIQUES).state, defaultState(TECHNIQUES));
   });
 
+  test('워커 준비(worker)는 켬·끔이고 기본은 켬, ?worker=off로 끈다 (새로고침)', () => {
+    const worker = TECHNIQUES.find((t) => t.id === 'worker');
+    assert.equal(worker.default, true);
+    assert.equal(worker.apply, 'reload');
+    assert.equal(parseFlags('?worker=off', TECHNIQUES).state.worker, false);
+    assert.equal(parseFlags('', TECHNIQUES).state.worker, true);
+  });
+
   test('건물 형상(mesh)은 naive·merge·chunk이고 기본은 chunk다', () => {
     const mesh = TECHNIQUES.find((t) => t.id === 'mesh');
     assert.deepEqual(mesh.choices.map((c) => c.value), ['naive', 'merge', 'chunk']);

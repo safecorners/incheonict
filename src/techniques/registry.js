@@ -10,4 +10,5 @@ export const TECHNIQUES = [
     ],
     default: 'chunk',
   },
+  { id: 'worker', label: '워커에서 조각 준비', apply: 'reload', default: true },
 ];

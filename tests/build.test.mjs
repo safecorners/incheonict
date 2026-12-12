@@ -263,6 +263,18 @@ describe('스트리밍 HTML 조립', () => {
     assert.ok(h.includes("import * as THREE from 'three';</script>\n<script>__boot.start()</script>"));
   });
 
+  test('워커 소스는 실행되지 않는 블록(#worker-src)으로 앱 소스보다 먼저 온다', () => {
+    const h = assembleHtml(TEMPLATE, { boot: '', app: 'app();', worker: 'self.onmessage = null;', blocks: rendered });
+    const worker = h.indexOf('<script type="text/plain" id="worker-src">\nself.onmessage = null;</script>');
+    assert.ok(worker > 0 && worker < h.indexOf('id="app-src"'));
+    assert.deepEqual(verifyHtml(h, { env: {} }).problems, []);
+  });
+
+  test('소스에 </script가 있으면 블록이 일찍 닫히므로 실패한다', () => {
+    assert.throws(() => assembleHtml(TEMPLATE, { boot: '', app: "const s = '</script>';", blocks: rendered }), /app-src.*<\/script/);
+    assert.throws(() => assembleHtml(TEMPLATE, { boot: '', app: '', worker: '</SCRIPT >', blocks: rendered }), /worker-src/);
+  });
+
   test('빌드 정보(소스 커밋·지역)를 <meta name="build">로 새긴다', () => {
     const h = assembleHtml(TEMPLATE, { boot: '', app: '', blocks: rendered, build: { commit: 'abc"1', dirty: true, region: 'namdong' } });
     const m = /<meta name="build" content="([^"]*)">/.exec(h);

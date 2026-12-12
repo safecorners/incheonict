@@ -50,3 +50,14 @@ export function mergeChunks(chunks) {
   }
   return { positions, colors, indices, triangleCount: indices.length / 3 };
 }
+
+export function triangulatorFrom({ ShapeUtils, Vector2 }) {
+  const toVectors = (ring) => ring.map(([x, z]) => new Vector2(x, z));
+  return (contour, holes) => ShapeUtils.triangulateShape(toVectors(contour), holes.map(toVectors));
+}
+
+export function chunkTransferables(chunk) {
+  const buffers = new Set();
+  for (const value of Object.values(chunk)) if (ArrayBuffer.isView(value)) buffers.add(value.buffer);
+  return [...buffers];
+}

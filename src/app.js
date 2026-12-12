@@ -17,6 +17,7 @@ import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads, decodeBuildingAttributes } from './data/decode.js';
 import { prepareChunk } from './data/building-chunk.js';
+import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest } from './perf.js';
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
@@ -42,9 +43,29 @@ createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES
 
 const feed = window.__feed;
 const perfMark = (name) => performance.mark(name);
-const readData = async (id) => {
+const readText = async (id) => {
   await feed.wait(id);
-  return JSON.parse(document.getElementById(id).textContent);
+  return document.getElementById(id).textContent;
+};
+const readData = async (id) => JSON.parse(await readText(id));
+
+function startChunkPreparer() {
+  try {
+    return createChunkPreparer({
+      source: document.getElementById('worker-src').textContent,
+      threeCoreUrl: new URL('three.core.js', import.meta.resolve('three')).href,
+    });
+  } catch (error) {
+    console.warn('조각 준비 워커를 띄우지 못해 메인 스레드에서 준비합니다', error);
+    return null;
+  }
+}
+const chunkPreparer = techniques.worker ? startChunkPreparer() : null;
+let warnedFallback = false;
+const warnFallbackOnce = (error) => {
+  if (warnedFallback) return;
+  warnedFallback = true;
+  console.warn('워커에서 준비하지 못한 조각은 메인 스레드에서 준비합니다', error);
 };
 const afterNextRender = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -143,11 +164,16 @@ const data = {
   stations: await readData('data-stations'),
 };
 const buildingIndex = await readData('data-buildings-index');
-const chunkPayloads = [];
-for (const { id } of buildingIndex.chunks) chunkPayloads.push(await readData(id));
-const preparedChunks = chunkPayloads.map((payload) => prepareChunk(payload, triangulate));
-const attributeDecoders = new Array(chunkPayloads.length).fill(null);
-const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(chunkPayloads[k]));
+const chunkIds = buildingIndex.chunks.map(({ id }) => id);
+const { chunks: preparedChunks, preparedIn } = await prepareAllChunks(chunkIds, {
+  readText,
+  preparer: chunkPreparer,
+  prepareOnMain: (text) => prepareChunk(JSON.parse(text), triangulate),
+  onFallback: warnFallbackOnce,
+});
+chunkPreparer?.close();
+const attributeDecoders = new Array(chunkIds.length).fill(null);
+const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(JSON.parse(document.getElementById(chunkIds[k]).textContent)));
 
 const base = createBaseLayers(data);
 scene.add(base.group);
@@ -318,7 +344,7 @@ if (perfRun) {
       labels: labels.placed().length,
       techniques: { ...techniques },
       view: perfRun,
-      buildings: { mode: buildingLayer.mode, built: buildingLayer.built.built, total: buildingLayer.built.total, cutoff: buildingLayer.built.cutoff },
+      buildings: { mode: buildingLayer.mode, built: buildingLayer.built.built, total: buildingLayer.built.total, cutoff: buildingLayer.built.cutoff, preparedIn },
     };
     window.__incheonMap.perf = result;
     card.show({
@@ -340,7 +366,7 @@ window.__incheonMap = {
   scene, camera, controls, renderer, counts: base.counts,
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },
-  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built },
+  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   credits,
   techniques,

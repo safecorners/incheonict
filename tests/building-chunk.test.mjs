@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { prepareChunk, mergeChunks } from '../src/data/building-chunk.js';
+import { prepareChunk, mergeChunks, triangulatorFrom, chunkTransferables } from '../src/data/building-chunk.js';
 import { encodeBuildings } from '../src/geo/codec.js';
 import { decodeBuildings } from '../src/data/decode.js';
 import { buildExtrusion, rayBoxSpan, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
@@ -76,5 +76,39 @@ describe('rayBoxSpan (광선 × 상자)', () => {
   test('상자를 지나면 들어가고 나오는 거리를, 비껴가면 null을 준다', () => {
     assert.deepEqual(rayBoxSpan([0, 5, 0], [1, 0, 0], [10, 0, -1], [20, 10, 1]), [10, 20]);
     assert.equal(rayBoxSpan([0, 50, 0], [1, 0, 0], [10, 0, -1], [20, 10, 1]), null);
+  });
+});
+
+describe('triangulatorFrom (three의 ShapeUtils를 [x, z] 링에 맞춘다)', () => {
+  class Vector2 {
+    constructor(x, y) { this.x = x; this.y = y; }
+  }
+  const seen = [];
+  const ShapeUtils = { triangulateShape(contour, holes) { seen.push({ contour, holes }); return [[0, 1, 2]]; } };
+
+  test('링 좌표를 Vector2로 바꿔 넘기고 결과를 그대로 준다', () => {
+    const triangulate = triangulatorFrom({ ShapeUtils, Vector2 });
+    const out = triangulate([[0, 0], [1, 0], [1, 1]], [[[0.2, 0.2], [0.4, 0.2], [0.4, 0.4]]]);
+    assert.deepEqual(out, [[0, 1, 2]]);
+    assert.ok(seen[0].contour.every((v) => v instanceof Vector2));
+    assert.deepEqual([seen[0].contour[1].x, seen[0].contour[1].y], [1, 0]);
+    assert.deepEqual([seen[0].holes[0][2].x, seen[0].holes[0][2].y], [0.4, 0.4]);
+  });
+});
+
+describe('chunkTransferables (워커가 넘길 버퍼)', () => {
+  const chunk = prepareChunk(payload(), fan);
+
+  test('조각의 타입 배열 버퍼를 모두, 한 번씩만 담는다', () => {
+    const buffers = chunkTransferables(chunk);
+    const typed = Object.values(chunk).filter((v) => ArrayBuffer.isView(v));
+    assert.ok(typed.every((v) => buffers.includes(v.buffer)));
+    assert.equal(new Set(buffers).size, buffers.length);
+  });
+
+  test('두 배열이 버퍼를 같이 쓰면 그 버퍼는 한 번만 담는다 (중복 transfer는 오류)', () => {
+    const shared = new ArrayBuffer(16);
+    const buffers = chunkTransferables({ a: new Float32Array(shared, 0, 2), b: new Float32Array(shared, 8, 2), n: 3, box: [0] });
+    assert.deepEqual(buffers, [shared]);
   });
 });

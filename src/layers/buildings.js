@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 
 import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice } from './building-mesh.js';
-import { mergeChunks } from '../data/building-chunk.js';
+import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 
 export const BUILDING_COLOR = '#f5f5f3';
 export const BUILDING_SWATCH = '#b9bec6';
 const SELECT_COLOR = '#2b2f36';
 
-const toV2 = (ring) => ring.map(([x, z]) => new THREE.Vector2(x, z));
-export const triangulate = (contour, holes) => THREE.ShapeUtils.triangulateShape(toV2(contour), holes.map(toV2));
+export const triangulate = triangulatorFrom(THREE);
 
 const ignoreRaycast = () => {};
 const fullBuilt = (total) => ({ built: total, total, cutoff: null });
