@@ -617,3 +617,33 @@
   - 수계 도착(519 ms)과 `stage-1`(1,530 ms) 사이 약 1초는 three.js를 CDN에서 받는 시간이다.
   - 완성 후 레이어 개수는 V1과 같고 콘솔 0건이다.
 - 테스트: 288 → 315개, 모두 통과.
+
+### Task 3: CDP 측정 스크립트 (2026-12-12)
+
+- **도구**: `scripts/measure.mjs` + `scripts/lib/cdp.mjs`. npm 의존성 없이 Node 26 내장 `WebSocket`으로 CDP를 다룬다.
+  - 회차마다 Chrome을 새 임시 프로필로 띄운다(캐시·힙이 이전 회차에 영향을 주지 않게). `DevToolsActivePort`에서 포트를 읽는다.
+  - 뷰포트 1440×813, DPR 2(`Emulation.setDeviceMetricsOverride`), 캐시 끔, `--enable-precise-memory-info`. 가려진 창도 rAF·타이머를 늦추지 않게 `--disable-backgrounding-occluded-windows` 등을 붙인다.
+  - vsync 해제: `--disable-gpu-vsync --disable-frame-rate-limit`.
+  - 주소에 `#perf`를 붙여 열고 `window.__incheonMap.perf`가 생길 때까지 기다린다. 콘솔 오류(예외, `console.error`, 로그 오류)를 센다.
+  - `--repeat N`이면 회차마다 한 줄, 끝에 중앙값 줄(`aggregate: {kind: 'median'}`)을 더한다.
+- **Fast 4G 값**: DevTools 소스(`devtools-frontend` `front_end/core/sdk/NetworkManager.ts`의 `Fast4GConditions`, 2026-12-12 main)에서 확인했다. 다운로드 `9 * 1000 * 1000 / 8 * .9` = 1,012,500 B/s, 업로드 `1.5 * 1000 * 1000 / 8 * .9` = 168,750 B/s, 지연 `60 * 2.75` = 165 ms. 측정 줄의 `condition.throttle`에 식의 출처와 함께 남긴다.
+- **앱 측정(`#perf`)**: 회전(평균·p95·최대 프레임 시간, 50 ms 초과), 단계·블록 도착 시각, 긴 작업(부트스트랩이 문서 맨 앞에서 `longtask` 관측, `ready` 전후로 나눔), JS 힙(`ready` 때와 회전 뒤), `renderer.info`, GPU 버퍼 바이트 추정(지오메트리 속성·인덱스·인스턴스 버퍼 합, 공유 배열은 한 번), WebGL 렌더러 문자열.
+- **빌드 커밋**: 빌드가 `<meta name="build" content='{"commit", "dirty", "region"}'>`를 새긴다. 측정 줄은 열린 HTML에서 이것을 읽는다. Task 4의 «공개 버전에서 소스 커밋 찾기»에도 쓴다.
+- 측정 핸들 이름을 `window.__namdongMap` → `window.__incheonMap`으로 바꿨다(계획의 이름).
+- **문제 2 — 측정 창이 뜨는 화면이 매번 다름**: localhost + Fast 4G를 3회 재니 vsync 켬인데 1회차는 60 fps, 2·3회차는 120 fps였다. Chrome 창이 주사율이 다른 화면(60 Hz 외부 모니터 / 120 Hz 내장 화면)에 번갈아 떴다.
+  - 대응: `--window-position=0,0`으로 주 디스플레이에 고정했다. 측정 줄 `env.display`에 화면 크기, `availLeft`, **유휴 프레임 간격**(회전 전 멈춘 화면의 rAF 간격 중앙값)을 남긴다. vsync 켬이면 이 값이 곧 화면 주사율 주기다.
+  - 고친 뒤 3회 모두 유휴 프레임 8.30 ms(120 Hz)로 같다. **이 Mac의 주 디스플레이는 120 Hz다.** V1의 «vsync 60 Hz에서 60.0 fps»는 60 Hz 화면에서 잰 값이다. SPEC 성공 기준 7(«vsync 60 Hz로 `#perf` 회전»)을 어느 화면에서 판정할지 Checkpoint 1 사람 검토에서 정한다.
+  - 고치기 전 줄(빌드 `0b96c2c`, `env.display` 없음)도 지우지 않고 남겼다. 그중 Fast 4G 중앙값 줄은 60·120 Hz 회차가 섞여 있어 회전 수치를 비교에 쓰지 않는다.
+- **실측 결과** (Apple M3 Pro, Chrome 158.0.8127.109, ANGLE Metal, 남동구 빌드 `51ffefa`, 3회 중앙값)
+
+  | 조건 | stage-0 | stage-1 | 마지막 블록 | ready | 회전 평균 / p95 / 최대 | 긴 작업 | 힙(ready) |
+  |---|---|---|---|---|---|---|---|
+  | `file://`, vsync 켬 (120 Hz) | 56 ms | 211 ms | 108 ms | 614 ms | 8.33 / 9.10 / 9.4 ms | 2개, 420 ms (최대 330) | 114.1 MiB |
+  | `file://`, vsync 해제 | 64 ms | 268 ms | 132 ms | 658 ms | 2.77 / 4.40 / 8.3 ms | 3개, 474 ms (최대 358) | 112.6 MiB |
+  | localhost + Fast 4G, vsync 켬 (120 Hz) | 396 ms | 1,591 ms | 9,259 ms | 9,611 ms | 8.33 / 9.00 / 9.4 ms | 2개, 386 ms (최대 309) | 135.8 MiB |
+
+  - 세 조건 모두 draw call 14, 삼각형 2,827,586, GPU 버퍼 추정 47.2 MiB, 콘솔 오류 0.
+  - vsync 해제 회전 2.77 ms는 V1 `#perf`의 2.4 ms(422 fps)와 같은 규모다.
+  - **Fast 4G에서 `stage-1`(1.59 s)이 마지막 블록 도착(9.26 s)보다 7.7초 앞선다.** `file://`에서는 받는 시간이 없어 블록이 108 ms에 모두 도착하고, `stage-1`(211 ms)은 그 뒤다. three.js를 받아 실행하는 시간이 더 길기 때문이다.
+  - 긴 작업 최대 약 310~360 ms는 `ready` 직전의 장면 구성(건물 디코딩·병합 등 V1 방식 그대로)이다. 단계 업로드 기법(Task 14)과 워커(Task 12)의 출발점이다.
+- 테스트: 315 → 344개, 모두 통과.
