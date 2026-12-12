@@ -237,7 +237,75 @@
         "2026-10-31"
       ],
       "processedAt": "2026-12-12T12:15:44+09:00"
+    },
+    {
+      "id": "stations",
+      "source": "data.go.kr 소방청_전국소방서 좌표현황(XY좌표)",
+      "endpoint": "https://api.odcloud.kr/api/15138232/v1/uddi:da0c6c93-f05a-453d-849f-e4c3697222e3",
+      "namespace": "15138232/v1",
+      "uddi": "/15138232/v1/uddi:da0c6c93-f05a-453d-849f-e4c3697222e3",
+      "uddiSummary": "소방청_전국소방서 좌표현황(XY좌표)_20240901",
+      "referenceDate": "2024-09-01",
+      "method": "openapi (odcloud, Swagger 최신 uddi, page/perPage=1000, returnType=JSON)",
+      "fetchedAt": "2026-12-12T12:17:48+09:00",
+      "rawFiles": [
+        "maps/raw/datago/stations/swagger.json",
+        "maps/raw/datago/stations/20240901-p001.json",
+        "maps/raw/datago/stations/20240901-p002.json"
+      ],
+      "counts": {
+        "raw": 1216,
+        "incheon": 57,
+        "inWindow": 26,
+        "byKind": {
+          "안전센터": 22,
+          "소방서": 4
+        },
+        "swappedCoord": {
+          "stations": 57,
+          "centers": 7
+        },
+        "coordSource": {
+          "centers": 11,
+          "stations": 15
+        },
+        "matched": {
+          "name": 30,
+          "address": 3
+        },
+        "dropped": {
+          "otherRegion": 1159,
+          "otherUnit": 16,
+          "noCoord": 0,
+          "outOfWindow": 39
+        },
+        "nameFixes": 1
+      },
+      "processedAt": "2026-12-12T12:20:53+09:00"
+    },
+    {
+      "id": "centers",
+      "source": "data.go.kr 인천광역시_119안전센터 위치",
+      "endpoint": "https://api.odcloud.kr/api/15159534/v1/uddi:950d7af6-945e-4be1-871c-da2038af8735",
+      "namespace": "15159534/v1",
+      "uddi": "/15159534/v1/uddi:950d7af6-945e-4be1-871c-da2038af8735",
+      "uddiSummary": "인천광역시_119안전센터 위치_20260512",
+      "referenceDate": "2026-05-12",
+      "method": "openapi (odcloud, Swagger 최신 uddi, page/perPage=1000, returnType=JSON)",
+      "fetchedAt": "2026-12-12T12:17:48+09:00",
+      "rawFiles": [
+        "maps/raw/datago/centers/swagger.json",
+        "maps/raw/datago/centers/20260512-p001.json"
+      ],
+      "counts": {
+        "raw": 57,
+        "swappedCoord": 7,
+        "noCoord": 7,
+        "otherUnits": 16,
+        "unmatched": 8
+      },
+      "processedAt": "2026-12-12T12:20:53+09:00"
     }
   ],
-  "updatedAt": "2026-12-12T12:15:44+09:00"
+  "updatedAt": "2026-12-12T12:20:53+09:00"
 }

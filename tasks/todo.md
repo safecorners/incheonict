@@ -177,12 +177,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 - 남동소방서 산하(간석·만수·구월·담방)는 `vehicles: null`로 둔다 (V3).
 
 **Acceptance criteria:**
-- [ ] 센터명 추출·정규화·매칭에 단위 테스트가 있다. 매칭되지 않은 이름 목록이 process-log에 있다.
-- [ ] 뒤바뀐 좌표 건수와 `coordSource` 분포가 manifest에 있다. 모든 점이 데이터 창 안에 있다.
+- [x] 센터명 추출·정규화·매칭에 단위 테스트가 있다. 매칭되지 않은 이름 목록이 process-log에 있다.
+- [x] 뒤바뀐 좌표 건수와 `coordSource` 분포가 manifest에 있다. 모든 점이 데이터 창 안에 있다.
 
 **Verification:**
-- [ ] `node scripts/collect-datago.mjs stations centers && node scripts/process.mjs stations`
-- [ ] `node --test tests/stations.test.mjs`
+- [x] `node scripts/collect-datago.mjs stations centers && node scripts/process.mjs stations`
+- [x] `node --test tests/stations.test.mjs`
 
 **Dependencies:** Task 1, Task 2, Task 3
 **Files:** `scripts/lib/datago-odcloud.mjs`, `scripts/process/stations.mjs`, `tests/stations.test.mjs`, `tests/fixtures/odcloud-page.json`

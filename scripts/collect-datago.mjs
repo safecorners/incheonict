@@ -6,6 +6,7 @@ import { join, relative } from 'node:path';
 
 import { ROOT, runMain, readKey, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
 import { collectStandard } from './lib/datago-standard.mjs';
+import { collectOdcloud } from './lib/datago-odcloud.mjs';
 
 const RAW = join(ROOT, 'maps', 'raw', 'datago');
 const STANDARD_BASE = 'https://api.data.go.kr/openapi';
@@ -58,7 +59,44 @@ async function collectStandardDataset(id, key) {
   if (fetchedAny) await appendProcessLog(`data.go.kr 수집: ${id}`, lines);
 }
 
-const ADAPTERS = Object.fromEntries(Object.keys(STANDARD).map((id) => [id, collectStandardDataset]));
+// odcloud 어댑터: Swagger에서 최신 uddi를 찾아 전부 받는다(지역 필터 없음).
+const ODCLOUD = {
+  stations: { source: 'data.go.kr 소방청_전국소방서 좌표현황(XY좌표)', namespace: '15138232/v1' },
+  centers: { source: 'data.go.kr 인천광역시_119안전센터 위치', namespace: '15159534/v1' },
+};
+
+async function collectOdcloudDataset(id, key) {
+  const spec = ODCLOUD[id];
+  const previous = await readManifestEntry(id);
+  const r = await collectOdcloud({ namespace: spec.namespace, rawDir: join(RAW, id), key, log: (m) => console.log(`… ${id} ${m}`) });
+  console.log(`✓ ${id}: ${r.totalCount}건, 기준일 ${r.uddi.date} (새로 받은 페이지 ${r.fetchedPages}/${r.pages})`);
+  const entry = {
+    ...(previous ?? {}),
+    id,
+    source: spec.source,
+    endpoint: r.uddi.url,
+    namespace: spec.namespace,
+    uddi: r.uddi.path,
+    uddiSummary: r.uddi.summary,
+    referenceDate: r.uddi.date,
+    method: 'openapi (odcloud, Swagger 최신 uddi, page/perPage=1000, returnType=JSON)',
+    fetchedAt: r.fetchedPages > 0 || !previous?.fetchedAt ? nowKst() : previous.fetchedAt,
+    rawFiles: [relative(ROOT, join(RAW, id, 'swagger.json')), ...r.files.map((f) => relative(ROOT, f))],
+    counts: { ...(previous?.counts ?? {}), raw: r.totalCount },
+  };
+  await writeManifestEntry(entry);
+  if (r.fetchedPages > 0) {
+    await appendProcessLog(`data.go.kr 수집: ${id}`, [
+      `Swagger(${spec.namespace})의 uddi 후보 ${r.uddi.candidates}개 중 최신 기준일 ${r.uddi.date}: ${r.uddi.path}`,
+      `총 ${r.totalCount}건, ${r.pages}페이지`,
+    ]);
+  }
+}
+
+const ADAPTERS = {
+  ...Object.fromEntries(Object.keys(STANDARD).map((id) => [id, collectStandardDataset])),
+  ...Object.fromEntries(Object.keys(ODCLOUD).map((id) => [id, collectOdcloudDataset])),
+};
 
 runMain(async (args) => {
   const names = args.length ? args : Object.keys(ADAPTERS);
