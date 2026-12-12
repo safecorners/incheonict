@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { ROOT, runMain, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
@@ -113,19 +114,28 @@ const tiledName = (base, tile) => (tile.name ? `${base}-${tile.name}` : base);
 const SPLIT = { rows: 2, cols: 2 };
 const subTileName = (parent, sub) => (parent.name ? `${parent.name}-${sub.name}` : sub.name);
 
-export async function fetchWithSplit(tile, fetchTile, { maxDepth = 2 } = {}) {
+export async function fetchWithSplit(tile, fetchTile, { maxDepth = 2, splitFirst = () => false } = {}) {
+  const fetchSplit = async () => {
+    const parts = [];
+    for (const sub of queryTiles(tile.bbox, SPLIT)) {
+      parts.push(...await fetchWithSplit({ name: subTileName(tile, sub), bbox: sub.bbox }, fetchTile, { maxDepth: maxDepth - 1, splitFirst }));
+    }
+    return parts;
+  };
+  if (maxDepth > 0 && splitFirst(tile)) {
+    console.log(`… ${tile.name || '창'}: 전에 쪼개 받은 조각이 있어 바로 쪼갭니다`);
+    return fetchSplit();
+  }
   try {
     return [{ tile, result: await fetchTile(tile) }];
   } catch (e) {
     if (!e.attempts || maxDepth === 0) throw e;
     console.log(`… ${tile.name || '창'}: 미러가 모두 실패해 2×2로 쪼개 다시 받습니다`);
-    const parts = [];
-    for (const sub of queryTiles(tile.bbox, SPLIT)) {
-      parts.push(...await fetchWithSplit({ name: subTileName(tile, sub), bbox: sub.bbox }, fetchTile, { maxDepth: maxDepth - 1 }));
-    }
-    return parts;
+    return fetchSplit();
   }
 }
+
+export const hasSplitCache = (rawNames, name) => rawNames.some((f) => f.startsWith(`${name}-r`) && f.endsWith('.json'));
 
 export function parseCollectArgs(args) {
   const opts = { onlyBoundary: false, viaVpn: false };
@@ -178,7 +188,9 @@ async function main(args) {
       for (const tile of queryTiles(window.bbox, region.osmTiles)) {
         const kinds = [['roads', (bbox) => QUERIES.roads(bbox)], ...Object.keys(QUERIES.water(tile.bbox)).map((part) => [part, (bbox) => QUERIES.water(bbox)[part]])];
         for (const [base, queryFor] of kinds) {
-          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox))).record, { maxDepth: region.osmTiles ? 2 : 0 });
+          const rawNames = existsSync(RAW_DIR) ? await readdir(RAW_DIR) : [];
+          const splitFirst = (t) => hasSplitCache(rawNames, tiledName(base, t));
+          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox))).record, { maxDepth: region.osmTiles ? 2 : 0, splitFirst });
           for (const { tile: t, result } of parts) results[tiledName(base, t)] = result;
         }
       }

@@ -314,7 +314,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -480,9 +480,36 @@ describe('fetchWithSplit (미러가 모두 실패한 타일은 2×2로 쪼개 �
     assert.equal(calls, 1);
   });
 
+  test('이미 쪼개 받은 타일이면 큰 타일을 다시 시도하지 않고 바로 쪼갠다', async () => {
+    const asked = [];
+    const fetchTile = async (t) => { asked.push(t.name); return t.name; };
+    const splitBefore = new Set(['r2c1']);
+    const parts = await fetchWithSplit({ name: 'r2c1', bbox: [0, 0, 2, 2] }, fetchTile, { splitFirst: (t) => splitBefore.has(t.name) });
+    assert.deepEqual(asked, ['r2c1-r1c1', 'r2c1-r1c2', 'r2c1-r2c1', 'r2c1-r2c2']);
+    assert.equal(parts.length, 4);
+  });
+
+  test('쪼갤 깊이가 남지 않았으면 splitFirst여도 그 타일을 받는다', async () => {
+    const parts = await fetchWithSplit({ name: 'r1c1', bbox: [0, 0, 1, 1] }, async (t) => t.name, { maxDepth: 0, splitFirst: () => true });
+    assert.deepEqual(parts.map((p) => p.tile.name), ['r1c1']);
+  });
+
   test('이름 없는 타일(타일링 없음)을 쪼개면 조각 이름만 쓴다', async () => {
     const fetchTile = async (t) => { if (t.name === '') throw mirrorsFailed(); return t.name; };
     const parts = await fetchWithSplit({ name: '', bbox: [0, 0, 2, 2] }, fetchTile);
     assert.deepEqual(parts.map((p) => p.tile.name), ['r1c1', 'r1c2', 'r2c1', 'r2c2']);
+  });
+});
+
+describe('hasSplitCache (전에 쪼개 받은 조각 원본이 있는가)', () => {
+  const raw = ['roads-r2c1-758cc7511e.overpassql', 'roads-r2c1-r1c1-2413d95aed.json', 'roads-r2c2-r1c1-aa.overpassql', 'roads-r1c1-28bc86b013.json'];
+
+  test('받은 조각 .json이 있으면 참이다', () => {
+    assert.equal(hasSplitCache(raw, 'roads-r2c1'), true);
+  });
+
+  test('쿼리 파일(.overpassql)만 있거나 타일 자신의 원본만 있으면 거짓이다', () => {
+    assert.equal(hasSplitCache(raw, 'roads-r2c2'), false);
+    assert.equal(hasSplitCache(raw, 'roads-r1c1'), false);
   });
 });
