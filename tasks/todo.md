@@ -364,17 +364,17 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 4. SPEC 성공 기준 1~10 대조표를 process-log에 작성한다.
 
 **Acceptance criteria:**
-- [ ] 성공 기준 10개에 각각 근거(명령 출력, 스크린샷, URL)가 있다.
-- [ ] 아티팩트 URL이 기록되어 있다.
+- [x] 성공 기준 10개에 각각 근거(명령 출력, 스크린샷, URL)가 있다. (process-log 대조표)
+- [x] 아티팩트 URL이 기록되어 있다. (https://claude.ai/artifact/XaLtnsbgTm5SE9ntDaByGB, 버전 1797057958-a201)
 
 **Verification:**
-- [ ] `node scripts/process.mjs && node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html && node --test tests/`
-- [ ] 아티팩트 스모크
+- [x] `node scripts/process.mjs && node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html && node --test tests/`
+- [x] 아티팩트 스모크
 
 **Dependencies:** Task 18
 **Files:** `docs/process-log.md`
 **Scope:** S
 
 ### ✅ Checkpoint: Complete
-- [ ] SPEC 성공 기준 1~10 충족
+- [x] SPEC 성공 기준 1~10 충족 (위성 관련 항목은 약관상 제외로 해당 없음)
 - [ ] **사람 검토** → V1 종료, V2 delta spec 착수
