@@ -323,3 +323,20 @@ describe('bootScript (classic 부트스트랩)', () => {
     assert.equal(progressEl.textContent, '100%');
   });
 });
+
+import { withRegionTitle } from '../scripts/build.mjs';
+
+describe('withRegionTitle (템플릿 제목을 지역 제목으로)', () => {
+  const template = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+
+  test('인천 내륙 빌드는 <title>·<h1>·설명에 남동구가 남지 않는다', () => {
+    const html = withRegionTitle(template, '인천 내륙');
+    assert.match(html, /<title>인천 내륙 소방 3D 지도<\/title>/);
+    assert.match(html, /<h1>인천 내륙 소방 3D 지도<\/h1>/);
+    assert.doesNotMatch(html, /남동구/);
+  });
+
+  test('남동구 빌드는 템플릿 그대로다', () => {
+    assert.equal(withRegionTitle(template, '인천 남동구'), template);
+  });
+});

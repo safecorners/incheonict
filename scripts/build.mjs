@@ -167,6 +167,12 @@ function sourceCommit() {
 
 const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+const TEMPLATE_REGION_TITLE = '인천 남동구';
+
+export function withRegionTitle(template, title) {
+  return template.replaceAll(TEMPLATE_REGION_TITLE, title);
+}
+
 export function assembleHtml(template, { boot, app, blocks, build = null }) {
   for (const marker of ['<!-- @BOOT -->', '<!-- @APP -->', '<!-- @DATA -->']) {
     if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
@@ -207,7 +213,7 @@ async function build(args) {
   const opts = parseBuildArgs(args);
   const region = await loadRegion(opts.region);
   const dir = processedDir(region);
-  const template = await readFile(join(ROOT, 'src', 'index.html'), 'utf8');
+  const template = withRegionTitle(await readFile(join(ROOT, 'src', 'index.html'), 'utf8'), region.title);
   const app = await bundleModules(join(ROOT, 'src', 'app.js'));
   const processed = {};
   for (const [key, name] of Object.entries(PROCESSED_FILES)) {
