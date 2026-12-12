@@ -1,0 +1,29 @@
+{
+  "description": "Phase 4 측정 목록 (Task M4: T17·T18·T19). node scripts/measure.mjs --plan docs/perf/runs-phase4.json 으로 한 번에 돈다. 기본값(그림자·AO·글래스 켬, dpr 2)이 기준이고, 실행마다 토글 하나만 바꾼다. floor-*는 SPEC 성공 기준 7(주 화면 120 Hz, vsync 켬, 평균 50 fps 이상·p95 33 ms 이하) 판정용, frame-*는 vsync를 풀고 비용을 비교한다. network 실행은 gzip 6 로컬 서버(Pages처럼)로 받는다. Pages 주소에서 다시 찍는 것은 배포 승인 뒤의 일이다.",
+  "region": "incheon",
+  "builds": {
+    "main": []
+  },
+  "defaults": { "repeat": 3 },
+  "runs": [
+    { "name": "load-file", "for": ["T17", "T18"], "note": "5단계(셰이더 미리 컴파일, 그림자·AO 준비)까지 넣은 로딩" },
+    { "name": "load-4g", "load": "network", "throttle": "fast4g", "for": ["T17"] },
+    { "name": "screens-4g", "load": "network", "throttle": "fast4g", "repeat": 1, "screens": true, "for": ["T17", "T19"], "note": "단계 0~5와 ready 스크린샷(패널 열림). 시간 비교에는 쓰지 않는다" },
+
+    { "name": "floor-fit", "vsync": "on", "for": ["T18"] },
+    { "name": "floor-near", "vsync": "on", "view": "near", "for": ["T18"] },
+
+    { "name": "frame-fit", "vsync": "off", "for": ["T18", "T19"] },
+    { "name": "frame-near", "vsync": "off", "view": "near", "for": ["T18", "T19"] },
+    { "name": "frame-shadow-off-fit", "vsync": "off", "flags": "shadow=off", "for": ["T18"] },
+    { "name": "frame-shadow-off-near", "vsync": "off", "view": "near", "flags": "shadow=off", "for": ["T18"] },
+    { "name": "frame-ao-off-fit", "vsync": "off", "flags": "ao=off", "for": ["T18"] },
+    { "name": "frame-ao-off-near", "vsync": "off", "view": "near", "flags": "ao=off", "for": ["T18"] },
+    { "name": "frame-finish-off-fit", "vsync": "off", "flags": "shadow=off,ao=off", "for": ["T18"] },
+    { "name": "frame-finish-off-near", "vsync": "off", "view": "near", "flags": "shadow=off,ao=off", "for": ["T18"] },
+
+    { "name": "frame-glass-off-fit", "vsync": "off", "flags": "glass=off", "for": ["T19"] },
+    { "name": "frame-dpr-1-fit", "vsync": "off", "flags": "dpr=1", "for": ["T19"] },
+    { "name": "frame-dpr-1.5-fit", "vsync": "off", "flags": "dpr=1.5", "for": ["T19"] }
+  ]
+}
