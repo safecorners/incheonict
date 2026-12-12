@@ -14,6 +14,7 @@ export const MIRRORS = [
 ];
 
 const RAW_DIR = join(ROOT, 'maps', 'raw', 'osm');
+const OVERPASS_RETRY = { attempts: 6, backoff_ms: 15_000 };
 
 const bboxFilter = ([w, s, e, n]) => `(${s},${w},${n},${e})`;
 
@@ -73,7 +74,7 @@ async function runQuery(name, query) {
         headers: { 'User-Agent': 'namdong-fire-map/0.1 (open data benchmark; node)' },
       },
       timeout_ms: 660_000,
-      backoff_ms: 5000,
+      ...OVERPASS_RETRY,
       parse: async (res) => { const text = await res.text(); parseOverpass(text); return text; },
     });
     server = r.url;
