@@ -51,7 +51,7 @@ export function buildSchoolzones(items, area) {
 export async function processSchoolzones({ dir, region }) {
   const entry = await readManifestEntry('schoolzones');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 schoolzones 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs schoolzones를 실행하세요.');
-    const items = await readStandardItems(entry);
+  const items = await readStandardItems(entry);
   const { zones, stats } = buildSchoolzones(items, await regionArea(region));
   const referenceDates = [...new Set(zones.map((z) => z.referenceDate).filter(Boolean))].sort();
   const byInstitution = zones.reduce((m, z) => ((m[z.institution] = (m[z.institution] ?? 0) + 1), m), {});

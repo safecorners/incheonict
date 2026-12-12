@@ -68,7 +68,7 @@ export async function readStandardItems(entry) {
 export async function processHydrants({ dir, region }) {
   const entry = await readManifestEntry('hydrants');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 hydrants 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs hydrants를 실행하세요.');
-    const items = await readStandardItems(entry);
+  const items = await readStandardItems(entry);
   const { hydrants, stats } = buildHydrants(items, await regionArea(region));
   const referenceDates = [...new Set(items.map((i) => text(i.referenceDate)).filter(Boolean))].sort();
 

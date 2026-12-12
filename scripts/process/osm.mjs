@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { bboxOf, bufferBbox, pointInRing } from '../../src/geo/polygon.js';
 import { regionArea } from '../lib/region.mjs';
+import { inBbox, insideTestOf } from '../lib/points.mjs';
 import { ROOT, readManifestEntry, writeRegionRecord, regionView, appendProcessLog, nowKst, summarizeBody } from '../lib/common.mjs';
 
 export const VEHICLE_HIGHWAY = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road)(_link)?$/;
@@ -11,8 +12,6 @@ export const VEHICLE_HIGHWAY = /^(motorway|trunk|primary|secondary|tertiary|uncl
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
 const roundPt = ([lon, lat]) => [round7(lon), round7(lat)];
 const samePt = (a, b) => a[0] === b[0] && a[1] === b[1];
-const inBbox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
-const insideTestOf = (area) => (Array.isArray(area) ? (pt) => inBbox(pt, area) : area);
 
 export function parseOverpass(text) {
   let json;
