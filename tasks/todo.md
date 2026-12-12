@@ -90,7 +90,7 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 - [x] 테스트 전부 통과, 빌드·검증 통과
 - [x] Pages 주소에서 0→1단계가 쌓이고, Fast 4G 측정에서 `stage-1`이 마지막 블록 도착보다 앞선다
 - [x] `file://`과 Pages + Fast 4G 측정이 `results.jsonl`에 있다
-- [ ] **사람 검토**
+- [x] **사람 검토** (결정은 `docs/process-log.md` «Checkpoint 1 사람 검토 결정»)
 
 ---
 
@@ -165,19 +165,20 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Estimated scope:** S
 
 ### Task 9: 인천 빌드와 출발점 측정
-**Description:** 인천 데이터를 V1 렌더링 방식(전체 병합) 그대로 빌드한다. 이것이 `merge` 기법의 상태이자 비교의 출발점이다. 첫 화면 초점과 카메라 범위를 인천에 맞추고, 두 조건으로 측정한다. 인천 빌드는 16 MiB를 넘을 수 있으므로 `verify.mjs`의 16 MiB 상한 검사를 빼고, 크기는 레이어별 바이트 표로 기록만 한다(SPEC 절별 변경 «용량 예산»). V1의 나머지 검사는 유지한다.
+**Description:** 인천 데이터를 V1 렌더링 방식(전체 병합) 그대로 빌드한다. 이것이 `merge` 기법의 상태이자 비교의 출발점이다. 첫 화면 초점과 카메라 범위를 인천에 맞추고, 두 조건으로 측정한다. 인천 빌드는 16 MiB를 넘을 수 있으므로 `verify.mjs`의 16 MiB 상한 검사를 빼고, 크기는 레이어별 바이트 표로 기록만 한다(SPEC 절별 변경 «용량 예산»). V1의 나머지 검사는 유지한다. 인천을 빌드할 수 있게 되므로 `DEFAULT_REGION`을 `incheon`으로 바꾼다(Checkpoint 1 사람 검토 결정).
 
 **Acceptance criteria:**
 - [ ] `dist/incheon-map.html`이 `file://`에서 콘솔 0건으로 열리고, 패널의 레이어별 개수가 `processed/incheon/` 건수와 같다.
 - [ ] 출발점 측정(용량 표, 단계 시각, vsync 켬·해제 회전 프레임 시간, 힙)이 `results.jsonl`에 있다.
 - [ ] 피킹(건물·시설 클릭 카드)이 인천 범위에서도 동작한다.
+- [ ] `--region` 없이 실행한 정제·빌드·검증·배포·측정이 인천을 대상으로 한다(`DEFAULT_REGION = 'incheon'`).
 
 **Verification:**
 - [ ] 공통 검증 명령 (`--region incheon`)
 - [ ] `node scripts/measure.mjs --url file://… --vsync on|off --repeat 3`
 
 **Dependencies:** Task 3, 6, 7, 8
-**Files likely touched:** `scripts/build.mjs`, `scripts/verify.mjs`, `regions/incheon.json`, `src/camera-fit.js`, `src/app.js`
+**Files likely touched:** `scripts/build.mjs`, `scripts/verify.mjs`, `scripts/lib/region.mjs`, `regions/incheon.json`, `src/camera-fit.js`, `src/app.js`
 **Estimated scope:** S
 
 ### Checkpoint 2: 인천 데이터
@@ -336,7 +337,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [ ] 두 토글이 실행 중에 바로 바뀌고, 각각 켬·끔 프레임 시간이 기록되어 있다.
-- [ ] 기본 설정이 vsync 60 Hz에서 평균 50 fps 이상, p95 33 ms 이하다. 못 넘으면 기본값을 끄거나 품질을 낮추고 그 결정과 수치를 기록한다.
+- [ ] 기본 설정이 주 화면(120 Hz), vsync 켬에서 평균 50 fps 이상, p95 33 ms 이하다. 못 넘으면 기본값을 끄거나 품질을 낮추고 그 결정과 수치를 기록한다.
 
 **Verification:**
 - [ ] `node --test tests/`

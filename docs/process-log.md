@@ -718,3 +718,11 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - 주석이 설명하던 의도 가운데 코드로 드러나지 않던 것은 이름으로 옮겼다: `showGridPaperThroughCanvas`/`coverGridPaperWithWhite`(로딩 중 투명 캔버스), `createBoundaryAndCoastWire`/`removeAndDispose`(1단계 와이어), `showSelection`(선택 표시, 성능 표시 `perfMark`와 구분), `north_m`(북쪽 = −z), `maxValueCount`, `SPACE_BEFORE_LAST_WORD`, `outsideClipDepth`, `excludeFromPicking`, `polygonFirstVertex`, `segmentStart_m`, `observeLongTasksOrNull`.
 - 번들러가 만든 결과물 안의 모듈 구분 표시(`// ---- <모듈>`)는 소스가 아니라 빌드 출력이라 그대로 두었다.
 - 테스트 370개 그대로 통과(테스트 수정 없음), 빌드·검증 통과, 브라우저에서 단계 표시·와이어 제거·선택 표시·Esc 확인.
+
+### Checkpoint 1 사람 검토 결정 (2026-12-13)
+
+1. **회전 판정 화면**: 주 화면(내장 디스플레이, 120 Hz)에서 판정한다. SPEC 성공 기준 7과 «기준 기기», todo 마지막 점검 항목을 고쳤다. 기준값(평균 50 fps 이상, p95 33 ms 이하)은 그대로다.
+   - 이유: 측정이 매번 같은 화면에서 재현되는 것이 더 중요하다. 60 Hz 외부 모니터는 늘 연결되어 있지 않고, 측정 창 화면을 고르는 기능을 새로 만들어야 한다. 결과에는 화면 주사율(`env.display`)이 이미 남는다.
+   - 주의: 프레임 시간이 화면 주기 단위로 끊기므로(120 Hz는 8.3 ms, 60 Hz는 16.7 ms) 같은 부하라도 두 화면의 fps가 다르다. V1의 «60 Hz에서 60.0 fps»와는 직접 비교하지 않는다.
+2. **`DEFAULT_REGION`**: Task 9에서 `incheon`으로 바꾼다. 인천 정제 데이터가 생기기 전에 바꾸면 `--region` 없이 실행한 빌드가 실패하고, 배포도 기본값을 따르므로 인천을 처음 빌드하는 시점에 맞춘다. todo Task 9에 수용 기준으로 넣었다.
+3. **16 MiB 상한**: 계획대로 Task 9에서 `verify.mjs`의 상한 검사를 뺀다. 크기는 레이어별 바이트 표로 출력만 한다.
