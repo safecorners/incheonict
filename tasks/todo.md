@@ -346,11 +346,11 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 전체 레이어를 켜고 10초 자동 회전하며 평균 fps를 재는 `#perf` 모드를 만든다. 50 fps에 못 미치면 그림자 → 픽셀 비율 상한 → 건물 구역 분할 컬링 → 라벨 수 순서로 튜닝한다.
 
 **Acceptance criteria:**
-- [ ] 측정값과 적용한 튜닝이 process-log에 있다.
-- [ ] 평균 50 fps 이상이다.
+- [x] 측정값과 적용한 튜닝이 process-log에 있다. (튜닝 불필요, 근거 기록)
+- [x] 평균 50 fps 이상이다. (M3 Pro, 픽셀 비율 2: vsync 60.0 fps, 제한 해제 422 fps)
 
 **Verification:**
-- [ ] in-app 브라우저에서 `#perf` 결과 확인
+- [x] in-app 브라우저에서 `#perf` 결과 확인 — 패널이 숨겨져 rAF 1 Hz로 묶여, 같은 Mac의 Chrome(Metal GPU)을 CDP로 띄워 측정 (process-log Task 18)
 
 **Dependencies:** Task 17
 **Files:** `src/perf.js`, `src/app.js`
