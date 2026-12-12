@@ -70,15 +70,15 @@ T20 README ─ T21 최종 검증·배포·SPEC 반영 ────────�
 ## Task List
 
 ### Phase 1: 걷는 뼈대 (남동구 데이터로)
-- [ ] Task 1: 지역 설정과 지역별 정제 폴더 (남동구 재생성이 V1과 같음)
-- [ ] Task 2: 스트리밍 HTML과 단계 0~1 표시 (classic 부트스트랩, 도착 신호, `performance.mark`)
-- [ ] Task 3: CDP 측정 스크립트 (`file://`, Fast 4G, vsync 켬/해제, `results.jsonl`)
-- [ ] Task 4: GitHub Pages 배포 스크립트와 첫 게시 (첫 push 전 사람 확인)
+- [x] Task 1: 지역 설정과 지역별 정제 폴더 (남동구 재생성이 V1과 같음)
+- [x] Task 2: 스트리밍 HTML과 단계 0~1 표시 (classic 부트스트랩, 도착 신호, `performance.mark`)
+- [x] Task 3: CDP 측정 스크립트 (`file://`, Fast 4G, vsync 켬/해제, `results.jsonl`)
+- [x] Task 4: GitHub Pages 배포 스크립트와 첫 게시 (첫 push 전 사람 확인)
 
 ### Checkpoint 1: 뼈대
-- [ ] 테스트 전부 통과, 빌드·검증 통과
-- [ ] Pages 주소에서 0→1단계가 쌓이고, Fast 4G 측정에서 `stage-1`이 마지막 블록 도착보다 앞선다
-- [ ] 두 조건 측정 결과가 `results.jsonl`에 있다
+- [x] 테스트 전부 통과, 빌드·검증 통과
+- [x] Pages 주소에서 0→1단계가 쌓이고, Fast 4G 측정에서 `stage-1`이 마지막 블록 도착보다 앞선다
+- [x] 두 조건 측정 결과가 `results.jsonl`에 있다
 - [ ] 사람 검토
 
 ### Phase 2: 인천 내륙 데이터

@@ -24,13 +24,13 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 **Description:** 지역마다 다른 값(AOI 정의, 버퍼, 투영 원점, 초점, 출력 이름)을 `regions/*.json`으로 모은다. 정제·빌드가 `--region`을 받게 한다. V1 정제 결과를 `maps/processed/namdong/`으로 옮긴다. 이 작업에서는 남동구만 동작하면 된다.
 
 **Acceptance criteria:**
-- [ ] `node scripts/process.mjs --region namdong` 결과가 옮기기 전 V1 파일과 `meta.generatedAt`만 빼고 바이트 단위로 같다.
-- [ ] `node scripts/build.mjs --region namdong`이 V1과 같은 화면을 만든다(레이어 개수 일치, 콘솔 0건).
-- [ ] 투영 원점을 `window.json`에서 읽고, 코드 안의 남동구 고정값(`ORIGIN`, OSM 쿼리 속 구 이름, 출력 이름)이 지역 설정으로 옮겨졌다.
+- [x] `node scripts/process.mjs --region namdong` 결과가 옮기기 전 V1 파일과 `meta.generatedAt`만 빼고 바이트 단위로 같다.
+- [x] `node scripts/build.mjs --region namdong`이 V1과 같은 화면을 만든다(레이어 개수 일치, 콘솔 0건).
+- [x] 투영 원점을 `window.json`에서 읽고, 코드 안의 남동구 고정값(`ORIGIN`, OSM 쿼리 속 구 이름, 출력 이름)이 지역 설정으로 옮겨졌다.
 
 **Verification:**
-- [ ] 공통 검증 명령 (`--region namdong`)
-- [ ] 옮기기 전후 `processed/` 비교 스크립트 결과를 process-log에 기록
+- [x] 공통 검증 명령 (`--region namdong`)
+- [x] 옮기기 전후 `processed/` 비교 스크립트 결과를 process-log에 기록
 
 **Dependencies:** None
 **Files likely touched:** `regions/namdong.json`, `scripts/lib/common.mjs`, `scripts/process.mjs`, `scripts/build.mjs`, `src/geo/project.js`
@@ -40,13 +40,13 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 **Description:** 데이터 블록을 가벼운 순서로 배치하고, 블록마다 classic 인라인 도착 신호를 붙인다. 문서 맨 앞에 classic 부트스트랩을 둔다. 부트스트랩은 0단계(모눈종이, 제목, 로딩 %)를 그리고, `import()`로 three.js와 앱을 불러온 뒤 도착한 블록부터 처리한다. 1단계는 경계·해안선 와이어다. 단계마다 `performance.mark('stage-N')`을 남긴다. **첫 단계는 이 구조가 실제로 파싱 도중에 그려지는지 확인하는 실측이다**(plan 위험 1).
 
 **Acceptance criteria:**
-- [ ] 빌드된 HTML의 블록 순서가 경계 → 수계 → 도로 → 시설 → 건물이고, 블록마다 도착 신호가 뒤따른다(빌드 테스트). `verify.mjs`도 이 순서를 검사한다.
-- [ ] 네트워크를 느리게 걸고 열었을 때 `stage-1` 시각이 마지막 블록 도착 시각보다 앞선다.
-- [ ] 이후 단계는 지금처럼 한 번에 그려도 된다. 최종 화면과 기능(토글, 카드, 라벨, `#perf`)은 V1과 같다.
+- [x] 빌드된 HTML의 블록 순서가 경계 → 수계 → 도로 → 시설 → 건물이고, 블록마다 도착 신호가 뒤따른다(빌드 테스트). `verify.mjs`도 이 순서를 검사한다.
+- [x] 네트워크를 느리게 걸고 열었을 때 `stage-1` 시각이 마지막 블록 도착 시각보다 앞선다.
+- [x] 이후 단계는 지금처럼 한 번에 그려도 된다. 최종 화면과 기능(토글, 카드, 라벨, `#perf`)은 V1과 같다.
 
 **Verification:**
-- [ ] 공통 검증 명령 (`--region namdong`)
-- [ ] `scripts/serve.mjs`에 느린 전송 옵션을 더하거나 CDP 스로틀로 열어 단계 시각 확인, 스크린샷 두 장(0단계, 1단계)
+- [x] 공통 검증 명령 (`--region namdong`)
+- [x] `scripts/serve.mjs`에 느린 전송 옵션을 더하거나 CDP 스로틀로 열어 단계 시각 확인, 스크린샷 두 장(0단계, 1단계)
 
 **Dependencies:** Task 1
 **Files likely touched:** `src/index.html`, `scripts/build.mjs`, `scripts/verify.mjs`, `src/loader/bootstrap.js`, `src/loader/feed.js`, `src/app.js`
@@ -58,13 +58,13 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 - 앱 측정(`src/perf.js`)에 더할 것: 단계 시각, 긴 작업(50 ms 초과), JS 힙, `renderer.info`, GPU 버퍼 바이트 추정
 
 **Acceptance criteria:**
-- [ ] 한 번 실행하면 회전 지표(평균·p95·최대 프레임 시간, 50 ms 초과 횟수)와 로딩 지표(단계 시각, 긴 작업, 힙)가 한 줄에 담긴다.
-- [ ] 각 줄에 기기, Chrome 버전, WebGL 렌더러 문자열, 조건(스로틀 실제 값 포함), 빌드 커밋, 켜진 기법이 들어간다.
-- [ ] `--repeat 3`이면 3회 재고 중앙값 줄을 따로 남긴다.
+- [x] 한 번 실행하면 회전 지표(평균·p95·최대 프레임 시간, 50 ms 초과 횟수)와 로딩 지표(단계 시각, 긴 작업, 힙)가 한 줄에 담긴다.
+- [x] 각 줄에 기기, Chrome 버전, WebGL 렌더러 문자열, 조건(스로틀 실제 값 포함), 빌드 커밋, 켜진 기법이 들어간다.
+- [x] `--repeat 3`이면 3회 재고 중앙값 줄을 따로 남긴다.
 
 **Verification:**
-- [ ] `node --test tests/` (통계·결과 줄 형식·인자 파싱 테스트)
-- [ ] 남동구 빌드로 두 조건 실측 → `results.jsonl` 줄 확인
+- [x] `node --test tests/` (통계·결과 줄 형식·인자 파싱 테스트)
+- [x] 남동구 빌드로 두 조건 실측 → `results.jsonl` 줄 확인
 
 **Dependencies:** Task 2
 **Files likely touched:** `scripts/measure.mjs`, `scripts/lib/cdp.mjs`, `src/perf.js`, `tests/measure.test.mjs`
@@ -74,22 +74,22 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 **Description:** `scripts/deploy.mjs`가 빌드 → `verify.mjs` → `gh-pages` 브랜치(git worktree)에 `index.html`(+ `variants/*.html`)을 올린다. 배포 커밋에는 빌드에 쓴 `main` 커밋을 적는다. Pages 소스는 `gh-pages` 브랜치 루트로 설정한다. **첫 push와 Pages 켜기 직전에 사람에게 확인한다**(공개 게시).
 
 **Acceptance criteria:**
-- [ ] `verify.mjs`가 실패하면 아무것도 올리지 않고 멈춘다(테스트).
-- [ ] `https://safecorners.github.io/incheonict/`에서 남동구 뼈대가 콘솔 0건으로 열리고 출처 표기가 보인다.
-- [ ] 같은 주소를 Fast 4G로 측정한 줄이 `results.jsonl`에 있다.
+- [x] `verify.mjs`가 실패하면 아무것도 올리지 않고 멈춘다(테스트).
+- [x] `https://safecorners.github.io/incheonict/`에서 남동구 뼈대가 콘솔 0건으로 열리고 출처 표기가 보인다.
+- [x] 같은 주소를 Fast 4G로 측정한 줄이 `results.jsonl`에 있다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] 배포 후 Pages 주소 스모크 + `node scripts/measure.mjs --url <Pages> --throttle fast4g`
+- [x] `node --test tests/`
+- [x] 배포 후 Pages 주소 스모크 + `node scripts/measure.mjs --url <Pages> --throttle fast4g`
 
 **Dependencies:** Task 2 (측정 확인은 Task 3)
 **Files likely touched:** `scripts/deploy.mjs`, `scripts/verify.mjs`, `tests/deploy.test.mjs`
 **Estimated scope:** S
 
 ### Checkpoint 1: 뼈대
-- [ ] 테스트 전부 통과, 빌드·검증 통과
-- [ ] Pages 주소에서 0→1단계가 쌓이고, Fast 4G 측정에서 `stage-1`이 마지막 블록 도착보다 앞선다
-- [ ] `file://`과 Pages + Fast 4G 측정이 `results.jsonl`에 있다
+- [x] 테스트 전부 통과, 빌드·검증 통과
+- [x] Pages 주소에서 0→1단계가 쌓이고, Fast 4G 측정에서 `stage-1`이 마지막 블록 도착보다 앞선다
+- [x] `file://`과 Pages + Fast 4G 측정이 `results.jsonl`에 있다
 - [ ] **사람 검토**
 
 ---

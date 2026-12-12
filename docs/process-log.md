@@ -647,3 +647,24 @@
   - **Fast 4G에서 `stage-1`(1.59 s)이 마지막 블록 도착(9.26 s)보다 7.7초 앞선다.** `file://`에서는 받는 시간이 없어 블록이 108 ms에 모두 도착하고, `stage-1`(211 ms)은 그 뒤다. three.js를 받아 실행하는 시간이 더 길기 때문이다.
   - 긴 작업 최대 약 310~360 ms는 `ready` 직전의 장면 구성(건물 디코딩·병합 등 V1 방식 그대로)이다. 단계 업로드 기법(Task 14)과 워커(Task 12)의 출발점이다.
 - 테스트: 315 → 344개, 모두 통과.
+
+### Task 4: GitHub Pages 배포 (2026-12-12)
+
+- **도구**: `scripts/deploy.mjs [--region namdong] [--push]`. 빌드 → `verify.mjs` → `gh-pages` 브랜치(git worktree)에 `index.html` + `.nojekyll`을 커밋. `--push`일 때만 원격에 올린다.
+  - 멈추는 조건(테스트): 검증 실패, 작업 트리가 더러움, 빌드에 `<meta name="build">`가 없음, 소스 커밋이 원격에 없음. 커밋 메시지 `deploy: <region> 빌드 (소스 <sha>)`로 공개 버전에서 소스를 찾는다.
+- **문제 3 — 기존 `gh-pages` 브랜치를 못 찾음**: 출력을 버린(`stdio: 'ignore'`) git 명령은 `execFileSync`가 `null`을 돌려줘 `.trim()`에서 터졌고, `gitOk`가 늘 거짓이었다. 재현 테스트를 먼저 쓰고 `(out ?? '').trim()`으로 고쳤다(`30fb743`).
+- 사람 확인을 받고 브랜치 push, `gh-pages` push, Pages(`gh-pages` 루트) 켬 → https://safecorners.github.io/incheonict/ (HTTPS).
+- 전송 크기: Pages가 gzip으로 보내 3,577,277 B(원본 8.28 MiB).
+
+### Checkpoint 1 브라우저 검증 (2026-12-12)
+
+- **문제 4 — 로딩 중 빈 패널 카드**: Pages 0단계 스크린샷에서 비어 있는 레이어 카드가 로딩 줄을 덮고, 빈 정보·출처 카드가 흰 막대로 보였다. `.card:empty { display: none; }`(`2b6de28`), 다시 배포.
+- localhost(in-app 브라우저, 기능 확인): 레이어 체크박스 5개를 실제 클릭으로 끄면 draw call 14 → 5, 다시 켜면 14. 소화전 클릭 → 정보 카드(유형·관할 센터·주소 등), Esc로 닫힘. 접근성 트리에서 체크박스 5개가 «도로 (15,117개)»처럼 이름을 가진다. 외부 요청은 `cdn.jsdelivr.net`(three.js)뿐, 콘솔 0건.
+- Pages + Fast 4G 단계 스크린샷(`docs/perf/screens/namdong-pages-fast4g-{stage-0,stage-1,ready}.jpg`, 빌드 `2b6de28`): 0단계 334 ms 모눈종이 + 제목 + «데이터 받는 중 1%», 1단계 1,663 ms 경계·해안 선(30%), 완성 4,662 ms. 빈 카드는 보이지 않는다.
+- **Pages + Fast 4G 측정** (빌드 `2b6de28`, 3회): `stage-1` 1,668 / 1,684 / 1,602 ms, 마지막 블록 4,278 / 4,314 / 4,238 ms, `ready` 4,638 / 4,664 / 4,573 ms, 회전 평균 8.33 ms(120 Hz), 50 ms 초과 0, 콘솔 오류 0. **`stage-1`이 마지막 블록보다 약 2.6초 앞선다.** localhost Fast 4G(9.26 s)보다 마지막 블록이 빠른 것은 gzip 전송 때문이다.
+- 긴 작업은 `ready` 전 2개, 합 360 ms(최대 301 ms), `ready` 뒤 0개.
+- 테스트 354개 통과, 건너뜀 0.
+- **사람 검토에 올릴 것**:
+  1. 주 디스플레이가 120 Hz라 SPEC 성공 기준 7(«vsync 60 Hz»)을 어느 화면에서 판정할지.
+  2. `DEFAULT_REGION`은 아직 `namdong`(Task 5에서 `incheon`으로).
+  3. `verify.mjs`의 16 MiB 상한은 V1 그대로 남아 있다(인천 전체 빌드 전에 정한다).
