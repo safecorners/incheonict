@@ -40,7 +40,7 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 **Description:** 데이터 블록을 가벼운 순서로 배치하고, 블록마다 classic 인라인 도착 신호를 붙인다. 문서 맨 앞에 classic 부트스트랩을 둔다. 부트스트랩은 0단계(모눈종이, 제목, 로딩 %)를 그리고, `import()`로 three.js와 앱을 불러온 뒤 도착한 블록부터 처리한다. 1단계는 경계·해안선 와이어다. 단계마다 `performance.mark('stage-N')`을 남긴다. **첫 단계는 이 구조가 실제로 파싱 도중에 그려지는지 확인하는 실측이다**(plan 위험 1).
 
 **Acceptance criteria:**
-- [ ] 빌드된 HTML의 블록 순서가 경계 → 수계 → 도로 → 시설 → 건물이고, 블록마다 도착 신호가 뒤따른다(빌드 테스트).
+- [ ] 빌드된 HTML의 블록 순서가 경계 → 수계 → 도로 → 시설 → 건물이고, 블록마다 도착 신호가 뒤따른다(빌드 테스트). `verify.mjs`도 이 순서를 검사한다.
 - [ ] 네트워크를 느리게 걸고 열었을 때 `stage-1` 시각이 마지막 블록 도착 시각보다 앞선다.
 - [ ] 이후 단계는 지금처럼 한 번에 그려도 된다. 최종 화면과 기능(토글, 카드, 라벨, `#perf`)은 V1과 같다.
 
@@ -49,7 +49,7 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 - [ ] `scripts/serve.mjs`에 느린 전송 옵션을 더하거나 CDP 스로틀로 열어 단계 시각 확인, 스크린샷 두 장(0단계, 1단계)
 
 **Dependencies:** Task 1
-**Files likely touched:** `src/index.html`, `scripts/build.mjs`, `src/loader/bootstrap.js`, `src/loader/feed.js`, `src/app.js`
+**Files likely touched:** `src/index.html`, `scripts/build.mjs`, `scripts/verify.mjs`, `src/loader/bootstrap.js`, `src/loader/feed.js`, `src/app.js`
 **Estimated scope:** M
 
 ### Task 3: CDP 측정 스크립트
@@ -71,7 +71,7 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 **Estimated scope:** M
 
 ### Task 4: GitHub Pages 배포
-**Description:** `scripts/deploy.mjs`가 빌드 → `verify.mjs` → `gh-pages` 브랜치(git worktree)에 `index.html`(+ `variants/*.html`)을 올린다. 배포 커밋에는 빌드에 쓴 `main` 커밋을 적는다. **첫 push와 Pages 켜기 직전에 사람에게 확인한다**(공개 게시).
+**Description:** `scripts/deploy.mjs`가 빌드 → `verify.mjs` → `gh-pages` 브랜치(git worktree)에 `index.html`(+ `variants/*.html`)을 올린다. 배포 커밋에는 빌드에 쓴 `main` 커밋을 적는다. Pages 소스는 `gh-pages` 브랜치 루트로 설정한다. **첫 push와 Pages 켜기 직전에 사람에게 확인한다**(공개 게시).
 
 **Acceptance criteria:**
 - [ ] `verify.mjs`가 실패하면 아무것도 올리지 않고 멈춘다(테스트).
@@ -165,7 +165,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Estimated scope:** S
 
 ### Task 9: 인천 빌드와 출발점 측정
-**Description:** 인천 데이터를 V1 렌더링 방식(전체 병합) 그대로 빌드한다. 이것이 `merge` 기법의 상태이자 비교의 출발점이다. 첫 화면 초점과 카메라 범위를 인천에 맞추고, 두 조건으로 측정한다.
+**Description:** 인천 데이터를 V1 렌더링 방식(전체 병합) 그대로 빌드한다. 이것이 `merge` 기법의 상태이자 비교의 출발점이다. 첫 화면 초점과 카메라 범위를 인천에 맞추고, 두 조건으로 측정한다. 인천 빌드는 16 MiB를 넘을 수 있으므로 `verify.mjs`의 16 MiB 상한 검사를 빼고, 크기는 레이어별 바이트 표로 기록만 한다(SPEC 절별 변경 «용량 예산»). V1의 나머지 검사는 유지한다.
 
 **Acceptance criteria:**
 - [ ] `dist/incheon-map.html`이 `file://`에서 콘솔 0건으로 열리고, 패널의 레이어별 개수가 `processed/incheon/` 건수와 같다.
@@ -177,7 +177,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 - [ ] `node scripts/measure.mjs --url file://… --vsync on|off --repeat 3`
 
 **Dependencies:** Task 3, 6, 7, 8
-**Files likely touched:** `scripts/build.mjs`, `regions/incheon.json`, `src/camera-fit.js`, `src/app.js`
+**Files likely touched:** `scripts/build.mjs`, `scripts/verify.mjs`, `regions/incheon.json`, `src/camera-fit.js`, `src/app.js`
 **Estimated scope:** S
 
 ### Checkpoint 2: 인천 데이터
