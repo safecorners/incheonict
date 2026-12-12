@@ -1,4 +1,3 @@
-// 앱 쪽 디코더: src/geo/codec.js가 만든 압축 형식을 되살린다.
 import { decodeInts, TEXT_SEP } from '../geo/codec.js';
 import { fromLocal } from '../geo/project.js';
 
@@ -7,7 +6,6 @@ function decodeDict({ dict, idx }) {
   return (i) => (ids[i] ? dict[ids[i] - 1] : undefined);
 }
 
-// 좌표 차분 열 → 로컬 [x0, z0, x1, z1, …] (m)
 function decodeCoords(b64, quantum_m) {
   const d = decodeInts(b64);
   const out = new Float64Array(d.length);
@@ -22,12 +20,10 @@ function decodeCoords(b64, quantum_m) {
   return out;
 }
 
-// 반환: count, heights(Float32Array), polygons(i) → [[링 xz…]…] (첫 링이 바깥, 나머지는 구멍), attributes(i) → 카드용 속성
 export function decodeBuildings(p) {
   const { count } = p;
   const xz = decodeCoords(p.coords, p.quantum_m);
   const shape = decodeInts(p.shape);
-  // 건물 i → 폴리곤 [buildingPoly[i], buildingPoly[i+1]), 폴리곤 k → 링 [polyRing[k], polyRing[k+1]), 링 r → 꼭짓점 [ringVert[r], ringVert[r+1])
   const buildingPoly = new Uint32Array(count + 1);
   const polyRing = [0];
   const ringVert = [0];
@@ -101,7 +97,6 @@ export function decodeBuildings(p) {
   };
 }
 
-// 반환: { roads: [{ highway, name?, oneway, nodes: [노드 번호] }], nodes: [[lon, lat]…] } — base-data.js의 roadSegments가 그대로 받는 형태
 export function decodeRoads(p) {
   const head = decodeInts(p.head);
   const refs = decodeInts(p.refs);

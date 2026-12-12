@@ -1,13 +1,9 @@
-// 첫 화면 구도 계산 (three.js 없이 테스트할 수 있는 순수 함수).
-// 카메라는 초점에서 남쪽(+z)으로 tilt_deg만큼 기울어진 방향에 있고 북쪽을 바라본다.
 const RAD = Math.PI / 180;
 
-// 초점에서 카메라까지의 오프셋 [x, y, z]
 export function cameraOffset(distance_m, tilt_deg) {
   return [0, distance_m * Math.cos(tilt_deg * RAD), distance_m * Math.sin(tilt_deg * RAD)];
 }
 
-// 점을 정규화 화면 좌표 [x, y](-1~1, 위가 +y)로. 카메라 뒤에 있으면 [Infinity, Infinity].
 export function projectToView(point, target, distance_m, { fov_deg, aspect, tilt_deg }) {
   const t = tilt_deg * RAD;
   const [ox, oy, oz] = cameraOffset(distance_m, tilt_deg);
@@ -23,7 +19,6 @@ export function projectToView(point, target, distance_m, { fov_deg, aspect, tilt
   return [x, y];
 }
 
-// 모든 점이 |x|, |y| ≤ margin 안에 들어오는 최소 거리(m). 이분 탐색.
 export function fitDistance(target, points, opts) {
   const fits = (d) => points.every((p) => {
     const [x, y] = projectToView(p, target, d, opts);

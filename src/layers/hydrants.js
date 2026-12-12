@@ -1,4 +1,3 @@
-// 소화전·급수탑 레이어: 진한 파랑 짧은 기둥. 레이어 공통 인터페이스 { id, label, color, object3d, count, pick, setMarkerScale }.
 import * as THREE from 'three';
 
 import { createMarkers } from './markers.js';

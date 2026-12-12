@@ -1,14 +1,9 @@
-// 출처·기준일 패널: 빌드가 manifest에서 만든 data-credits({ sources })를 보여 준다.
-// 접힌 상태에서도 필수 표기(OSM 기여자, ⓒ 브이월드)와 기준일 범위가 보이고, 펼치면 소스 7개의 기준일·수집일이 나온다.
-// 처음에는 접어 둔다: 펼친 패널이 첫 화면의 남동구 일부를 가리기 때문이다.
-
 export function creditDateText(s) {
   if (!s.included) return s.decidedAt ? `싣지 않음 · 확인 ${s.decidedAt}` : '싣지 않음';
   if (!s.fetchedAt || s.fetchedAt === s.referenceDate) return `기준 ${s.referenceDate}`;
   return `기준 ${s.referenceDate} · 수집 ${s.fetchedAt}`;
 }
 
-// 실은 소스 기준일 전체의 범위 (접힌 줄에 쓴다)
 export function creditDateSpan(sources) {
   const dates = sources.filter((s) => s.included && s.referenceDate).flatMap((s) => s.referenceDate.split('~')).sort();
   if (!dates.length) return '';

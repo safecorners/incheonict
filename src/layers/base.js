@@ -1,5 +1,3 @@
-// 바탕 지도: 데이터 창 지면(회색), 남동구 지면(흰색), 수계, 도로, 구 경계.
-// 모두 y = 0 평면에 있으므로 깊이 대신 renderOrder로 쌓는다(z-fighting 없음). 이후의 건물·시설은 이 위에 그려진다.
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -13,11 +11,10 @@ export const COLORS = {
   outside: '#f1f2f4',
   boundary: '#4a4f57',
   water: '#dbe6ef',
-  waterLine: '#c3d4e3', // 선(하천·해안선)은 면 색으로는 흰 바탕에서 보이지 않아 한 단계 진하게
+  waterLine: '#c3d4e3',
   road: { major: '#9aa0a8', mid: '#b3b7be', minor: '#c9ccd1' },
 };
 
-// 도로 폭(m, 월드 단위). 간선일수록 굵다.
 const ROAD_WIDTH_M = { major: 14, mid: 9, minor: 4.5 };
 
 const ORDER = { outside: -50, ground: -49, water: -48, waterLine: -47, roadMinor: -46, roadMid: -45, roadMajor: -44, boundary: -43 };
@@ -36,7 +33,6 @@ function toShape(polygon) {
   return shape;
 }
 
-// Shape(xy, y = 북쪽)를 지면(xz)에 눕힌다: (x, y) → (x, 0, -y)
 function flatShapeMesh(shapes, material, order) {
   const geo = new THREE.ShapeGeometry(shapes);
   geo.rotateX(-Math.PI / 2);
@@ -59,7 +55,6 @@ export function createBaseLayers({ window: win, boundary, water, roads, nodes })
   const group = new THREE.Group();
   group.name = 'base';
 
-  // 데이터 창 전체: 옅은 회색
   const [w, s, e, n] = win.bbox;
   const [x0, z0] = toLocal([w, n]);
   const [x1, z1] = toLocal([e, s]);
@@ -68,7 +63,6 @@ export function createBaseLayers({ window: win, boundary, water, roads, nodes })
   outside.renderOrder = ORDER.outside;
   group.add(outside);
 
-  // 남동구: 흰 지면 + 진회색 경계선
   const aoiPolys = polygonsOf(boundary.geometry);
   group.add(flatShapeMesh(aoiPolys.map(toShape), flatMaterial(COLORS.ground), ORDER.ground));
   const boundarySegs = [];
@@ -85,7 +79,6 @@ export function createBaseLayers({ window: win, boundary, water, roads, nodes })
   boundaryLine.name = 'boundary';
   group.add(boundaryLine);
 
-  // 수계: 면은 한 메시, 선(하천·해안선)은 한 선분 묶음
   const waterPolys = water.features.filter((f) => f.type === 'Polygon').map((f) => toShape(f.coordinates));
   if (waterPolys.length) group.add(flatShapeMesh(waterPolys, flatMaterial(COLORS.water), ORDER.water));
   const waterSegs = [];
@@ -98,7 +91,6 @@ export function createBaseLayers({ window: win, boundary, water, roads, nodes })
   }
   if (waterSegs.length) group.add(segmentsMesh(waterSegs, lineMaterial(COLORS.waterLine, 6, true), ORDER.waterLine));
 
-  // 도로: 등급별 한 선분 묶음 (draw call 3회)
   const segs = roadSegments(roads.roads, nodes.nodes);
   const roadGroup = new THREE.Group();
   roadGroup.name = 'roads';

@@ -1,6 +1,3 @@
-// 어린이보호구역 레이어: 앰버 반투명 원(실제 반경, 기본 300 m)과 테두리. InstancedMesh 2개(draw call 2회).
-// 지면(y = 0)에 붙어 있다. 바탕 지도는 깊이를 쓰지 않으므로 깊이 검사만 켜 두면 z-fighting 없이 도로·경계 위에 그려지고,
-// 깊이를 쓰는 시설 마커(이후 건물)에는 가려진다. 반투명이라 불투명 마커보다 나중에 그려지기 때문이다.
 import * as THREE from 'three';
 
 import { toLocal } from '../geo/project.js';
@@ -25,7 +22,7 @@ export function createSchoolzoneLayer({ zones }) {
   );
   fill.renderOrder = ORDER.fill;
   edge.renderOrder = ORDER.edge;
-  edge.raycast = () => {}; // 피킹은 채움 원으로만
+  edge.raycast = () => {};
 
   const centers = [];
   const m = new THREE.Matrix4();
@@ -50,7 +47,6 @@ export function createSchoolzoneLayer({ zones }) {
     pick(hit) {
       if (hit.object !== fill || hit.instanceId == null) return null;
       const z = zones[hit.instanceId];
-      // 선택 고리(반경 1.35~1.75배)가 구역 테두리 바로 바깥에 오도록
       return { ...schoolzoneCard(z), at: centers[hit.instanceId], radius_m: z.radius_m / 1.3 };
     },
   };

@@ -1,4 +1,3 @@
-// 레이어 패널: 레이어마다 체크박스(토글), 색 견본, 이름, 개수. 레이어 인터페이스의 id·label·color·count·object3d만 본다.
 const fmt = (n) => n.toLocaleString('ko-KR');
 
 export function createLayerPanel(root, layers, { onToggle = () => {} } = {}) {

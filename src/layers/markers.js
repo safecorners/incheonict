@@ -1,10 +1,7 @@
-// 시설 마커: 같은 종류는 InstancedMesh 하나(draw call 1회).
-// 크기는 카메라 거리에 맞춰 바꾸되, 그 배율을 인스턴스 행렬에 넣어 Raycaster의 instanceId 피킹이 화면과 정확히 맞게 한다.
 import * as THREE from 'three';
 
 import { toLocal } from '../geo/project.js';
 
-// geometry는 반경 1 m 기준으로 만든다(배율 = 화면에 보일 반경 m).
 export function createMarkers({ name, coords, geometry, material, heightScale = 1 }) {
   const mesh = new THREE.InstancedMesh(geometry, material, coords.length);
   mesh.name = name;

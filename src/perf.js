@@ -1,11 +1,6 @@
-// 성능 측정 모드(#perf): 모든 레이어를 켠 채로 10초 동안 자동 회전하며 rAF 간격으로 프레임 시간을 잰다.
-// 로딩 지표(단계 시각, 블록 도착, 긴 작업)와 GPU 버퍼 추정도 여기서 모은다. 순수 함수는 three.js 없이 테스트한다.
-// 수치는 반올림하지 않은 원값으로 둔다(SPEC-incheon-perf Code Style).
-
 export const PERF_TARGET_FPS = 50;
 const SLOW_FRAME_MS = 50;
 
-// rAF 시각(ms) 목록 → 통계. 평균 fps = 프레임 수 / 전체 시간 (느린 프레임이 그대로 평균에 반영된다).
 export function summarizeFrames(times) {
   if (times.length < 2) throw new Error('프레임이 2개 이상 있어야 잴 수 있습니다');
   const dt = [];
@@ -25,12 +20,10 @@ export function summarizeFrames(times) {
   };
 }
 
-// OrbitControls는 deltaTime을 받으면 초당 (2π/60)·autoRotateSpeed 라디안을 돈다. duration_s에 한 바퀴가 되게.
 export function rotateSpeedFor(duration_s) {
   return 60 / duration_s;
 }
 
-// rAF 시각 간격의 중앙값. 멈춰 있는 동안 재면 vsync 켬일 때 화면 주사율 주기가 된다(60 Hz ≈ 16.7 ms, 120 Hz ≈ 8.3 ms).
 export function medianInterval(times) {
   const dt = [];
   for (let i = 1; i < times.length; i++) dt.push(times[i] - times[i - 1]);
@@ -40,7 +33,6 @@ export function medianInterval(times) {
   return dt.length % 2 ? dt[mid] : (dt[mid - 1] + dt[mid]) / 2;
 }
 
-// 측정 실행: warmup_ms 동안 멈춘 화면의 rAF 간격(idleFrame_ms)을 재고, 자동 회전을 켜 duration_s 동안 rAF 시각을 모은다.
 export function runPerf({ controls, warmup_ms = 1500, duration_s = 10 }) {
   return new Promise((resolve) => {
     const idle = [];
@@ -69,7 +61,6 @@ export function runPerf({ controls, warmup_ms = 1500, duration_s = 10 }) {
   });
 }
 
-// performance.mark 목록 → 단계(stage-N, ready) 시각과 블록 도착(block:<id>) 시각
 export function loadingMetrics(marks) {
   const stages = {};
   const blocks = {};
@@ -85,7 +76,6 @@ export function loadingMetrics(marks) {
   };
 }
 
-// Long Tasks API 항목 → 개수·합·최대, 완성(ready) 전후. 관측하지 못했으면 null.
 export function summarizeLongTasks(tasks, readyAt) {
   if (!tasks) return null;
   const sum = (list) => ({ count: list.length, total_ms: list.reduce((s, t) => s + t.duration, 0) });
@@ -99,8 +89,6 @@ export function summarizeLongTasks(tasks, readyAt) {
   };
 }
 
-// 장면 객체들이 가진 버퍼(정점 속성, 인덱스, 인스턴스 행렬·색) 바이트 합. GPU에 올라가는 양의 추정이다.
-// 같은 배열(공유 지오메트리, 인터리브 버퍼)은 한 번만 센다.
 export function gpuBufferBytes(objects) {
   const seen = new Set();
   let bytes = 0;

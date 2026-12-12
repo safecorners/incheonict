@@ -1,5 +1,3 @@
-// 소방서·119안전센터 레이어: 소방 레드. 소방서는 네모 탑, 안전센터는 원기둥으로 모양을 나눈다(InstancedMesh 2개).
-// 소화전보다 중요하므로 같은 화면 배율의 2.6배로 그린다(약 6.5 px). 그보다 작으면 네모 탑과 원기둥이 구분되지 않는다.
 import * as THREE from 'three';
 
 import { createMarkers } from './markers.js';

@@ -1,7 +1,3 @@
-// 3D 건물의 순수 계산 (three.js 없이 테스트할 수 있음): 병합 돌출 형상, 삼각형 → 건물 대응, 격자 피킹, 정보 카드.
-// 입력은 src/data/decode.js의 decodeBuildings 결과(로컬 xz, 링 구조, 높이)다.
-
-// 벽 아래쪽 정점 밝기(0~255). 위쪽은 255. 벽이 땅에 닿는 곳이 살짝 어두워져 앰비언트 오클루전처럼 보인다.
 export const WALL_BASE_SHADE = 196;
 
 function ringArea(xz, from, to) {
@@ -10,9 +6,6 @@ function ringArea(xz, from, to) {
   return s / 2;
 }
 
-// 꼭짓점 k마다 바닥 정점 2k, 지붕 정점 2k+1을 둔다. 지붕 삼각형은 지붕 정점을 같이 쓴다.
-// triangulate(contour, holes) → [[a, b, c]…] (contour + holes를 이은 번호). 앱에서는 THREE.ShapeUtils.triangulateShape.
-// 반환: positions(Float32), shade(Uint8, 정점 밝기), indices(Uint32), triStart(건물 i의 첫 삼각형 번호, 길이 count+1)
 export function buildExtrusion(d, triangulate) {
   const { count, xz, heights, ringVert, polyRing, buildingPoly } = d;
   const V = xz.length / 2;
@@ -32,7 +25,6 @@ export function buildExtrusion(d, triangulate) {
     shade[2 * k + 1] = 255;
   }
 
-  // 삼각형 수 상한: 벽 2V + 폴리곤마다 (꼭짓점 + 2×구멍 − 2)
   let roofBound = 0;
   for (let p = 0; p + 1 < polyRing.length; p++) {
     const nRings = polyRing[p + 1] - polyRing[p];
@@ -46,7 +38,6 @@ export function buildExtrusion(d, triangulate) {
   for (let i = 0; i < count; i++) {
     triStart[i] = t;
     for (let p = buildingPoly[i]; p < buildingPoly[i + 1]; p++) {
-      // 벽: 바깥 링은 (x, z) 평면에서 시계 방향, 구멍은 반시계 방향으로 돌면 벽 법선이 건물 바깥(구멍 쪽)을 향한다.
       for (let r = polyRing[p]; r < polyRing[p + 1]; r++) {
         const from = ringVert[r];
         const to = ringVert[r + 1];
@@ -62,7 +53,6 @@ export function buildExtrusion(d, triangulate) {
           tri(2 * a, 2 * b + 1, 2 * a + 1);
         }
       }
-      // 지붕
       const ringPts = (r) => {
         const pts = [];
         for (let k = ringVert[r]; k < ringVert[r + 1]; k++) pts.push([xz[2 * k], xz[2 * k + 1]]);
@@ -71,12 +61,11 @@ export function buildExtrusion(d, triangulate) {
       const contour = ringPts(polyRing[p]);
       const holes = [];
       for (let r = polyRing[p] + 1; r < polyRing[p + 1]; r++) holes.push(ringPts(r));
-      const base = ringVert[polyRing[p]]; // 바깥 링과 구멍은 xz에서 이어져 있다
+      const base = ringVert[polyRing[p]];
       for (const [a, b, c] of triangulate(contour, holes)) {
         const ia = base + a;
         const ib = base + b;
         const ic = base + c;
-        // 위를 향하게: (b − a) × (c − a)의 y 성분 = uz·vx − ux·vz > 0
         const ux = xz[2 * ib] - xz[2 * ia];
         const uz = xz[2 * ib + 1] - xz[2 * ia + 1];
         const vx = xz[2 * ic] - xz[2 * ia];
@@ -90,7 +79,6 @@ export function buildExtrusion(d, triangulate) {
   return { positions, shade, indices: indices.subarray(0, 3 * t), triStart, triangleCount: t };
 }
 
-// 삼각형 번호 → 건물 번호 (triStart에서 이분 탐색)
 export function buildingAtTriangle(triStart, face) {
   let lo = 0;
   let hi = triStart.length - 2;
@@ -101,7 +89,6 @@ export function buildingAtTriangle(triStart, face) {
   return lo;
 }
 
-// 광선-삼각형 교차 (Möller–Trumbore, 양면). 거리 t 또는 -1.
 function rayTriangle(o, d, P, ia, ib, ic) {
   const ax = P[3 * ia], ay = P[3 * ia + 1], az = P[3 * ia + 2];
   const e1x = P[3 * ib] - ax, e1y = P[3 * ib + 1] - ay, e1z = P[3 * ib + 2] - az;
@@ -120,7 +107,6 @@ function rayTriangle(o, d, P, ia, ib, ic) {
   return t > 1e-9 ? t : -1;
 }
 
-// 광선과 축 정렬 상자의 [t0, t1] 교차 구간. 없으면 null.
 function slab(o, d, min, max) {
   let t0 = 0;
   let t1 = Infinity;
@@ -139,7 +125,6 @@ function slab(o, d, min, max) {
   return [t0, t1];
 }
 
-// 건물 bbox를 cell_m 격자에 올려 두고, 광선이 지나는 칸만 차례로(DDA) 검사한다. 230만 개 삼각형을 매번 훑지 않기 위함.
 export function createBuildingPicker(g, d, { cell_m = 64 } = {}) {
   const { count, xz, heights, ringVert, polyRing, buildingPoly } = d;
   const bbox = new Float64Array(count * 4);
@@ -179,7 +164,6 @@ export function createBuildingPicker(g, d, { cell_m = 64 } = {}) {
     let best = Math.min(far, Infinity);
     let bestB = -1;
     let bestFace = -1;
-    // DDA 시작 칸
     const sx = o[0] + dir[0] * tIn;
     const sz = o[2] + dir[2] * tIn;
     let c = cellOf(sx, minX, cols);
@@ -215,7 +199,6 @@ export function createBuildingPicker(g, d, { cell_m = 64 } = {}) {
   return { raycast, cells: cols * rows };
 }
 
-// 정보 카드: { kind, title, rows }
 const HEIGHT_NOTE = { floors: '층수 × 3 m로 추정', default: '높이·층수 정보 없음, 기본값' };
 const num = (v) => String(Math.round(v * 100) / 100);
 

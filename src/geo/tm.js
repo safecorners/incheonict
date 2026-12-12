@@ -1,16 +1,11 @@
-// 횡메르카토르(TM) 정·역변환. 외부 라이브러리 없이 Krüger 급수(n⁴ 차수)로 구현한다.
-// 중앙경선에서 수백 km 안에서 mm 수준으로 정확하다.
-// 참고: C. F. F. Karney, "Transverse Mercator with an accuracy of a few nanometers", J. Geodesy 85 (2011).
 const DEG = Math.PI / 180;
 
-// EPSG:5186 Korea 2000 / Central Belt 2010 (GRS80). 건물 SHP의 .prj와 같다.
 export const EPSG5186 = Object.freeze({
   a: 6378137, invF: 298.257222101, lat0: 38, lon0: 127, k0: 1, fe: 200000, fn: 600000,
 });
 
 const cache = new WeakMap();
 
-// 매개변수마다 한 번만 계수를 계산한다.
 function constants(p) {
   let c = cache.get(p);
   if (c) return c;
@@ -32,7 +27,6 @@ function constants(p) {
     (4397 * n4) / 161280,
   ];
   c = { e, A, alpha, beta };
-  // 원점위도의 자오선 호(정규화): 경도차 0에서의 ξ
   c.xi0 = forwardXiEta(p.lat0 * DEG, 0, c)[0];
   cache.set(p, c);
   return c;
@@ -51,7 +45,6 @@ function forwardXiEta(phi, dLambda, { e, alpha }) {
   return [xi, eta];
 }
 
-// [lon, lat](도) → [x, y](m, 동향·북향)
 export function tmForward([lon, lat], p) {
   const c = constants(p);
   const [xi, eta] = forwardXiEta(lat * DEG, (lon - p.lon0) * DEG, c);
@@ -60,7 +53,6 @@ export function tmForward([lon, lat], p) {
   return [x, y];
 }
 
-// [x, y](m) → [lon, lat](도)
 export function tmInverse([x, y], p) {
   const c = constants(p);
   const xi = (y - p.fn) / (p.k0 * c.A) + c.xi0;
@@ -76,7 +68,6 @@ export function tmInverse([x, y], p) {
   return [p.lon0 + dLambda / DEG, lat];
 }
 
-// 등각위도의 tan(τ′)에서 측지위도의 tan(τ)를 뉴턴 반복으로 구한다 (Karney 2011, 식 19–21).
 function conformalToGeodeticTan(tauP, e) {
   const e2 = e * e;
   let tau = tauP;

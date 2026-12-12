@@ -1,13 +1,8 @@
-// HTML에 넣는 데이터의 압축 형식 (SPEC «용량 예산» 1단계). 빌드(Node)와 앱(브라우저)이 함께 쓴다.
-// - 좌표: 로컬 평면(m)을 0.1 m 정수로 양자화한 뒤, 앞 점과의 차이만 저장한다. 절대값을 먼저 양자화하므로 오차가 쌓이지 않는다.
-// - 정수 열: zigzag varint 바이트를 base64 문자열 하나로 묶는다.
-// - 문자열 열: 사전(빈도순) + 번호 열. 번호 0은 값 없음.
 import { getOrigin, toLocal } from './project.js';
 
 export const QUANTUM_M = 0.1;
 export const TEXT_SEP = '|';
 
-// ── base64 ───────────────────────────────────────────────────────────
 function bytesToBase64(bytes) {
   if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
   let s = '';
@@ -23,7 +18,6 @@ function base64ToBytes(b64) {
   return out;
 }
 
-// ── 정수 열 (부호 있는 값: zigzag 후 7비트씩 varint) ─────────────────────
 export function encodeInts(values) {
   const bytes = [];
   for (const v of values) {
@@ -37,7 +31,7 @@ export function encodeInts(values) {
 
 export function decodeInts(b64) {
   const bytes = base64ToBytes(b64);
-  const out = new Float64Array(bytes.length); // 값 개수 ≤ 바이트 수
+  const out = new Float64Array(bytes.length);
   let n = 0;
   for (let i = 0; i < bytes.length;) {
     let u = 0;
@@ -49,8 +43,6 @@ export function decodeInts(b64) {
   return out.subarray(0, n);
 }
 
-// ── 문자열 열 ─────────────────────────────────────────────────────────
-// 자주 나오는 값일수록 작은 번호(1바이트)를 받도록 빈도순으로 사전을 만든다.
 export function encodeDict(values) {
   const freq = new Map();
   for (const v of values) if (v != null && v !== '') freq.set(v, (freq.get(v) ?? 0) + 1);
@@ -64,8 +56,6 @@ export function encodeText(values) {
   return values.map((v) => v ?? '').join(TEXT_SEP);
 }
 
-// ── 좌표 ──────────────────────────────────────────────────────────────
-// 닫는 점(첫 점과 같은 마지막 점)은 저장하지 않는다. 앱은 링을 닫힌 것으로 다룬다.
 const openRing = (ring) => {
   const [a, b] = [ring[0], ring.at(-1)];
   return ring.length > 1 && a[0] === b[0] && a[1] === b[1] ? ring.slice(0, -1) : ring;
@@ -89,10 +79,8 @@ function coordWriter(origin) {
 }
 
 const r2 = (v) => Math.round(v * 100);
-const ADDRESS_TAIL = / (?=[^ ]+$)/; // 마지막 공백에서 나눈다: "인천광역시 남동구 구월동" + "123-1"
+const ADDRESS_TAIL = / (?=[^ ]+$)/;
 
-// 건물: shape 열에 건물마다 바깥 링 꼭짓점 수 × 2 + (구멍·부분 있음). 복잡한 건물만 구멍 수, 부분 수, 링별 꼭짓점 수를 덧붙인다.
-// 계약 필드 가운데 id(28자리 GIS건물통합식별번호)와 srcIndex는 HTML에 넣지 않는다(정제 JSON에는 있다).
 export function encodeBuildings(buildings, origin = getOrigin()) {
   const shape = [];
   const coords = coordWriter(origin);
@@ -140,8 +128,6 @@ export function encodeBuildings(buildings, origin = getOrigin()) {
   };
 }
 
-// 도로: way마다 (노드 수 × 2 + 일방통행), 노드 참조는 앞 참조와의 차이. 처음 나온 노드만 좌표 열에 순서대로 넣는다.
-// 노드 번호는 처음 나온 순서라, 이어진 노드끼리 번호 차이 +1이 대부분이다. OSM id는 HTML에 넣지 않는다.
 export function encodeRoads(roads, nodes, origin = getOrigin()) {
   const head = [];
   const refs = [];

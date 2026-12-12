@@ -1,4 +1,3 @@
-// 바탕 지도 데이터 변환 (three.js 없이 테스트할 수 있는 순수 함수).
 import { toLocal } from '../geo/project.js';
 
 const MAJOR = /^(motorway|trunk|primary)(_link)?$/;
@@ -12,7 +11,6 @@ export function roadTier(highway) {
   return 'minor';
 }
 
-// 도로를 등급별 선분 배열(LineSegments용 [x0,y0,z0, x1,y1,z1, …])로 만든다.
 export function roadSegments(roads, nodes) {
   const lists = { major: [], mid: [], minor: [] };
   const counts = { major: 0, mid: 0, minor: 0 };
@@ -35,7 +33,6 @@ export function roadSegments(roads, nodes) {
   return { major: Float32Array.from(lists.major), mid: Float32Array.from(lists.mid), minor: Float32Array.from(lists.minor), counts };
 }
 
-// [lon, lat] 링 → THREE.Shape용 [x, y] (y = 북쪽 m = -z). 닫는 점은 뺀다.
 export function ringToShapePoints(ring) {
   const pts = ring.map((p) => {
     const [x, z] = toLocal(p);
@@ -46,7 +43,6 @@ export function ringToShapePoints(ring) {
   return pts;
 }
 
-// 1단계 와이어: 구 경계 링과 해안선을 선분 배열로. 가장 먼저 도착하는 작은 블록(경계·수계)만으로 그린다.
 export function wireSegments(boundary, water) {
   const out = [];
   const counts = { boundary: 0, coast: 0 };

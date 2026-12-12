@@ -1,11 +1,9 @@
-// 지도 라벨: 센터 이름과 도로 이름을 DOM 글자로 지도 위에 띄운다(CSS2DRenderer와 같은 방식, 의존성 없이).
-// 카메라가 움직인 프레임에만 후보를 화면에 투영하고, 우선순위 순으로 겹치지 않게 놓는다(label-data.js).
 import * as THREE from 'three';
 
 import { labelVisibleAt, labelBudget, declutter, estimateLabelWidth } from './label-data.js';
 
 const STYLE = {
-  station: { font_px: 12.5, weight: 650, lift_px: 15 }, // 마커 위로 띄운다
+  station: { font_px: 12.5, weight: 650, lift_px: 15 },
   major: { font_px: 12.5, weight: 600, lift_px: 0 },
   mid: { font_px: 12, weight: 500, lift_px: 0 },
   minor: { font_px: 11.5, weight: 500, lift_px: 0 },
@@ -15,7 +13,6 @@ const BOX_H = 18;
 
 const styleOf = (c) => (c.kind === 'station' ? STYLE.station : STYLE[c.tier]);
 
-// root: 지도 위 오버레이(pointer-events 없음). isShown(kind): 해당 레이어가 켜져 있는지.
 export function createLabelLayer(root, candidates, { isShown }) {
   const els = candidates.map((c) => {
     const e = document.createElement('span');
@@ -26,7 +23,6 @@ export function createLabelLayer(root, candidates, { isShown }) {
     return e;
   });
 
-  // 글자 폭: canvas로 잰다. 웹폰트가 늦게 오면 다시 잰다.
   const ctx = document.createElement('canvas').getContext('2d');
   let widths = [];
   let dirty = true;
@@ -49,7 +45,6 @@ export function createLabelLayer(root, candidates, { isShown }) {
   let shown = new Set();
   let placedRects = [];
 
-  // distance_m: 카메라와 초점 사이 거리. obstacles: 라벨을 놓지 않을 화면 사각형(UI 패널).
   function update(camera, distance_m, { width, height, obstacles = [] }) {
     const vis = { station: isShown('station'), road: isShown('road') };
     const key = `${width}x${height}|${vis.station}|${vis.road}|${obstacles.map((o) => `${o.x0},${o.y0},${o.x1},${o.y1}`).join(';')}`;
@@ -63,7 +58,7 @@ export function createLabelLayer(root, candidates, { isShown }) {
     candidates.forEach((c, i) => {
       if (!vis[c.kind] || !labelVisibleAt(c, distance_m)) return;
       v.set(c.anchor[0], 0, c.anchor[1]).project(camera);
-      if (v.z > 1 || v.z < -1) return; // 카메라 뒤나 먼 평면 밖
+      if (v.z > 1 || v.z < -1) return;
       const st = styleOf(c);
       const cx = ((v.x + 1) / 2) * width;
       const cy = ((1 - v.y) / 2) * height - st.lift_px;

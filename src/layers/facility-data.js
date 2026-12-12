@@ -1,19 +1,15 @@
-// 시설 레이어의 순수 함수 (three.js 없이 테스트할 수 있음): 마커 크기, 정보 카드 내용.
 const RAD = Math.PI / 180;
 
-// 화면에서 px 반경으로 보이는 월드 반경(m). 가까이 가도 min_m보다 작아지지 않는다.
 export function markerRadius(distance_m, { fov_deg, viewportH_px, px = 5, min_m = 2 }) {
   const mPerPx = (2 * distance_m * Math.tan((fov_deg * RAD) / 2)) / viewportH_px;
   return Math.max(min_m, px * mPerPx);
 }
 
-// 로그 10% 계단. 줌을 조금 바꿀 때마다 인스턴스 행렬을 다시 쓰지 않기 위함.
 const STEP = Math.log(1.1);
 export function quantizeScale(v) {
   return Math.exp(Math.round(Math.log(v) / STEP) * STEP);
 }
 
-// 정보 카드: { kind, title, rows: [[이름, 값]…] }. 값이 없는 행은 만들지 않는다(관할 센터는 '정보 없음'으로 남긴다).
 const row = (label, value) => (value === undefined || value === null || value === '' ? null : [label, String(value)]);
 const compact = (rows) => rows.filter(Boolean);
 
@@ -54,7 +50,6 @@ export function schoolzoneCard(z) {
 
 const vehicleList = (v) => Object.entries(v).map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join(', ');
 
-// 차량 정보가 없으면(vehicles·vehicleCount 모두 없음) 차량 항목을 숨긴다.
 export function stationCard(s) {
   let count = null;
   if (s.vehicleCount !== undefined) count = s.vehicles ? `${s.vehicleCount}대` : `${s.vehicleCount}대 (종류 미기재)`;

@@ -1,8 +1,6 @@
-// 다각형 판정과 bbox. 좌표는 [lon, lat] (또는 같은 순서의 평면 좌표).
 const R = 6378137;
 const DEG = Math.PI / 180;
 
-// 반직선 교차 판정. 링은 닫혀 있든 열려 있든 된다.
 export function pointInRing([x, y], ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -13,21 +11,18 @@ export function pointInRing([x, y], ring) {
   return inside;
 }
 
-// polygon = [외곽링, 구멍링…]. 구멍 안의 점은 밖이다.
 export function pointInPolygon(pt, polygon) {
   if (!pointInRing(pt, polygon[0])) return false;
   for (let k = 1; k < polygon.length; k++) if (pointInRing(pt, polygon[k])) return false;
   return true;
 }
 
-// GeoJSON Polygon / MultiPolygon 지오메트리
 export function pointInGeometry(pt, geom) {
   if (geom.type === 'Polygon') return pointInPolygon(pt, geom.coordinates);
   if (geom.type === 'MultiPolygon') return geom.coordinates.some((poly) => pointInPolygon(pt, poly));
   throw new Error(`pointInGeometry: 지원하지 않는 형식 ${geom.type}`);
 }
 
-// 지오메트리 또는 중첩 좌표 배열의 [minLon, minLat, maxLon, maxLat]
 export function bboxOf(input) {
   const b = [Infinity, Infinity, -Infinity, -Infinity];
   const visit = (c) => {
@@ -42,7 +37,6 @@ export function bboxOf(input) {
   return b;
 }
 
-// bbox를 네 방향으로 buffer_m만큼 넓힌다. 경도 폭은 bbox 중앙 위도 기준.
 export function bufferBbox([minLon, minLat, maxLon, maxLat], buffer_m) {
   const dLat = buffer_m / (R * DEG);
   const midLat = (minLat + maxLat) / 2;
