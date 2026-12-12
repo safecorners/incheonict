@@ -11,15 +11,20 @@ import { createStationLayer } from './layers/stations.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
+import { decodeRoads } from './data/decode.js';
 
 const readData = (id) => JSON.parse(document.getElementById(id).textContent);
+
+// 도로·노드는 압축 형식(src/geo/codec.js)으로 들어 있다.
+const roadsPayload = readData('data-roads');
+const roadNet = decodeRoads(roadsPayload);
 
 const data = {
   window: readData('data-window'),
   boundary: readData('data-boundary'),
   water: readData('data-water'),
-  roads: readData('data-roads'),
-  nodes: readData('data-nodes'),
+  roads: { meta: roadsPayload.meta, roads: roadNet.roads },
+  nodes: { nodes: roadNet.nodes },
   hydrants: readData('data-hydrants'),
   schoolzones: readData('data-schoolzones'),
   stations: readData('data-stations'),

@@ -62,3 +62,64 @@ describe('jsonScript', () => {
     assert.deepEqual(JSON.parse(inner), data);
   });
 });
+
+import { prepareData, budgetLines } from '../scripts/build.mjs';
+import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
+
+const ring = (lon, lat, d = 0.0002) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
+const building = (lon, lat, area_m2) => ({ id: `b${lon}`, ring: ring(lon, lat), height_m: 9, heightSource: 'floors', floors: 3, area_m2, pnu: '2820010300101230001' });
+const PROCESSED = () => ({
+  window: { aoiBbox: [126.70, 37.40, 126.75, 37.45], bbox: [126.68, 37.38, 126.77, 37.47], buffer_m: 2000 },
+  boundary: { meta: {}, geometry: { type: 'Polygon', coordinates: [ring(126.70, 37.40, 0.05)] } },
+  water: { meta: {}, features: [] },
+  roads: { meta: { count: 2 }, roads: [{ id: 'r1', highway: 'primary', oneway: false, nodes: [1, 2] }, { id: 'r2', highway: 'residential', oneway: true, nodes: [2, 3] }] },
+  nodes: { meta: {}, nodes: { 1: [126.71, 37.41], 2: [126.72, 37.42], 3: [126.69, 37.39] } },
+  hydrants: { meta: {}, hydrants: [{ id: 'h1', coord: [126.72, 37.42] }, { id: 'h2', coord: [126.685, 37.385] }] },
+  schoolzones: { meta: {}, zones: [{ id: 'z1', coord: [126.72, 37.42] }] },
+  stations: { meta: {}, stations: [{ id: 's1', coord: [126.72, 37.42] }] },
+  buildings: { meta: { count: 3 }, buildings: [building(126.71, 37.41, 120), building(126.72, 37.42, 12), building(126.685, 37.385, 300)] },
+});
+
+describe('prepareData (인라인 데이터 준비)', () => {
+  test('건물과 도로·노드를 압축 형식으로 바꾸고 나머지는 그대로 둔다', () => {
+    const { blocks, report } = prepareData(PROCESSED());
+    const ids = blocks.map(([id]) => id);
+    assert.ok(ids.includes('data-buildings') && ids.includes('data-roads') && !ids.includes('data-nodes'));
+    const b = blocks.find(([id]) => id === 'data-buildings')[1];
+    assert.equal(decodeBuildings(b).count, 3);
+    assert.equal(b.meta.count, 3);
+    const r = blocks.find(([id]) => id === 'data-roads')[1];
+    assert.equal(decodeRoads(r).roads.length, 2);
+    assert.deepEqual(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 2);
+    assert.deepEqual(report.steps, ['1. 인코딩 압축']);
+  });
+
+  test('--min-area: 바닥면적 미만 건물을 빼고 뺀 수를 알린다', () => {
+    const { blocks, report } = prepareData(PROCESSED(), { minArea_m2: 20 });
+    const b = blocks.find(([id]) => id === 'data-buildings')[1];
+    assert.equal(b.count, 2);
+    assert.equal(b.meta.count, 2);
+    assert.equal(b.meta.droppedSmall, 1);
+    assert.equal(report.steps[1], '2. 20 m² 미만 건물 제외 (1건)');
+  });
+
+  test('--buffer: 데이터 창을 남동구 bbox + buffer로 줄이고 창 밖 시설·건물·도로를 뺀다', () => {
+    const { blocks, report } = prepareData(PROCESSED(), { buffer_m: 500 });
+    const win = blocks.find(([id]) => id === 'data-window')[1];
+    assert.equal(win.buffer_m, 500);
+    assert.ok(win.bbox[0] > 126.69 && win.bbox[0] < 126.70);
+    assert.equal(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 1);
+    assert.equal(decodeBuildings(blocks.find(([id]) => id === 'data-buildings')[1]).count, 2);
+    assert.equal(decodeRoads(blocks.find(([id]) => id === 'data-roads')[1]).roads.length, 1);
+    assert.match(report.steps.at(-1), /^3\. 데이터 창 축소/);
+  });
+});
+
+describe('budgetLines', () => {
+  test('레이어별 바이트와 한도 대비 비율을 큰 순서로 적고, 넘치면 표시한다', () => {
+    const lines = budgetLines({ 'data-a': 1024 * 1024, 'data-b': 512 }, 4 * 1024 * 1024);
+    assert.match(lines[1], /data-a .* 1\.00 MiB .* 25\.0%/);
+    assert.match(lines.at(-1), /합계 .* 1\.00 MiB .* 25\.0% .*여유/);
+    assert.match(budgetLines({ x: 5 }, 4).at(-1), /초과/);
+  });
+});

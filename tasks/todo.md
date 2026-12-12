@@ -259,12 +259,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 - `--buffer 500`: 데이터 창 축소
 
 **Acceptance criteria:**
-- [ ] 인코딩 → 디코딩 왕복 테스트가 통과한다 (좌표 오차 0.05 m 이하, 속성 동일).
-- [ ] 건물을 포함한 HTML이 16 MiB 미만이다. 적용한 축소 단계와 크기가 process-log에 있다.
+- [x] 인코딩 → 디코딩 왕복 테스트가 통과한다 (좌표 오차 0.05 m 이하, 속성 동일).
+- [x] 건물을 포함한 HTML이 16 MiB 미만이다. 적용한 축소 단계와 크기가 process-log에 있다.
 
 **Verification:**
-- [ ] `node --test tests/codec.test.mjs`
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
+- [x] `node --test tests/codec.test.mjs`
+- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
 
 **Dependencies:** Task 4, Task 12
 **Files:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `tests/codec.test.mjs`

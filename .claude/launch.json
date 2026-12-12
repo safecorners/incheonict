@@ -31,6 +31,16 @@
       ],
       "port": 8767,
       "url": "http://localhost:8767"
+    },
+    {
+      "name": "dist-phase3",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve.mjs",
+        "8768"
+      ],
+      "port": 8768,
+      "url": "http://localhost:8768"
     }
   ]
 }
