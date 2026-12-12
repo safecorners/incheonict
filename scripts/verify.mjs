@@ -69,6 +69,19 @@ function preloadProblems(html) {
   return problems;
 }
 
+// 외부 스타일시트는 도착할 때까지 첫 그림과 뒤따르는 모든 스크립트(부트스트랩, __boot.start(),
+// 블록 도착 신호)를 묶는다. media="print"로 받아 onload에서 켜면 묶지 않는다.
+function blockingStylesheetProblems(html) {
+  const problems = [];
+  for (const m of html.matchAll(/<link\b[^>]*\brel\s*=\s*["']?stylesheet["']?[^>]*>/gi)) {
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(m[0])?.[1] ?? '';
+    if (!/^(?:https?:)?\/\//i.test(href)) continue;
+    const deferred = /\bmedia\s*=\s*["']?print\b/i.test(m[0]) && /\bonload\s*=/i.test(m[0]);
+    if (!deferred) problems.push(`외부 스타일시트가 첫 그림과 스크립트를 막습니다: ${href}`);
+  }
+  return problems;
+}
+
 export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {}) {
   const problems = [];
   const total = Buffer.byteLength(html);
@@ -83,6 +96,7 @@ export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {
   if (offPath.length) problems.push(`jsdelivr는 /npm/ 경로만 쓸 수 있습니다: ${[...new Set(offPath.map((u) => u.path))].join(', ')}`);
 
   problems.push(...preloadProblems(html));
+  problems.push(...blockingStylesheetProblems(html));
 
   if (/\bfetch\(\s*["'`](?:https?:)?\/\//.test(html)) problems.push('외부 URL로 가는 fetch( 호출이 있습니다');
   const broken = (html.match(/\uFFFD/g) ?? []).length;

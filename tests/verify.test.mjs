@@ -12,7 +12,7 @@ const VERIFY = fileURLToPath(new URL('../scripts/verify.mjs', import.meta.url));
 
 const page = ({ head = '', body = '' } = {}) => `<!DOCTYPE html><html><head>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 ${head}</head><body>
 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 <script type="text/plain" id="app-src">import * as THREE from 'three';</script><script>__boot.start()</script>
@@ -21,6 +21,16 @@ ${head}</head><body>
 ${body}</body></html>`;
 
 describe('verifyHtml', () => {
+  test('외부 스타일시트가 렌더와 뒤따르는 스크립트를 막으면 실패한다', () => {
+    const html = page({ head: '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/x@1/x.css">' });
+    assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('스타일시트') && p.includes('x.css')));
+  });
+
+  test('media="print"로 받고 onload에서 켜는 외부 스타일시트는 통과한다', () => {
+    const html = page({ head: '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/x@1/x.css" media="print" onload="this.media=\'all\'">' });
+    assert.deepEqual(verifyHtml(html, { env: {} }).problems.filter((p) => p.includes('스타일시트')), []);
+  });
+
   test('modulepreload가 importmap과 다른 three 버전을 가리키면 실패한다', () => {
     const html = page({ head: '<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.core.js">' });
     assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('modulepreload') && p.includes('three@0.186.0')));
