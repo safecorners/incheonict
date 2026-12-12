@@ -3,8 +3,9 @@
 //   node scripts/process.mjs osm    # 하나만
 import { runMain } from './lib/common.mjs';
 import { processOsm } from './process/osm.mjs';
+import { processHydrants } from './process/hydrants.mjs';
 
-const STEPS = { osm: processOsm };
+const STEPS = { osm: processOsm, hydrants: processHydrants };
 
 runMain(async (args) => {
   const names = args.length ? args : Object.keys(STEPS);

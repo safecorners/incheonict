@@ -98,7 +98,73 @@
         }
       },
       "processedAt": "2026-12-12T11:41:52+09:00"
+    },
+    {
+      "id": "hydrants",
+      "source": "data.go.kr 전국소방용수시설표준데이터 (소방청)",
+      "endpoint": "https://api.data.go.kr/openapi/tn_pubr_public_ffus_wtrcns_api",
+      "method": "openapi (표준데이터, pageNo/numOfRows=1000, type=json)",
+      "fetchedAt": "2026-12-12T12:09:16+09:00",
+      "rawFiles": [
+        "maps/raw/datago/hydrants/incheon-p001.json",
+        "maps/raw/datago/hydrants/incheon-p002.json",
+        "maps/raw/datago/hydrants/incheon-p003.json",
+        "maps/raw/datago/hydrants/incheon-p004.json",
+        "maps/raw/datago/hydrants/incheon-p005.json",
+        "maps/raw/datago/hydrants/incheon-p006.json",
+        "maps/raw/datago/hydrants/incheon-p007.json",
+        "maps/raw/datago/hydrants/incheon-p008.json",
+        "maps/raw/datago/hydrants/incheon-p009.json",
+        "maps/raw/datago/hydrants/incheon-p010.json",
+        "maps/raw/datago/hydrants/incheon-p011.json",
+        "maps/raw/datago/hydrants/siheung-p001.json",
+        "maps/raw/datago/hydrants/siheung-p002.json"
+      ],
+      "queries": [
+        {
+          "label": "incheon",
+          "query": {
+            "ctprvnNm": "인천광역시"
+          },
+          "totalCount": 10848,
+          "pages": 11
+        },
+        {
+          "label": "siheung",
+          "query": {
+            "signguNm": "시흥시"
+          },
+          "totalCount": 1029,
+          "pages": 2
+        }
+      ],
+      "counts": {
+        "raw": 11877,
+        "byQuery": {
+          "incheon": 10848,
+          "siheung": 1029
+        },
+        "inWindow": 5144,
+        "byType": {
+          "소화전": 4791,
+          "급수탑": 76,
+          "저수조": 65,
+          "비상소화장치": 212
+        },
+        "swappedCoord": 0,
+        "idSuffixed": 0,
+        "dropped": {
+          "outOfWindow": 6733,
+          "noCoord": 0,
+          "unknownType": 0,
+          "duplicate": 0
+        }
+      },
+      "referenceDates": [
+        "2024-02-07"
+      ],
+      "processedAt": "2026-12-12T12:10:37+09:00"
     }
   ],
-  "updatedAt": "2026-12-12T11:41:52+09:00"
+  "updatedAt": "2026-12-12T12:10:37+09:00"
 }
