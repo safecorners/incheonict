@@ -4,7 +4,10 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { chunkPlan, createDistServer } from '../scripts/serve.mjs';
+import { gunzipSync } from 'node:zlib';
+import { request } from 'node:http';
+
+import { chunkPlan, createDistServer, parseServeArgs } from '../scripts/serve.mjs';
 
 describe('chunkPlan (느린 전송 계획)', () => {
   test('조각들이 빈틈 없이 처음부터 끝까지 덮는다', () => {
@@ -49,6 +52,40 @@ describe('createDistServer', () => {
     }
   });
 
+  function rawGet(url, headers) {
+    return new Promise((resolve, reject) => {
+      request(url, { headers }, (res) => {
+        const parts = [];
+        res.on('data', (d) => parts.push(d));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(parts) }));
+      }).on('error', reject).end();
+    });
+  }
+
+  test('gzip을 켜면 받아들이는 요청에 압축해 보내고(Pages처럼), 풀면 원래 내용이다', async () => {
+    const { server, body, url } = await serve({ gzip: true });
+    try {
+      const res = await rawGet(url, { 'Accept-Encoding': 'gzip, deflate' });
+      assert.equal(res.headers['content-encoding'], 'gzip');
+      assert.equal(Number(res.headers['content-length']), res.body.length);
+      assert.ok(res.body.length < body.length);
+      assert.equal(gunzipSync(res.body).toString(), body);
+    } finally {
+      server.close();
+    }
+  });
+
+  test('gzip을 켜도 압축을 받지 않는 요청에는 그대로 보낸다', async () => {
+    const { server, body, url } = await serve({ gzip: true });
+    try {
+      const res = await rawGet(url, {});
+      assert.equal(res.headers['content-encoding'], undefined);
+      assert.equal(res.body.toString(), body);
+    } finally {
+      server.close();
+    }
+  });
+
   test('경로를 빠져나가는 요청은 거부한다', async () => {
     const { server, url } = await serve({});
     try {
@@ -57,5 +94,16 @@ describe('createDistServer', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('parseServeArgs', () => {
+  test('포트, --artifact-csp, --rate, --gzip을 받는다', () => {
+    assert.deepEqual(parseServeArgs(['8773', '--gzip']), { port: 8773, csp: false, rateKiBs: 0, gzip: true });
+    assert.deepEqual(parseServeArgs(['--artifact-csp', '--rate', '512']), { port: 8765, csp: true, rateKiBs: 512, gzip: false });
+  });
+
+  test('--rate 뒤에 값이 없으면 실패한다', () => {
+    assert.throws(() => parseServeArgs(['--rate']), /KiB\/s/);
   });
 });
