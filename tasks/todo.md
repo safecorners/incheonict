@@ -104,13 +104,13 @@ node scripts/build.mjs --region <region> && node scripts/verify.mjs dist/<region
 AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만들고, 인천 `boundary.json`과 `window.json`을 만든다.
 
 **Acceptance criteria:**
-- [ ] OSM 확인 결과(어떤 relation·way를 썼는지, id 포함)와 영종 처리 방식이 process-log에 있다.
-- [ ] AOI 판정이 구멍, 여러 조각, 제외 경계를 처리한다(테스트). 남동구청·부평역은 안, 영종도 공항·강화읍·서울시청은 밖이다.
-- [ ] 수집이 Overpass 미러 순환·캐시·VPN 안내 규칙(V1)을 따른다.
+- [x] OSM 확인 결과(어떤 relation·way를 썼는지, id 포함)와 영종 처리 방식이 process-log에 있다.
+- [x] AOI 판정이 구멍, 여러 조각, 제외 경계를 처리한다(테스트). 남동구청·부평역은 안, 영종도 공항·강화읍·서울시청은 밖이다.
+- [x] 수집이 Overpass 미러 순환·캐시·VPN 안내 규칙(V1)을 따른다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] `node scripts/collect-osm.mjs --region incheon --only boundary` 실행 기록
+- [x] `node --test tests/`
+- [x] `node scripts/collect-osm.mjs --region incheon --only boundary` 실행 기록
 
 **Dependencies:** Task 1
 **Files likely touched:** `regions/incheon.json`, `scripts/collect-osm.mjs`, `src/geo/aoi.js`, `tests/aoi.test.mjs`
@@ -120,13 +120,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 인천 내륙 bbox로 도로·수계를 받는다. 필요하면 bbox를 타일로 나눠 질의한다. 정제는 직사각형 창이 아니라 AOI로 자른다. 인천대교 같은 경계를 넘는 도로는 경계에서 끊는다.
 
 **Acceptance criteria:**
-- [ ] 모든 도로 노드와 수계 좌표가 AOI 안이고, `roads`의 노드 id가 모두 `nodes`에 있다(데이터 테스트).
-- [ ] 버린 way·노드 수가 사유별로 manifest에 있다.
-- [ ] 받은 원본이 `maps/raw/osm/`에 캐시되어 다시 실행해도 질의하지 않는다.
+- [x] 모든 도로 노드와 수계 좌표가 AOI 안이고, `roads`의 노드 id가 모두 `nodes`에 있다(데이터 테스트).
+- [x] 버린 way·노드 수가 사유별로 manifest에 있다.
+- [x] 받은 원본이 `maps/raw/osm/`에 캐시되어 다시 실행해도 질의하지 않는다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] `node scripts/collect-osm.mjs --region incheon && node scripts/process.mjs --region incheon --only osm`
+- [x] `node --test tests/`
+- [x] `node scripts/collect-osm.mjs --region incheon && node scripts/process.mjs --region incheon --only osm`
 
 **Dependencies:** Task 5
 **Files likely touched:** `scripts/collect-osm.mjs`, `scripts/process/osm.mjs`, `tests/osm.test.mjs`
@@ -136,13 +136,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 이미 받은 원본을 AOI로 다시 거른다. 소화전은 인천 원본만 쓰고, 어린이보호구역은 전국 원본을 쓴다. 소방서·센터는 인천 전체를 결합한다(V1 규칙: 좌표 판별, 이름 정규화, `vehicles: null`).
 
 **Acceptance criteria:**
-- [ ] 세 파일 모두 건수 > 0이고 모든 좌표가 AOI 안이다.
-- [ ] 영종·강화·옹진 안의 시설이 0건이다.
-- [ ] 버린 건수가 사유별로 manifest에 있다.
+- [x] 세 파일 모두 건수 > 0이고 모든 좌표가 AOI 안이다.
+- [x] 영종·강화·옹진 안의 시설이 0건이다.
+- [x] 버린 건수가 사유별로 manifest에 있다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] `node scripts/process.mjs --region incheon --only hydrants,schoolzones,stations`
+- [x] `node --test tests/`
+- [x] `node scripts/process.mjs --region incheon --only hydrants,schoolzones,stations`
 
 **Dependencies:** Task 5
 **Files likely touched:** `scripts/process/hydrants.mjs`, `scripts/process/schoolzones.mjs`, `scripts/process/stations.mjs`, `tests/facility-filter.test.mjs`
@@ -152,13 +152,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 같은 SHP를 AOI로 거른다. 결과가 V1의 약 2배라서 메모리에 모아 쓰지 않고 스트리밍으로 쓴다.
 
 **Acceptance criteria:**
-- [ ] 결과 건물 중 `28155`(영종구)는 0건이다. 나머지 구의 건수는 SPEC 규모 실측 표와 같다(28140 제외, 경계에 걸친 건물 차이는 process-log에 수를 적는다).
-- [ ] 정제 중 최대 메모리와 걸린 시간이 process-log에 있다.
-- [ ] `--region namdong` 건물 결과는 V1과 같다.
+- [ ] 결과 건물 중 `28155`(영종구)는 0건이다. 나머지 구의 건수는 SPEC 규모 실측 표와 같다(28140 제외, 경계에 걸친 건물 차이는 process-log에 수를 적는다). → 영종구 주소 0건 + 모든 꼭짓점 AOI 안으로 확인. 코드 28155에는 제물포구 중복 레코드가 섞여 있어 «28155 0건»은 맞출 수 없다(process-log 문제 7). 해석은 Checkpoint 2 사람 검토.
+- [x] 정제 중 최대 메모리와 걸린 시간이 process-log에 있다.
+- [x] `--region namdong` 건물 결과는 V1과 같다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] `node scripts/process.mjs --region incheon --only buildings`
+- [x] `node --test tests/`
+- [x] `node scripts/process.mjs --region incheon --only buildings`
 
 **Dependencies:** Task 5
 **Files likely touched:** `scripts/process/buildings.mjs`, `tests/buildings.test.mjs`
@@ -168,24 +168,24 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 인천 데이터를 V1 렌더링 방식(전체 병합) 그대로 빌드한다. 이것이 `merge` 기법의 상태이자 비교의 출발점이다. 첫 화면 초점과 카메라 범위를 인천에 맞추고, 두 조건으로 측정한다. 인천 빌드는 16 MiB를 넘을 수 있으므로 `verify.mjs`의 16 MiB 상한 검사를 빼고, 크기는 레이어별 바이트 표로 기록만 한다(SPEC 절별 변경 «용량 예산»). V1의 나머지 검사는 유지한다. 인천을 빌드할 수 있게 되므로 `DEFAULT_REGION`을 `incheon`으로 바꾼다(Checkpoint 1 사람 검토 결정).
 
 **Acceptance criteria:**
-- [ ] `dist/incheon-map.html`이 `file://`에서 콘솔 0건으로 열리고, 패널의 레이어별 개수가 `processed/incheon/` 건수와 같다.
-- [ ] 출발점 측정(용량 표, 단계 시각, vsync 켬·해제 회전 프레임 시간, 힙)이 `results.jsonl`에 있다.
-- [ ] 피킹(건물·시설 클릭 카드)이 인천 범위에서도 동작한다.
-- [ ] `--region` 없이 실행한 정제·빌드·검증·배포·측정이 인천을 대상으로 한다(`DEFAULT_REGION = 'incheon'`).
+- [x] `dist/incheon-map.html`이 `file://`에서 콘솔 0건으로 열리고, 패널의 레이어별 개수가 `processed/incheon/` 건수와 같다.
+- [x] 출발점 측정(용량 표, 단계 시각, vsync 켬·해제 회전 프레임 시간, 힙)이 `results.jsonl`에 있다.
+- [x] 피킹(건물·시설 클릭 카드)이 인천 범위에서도 동작한다.
+- [x] `--region` 없이 실행한 정제·빌드·검증·배포·측정이 인천을 대상으로 한다(`DEFAULT_REGION = 'incheon'`).
 
 **Verification:**
-- [ ] 공통 검증 명령 (`--region incheon`)
-- [ ] `node scripts/measure.mjs --url file://… --vsync on|off --repeat 3`
+- [x] 공통 검증 명령 (`--region incheon`, 기본 지역)
+- [x] `node scripts/measure.mjs --url file://… --vsync on|off --repeat 3`
 
 **Dependencies:** Task 3, 6, 7, 8
 **Files likely touched:** `scripts/build.mjs`, `scripts/verify.mjs`, `scripts/lib/region.mjs`, `regions/incheon.json`, `src/camera-fit.js`, `src/app.js`
 **Estimated scope:** S
 
 ### Checkpoint 2: 인천 데이터
-- [ ] 소스별 건수 > 0, 모든 좌표 AOI 안, 건물 `28155` 0건
-- [ ] 인천 지도가 전체 레이어로 뜬다(아직 V1 화면)
-- [ ] 출발점 수치가 기록되어 있다
-- [ ] Pages에 인천 빌드를 다시 올리고 Fast 4G로 측정한다
+- [ ] 소스별 건수 > 0, 모든 좌표 AOI 안, 건물 `28155` 0건 (건수·AOI는 확인, 28155는 위 Task 8 해석을 사람 검토)
+- [x] 인천 지도가 전체 레이어로 뜬다(아직 V1 화면)
+- [x] 출발점 수치가 기록되어 있다
+- [ ] Pages에 인천 빌드를 다시 올리고 Fast 4G로 측정한다 (공개 게시라 사용자 확인 대기)
 - [ ] **사람 검토**: AOI 모양, 영종 제외, 출발점 수치
 
 ---
