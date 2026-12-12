@@ -305,7 +305,78 @@
         "unmatched": 8
       },
       "processedAt": "2026-12-12T12:20:53+09:00"
+    },
+    {
+      "id": "buildings",
+      "source": "브이월드 GIS건물통합정보 (국토교통부), 인천 SHP",
+      "dataset": "AL_D010_28_20261209",
+      "method": "manual-download (브이월드 로그인 필요, 사람이 받아 배치)",
+      "crs": "EPSG:5186",
+      "fetchedAt": "2026-12-12T12:33:42+09:00",
+      "checkedAt": "2026-12-12T12:33:42+09:00",
+      "rawFiles": [
+        "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.shp",
+        "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.shx",
+        "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.dbf",
+        "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.prj"
+      ],
+      "files": [
+        {
+          "file": "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.shp",
+          "bytes": 54491712,
+          "modifiedAt": "2026-12-08T08:27:24+09:00"
+        },
+        {
+          "file": "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.shx",
+          "bytes": 2481812,
+          "modifiedAt": "2026-12-08T08:27:24+09:00"
+        },
+        {
+          "file": "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.dbf",
+          "bytes": 563039372,
+          "modifiedAt": "2026-12-08T08:27:24+09:00"
+        },
+        {
+          "file": "maps/raw/manual/vworld-buildings/AL_D010_28_20261209.prj",
+          "bytes": 553,
+          "modifiedAt": "2026-12-08T08:27:24+09:00"
+        }
+      ],
+      "gitignored": true,
+      "counts": {
+        "raw": 310214,
+        "candidates": 110640,
+        "kept": 106535,
+        "heightSource": {
+          "default": 26101,
+          "height": 48212,
+          "floors": 32222
+        },
+        "bySigungu": {
+          "28125": 4018,
+          "28140": 59,
+          "28177": 34993,
+          "28185": 16531,
+          "28200": 27100,
+          "28237": 16510,
+          "28275": 7324
+        },
+        "areaFromShape": 26441,
+        "withHoles": 27,
+        "multiPart": 0,
+        "idSuffixed": 6,
+        "dropped": {
+          "outOfWindow": 202486,
+          "straddlesWindow": 315,
+          "deleted": 0,
+          "emptyShape": 0,
+          "degenerate": 550,
+          "duplicate": 328
+        }
+      },
+      "referenceDate": "2026-12-06",
+      "processedAt": "2026-12-12T12:34:14+09:00"
     }
   ],
-  "updatedAt": "2026-12-12T12:20:53+09:00"
+  "updatedAt": "2026-12-12T12:34:14+09:00"
 }

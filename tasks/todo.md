@@ -241,13 +241,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 높이는 `A16 > 0`이면 그대로 쓰고, 아니면 `A26 × 3 m`, 그것도 없으면 3 m로 채운다. `collect-vworld.mjs`는 SHP 4개 파일이 있는지 확인하고 manifest에 기록한다.
 
 **Acceptance criteria:**
-- [ ] 모든 건물의 `height_m`이 0보다 크다. `heightSource` 분포와 시군구별 건수가 manifest에 있다.
-- [ ] 데이터 창 밖 건물이 0건이다. 시흥 구역이 비어 있음을 기록했다.
-- [ ] 샘플 5개 건물의 속성이 원본 DBF와 일치한다 (테스트).
+- [x] 모든 건물의 `height_m`이 0보다 크다. `heightSource` 분포와 시군구별 건수가 manifest에 있다.
+- [x] 데이터 창 밖 건물이 0건이다. 시흥 구역이 비어 있음을 기록했다.
+- [x] 샘플 5개 건물의 속성이 원본 DBF와 일치한다 (테스트).
 
 **Verification:**
-- [ ] `node scripts/collect-vworld.mjs buildings && node scripts/process.mjs buildings`
-- [ ] `node --test tests/buildings.test.mjs`
+- [x] `node scripts/collect-vworld.mjs buildings && node scripts/process.mjs buildings`
+- [x] `node --test tests/buildings.test.mjs`
 
 **Dependencies:** Task 3, Task 11
 **Files:** `scripts/collect-vworld.mjs`, `scripts/process/buildings.mjs`, `tests/buildings.test.mjs`
