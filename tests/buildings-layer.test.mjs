@@ -207,3 +207,68 @@ describe('pickableChunks (만든 건물만 집히게)', () => {
     assert.equal(pickableChunks(chunks, 5)[0], chunks[0]);
   });
 });
+
+describe('createBuildingLayer 그림자 (shadow)', () => {
+  const shadowFlags = (meshes) => meshes.map((m) => [m.name, m.castShadow, m.receiveShadow]);
+  const FACE_MESHES = { chunk: 2, merge: 1, naive: 2 };
+
+  for (const [mesh, faceCount] of Object.entries(FACE_MESHES)) {
+    test(`${mesh}: 켜면 건물 면(${faceCount}개)이 그림자를 드리우고 받으며, 끄면 둘 다 끈다`, async () => {
+      const chunks = twoChunks();
+      const layer = createBuildingLayer({ mesh, attributesOf, count: 2, chunkCount: chunks.length });
+      await layer.fill(chunks);
+      const drawn = descendants(layer.object3d).filter((o) => o.geometry);
+      layer.setShadows(true);
+      const lit = drawn.filter((o) => o.castShadow);
+      assert.equal(lit.length, faceCount);
+      assert.ok(lit.every((o) => o.receiveShadow));
+      layer.setShadows(false);
+      assert.deepEqual(drawn.filter((o) => o.castShadow || o.receiveShadow), []);
+    });
+  }
+
+  test('선택 덧칠과 와이어는 그림자를 드리우지 않는다', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
+    await layer.fill(chunks);
+    layer.highlight({ chunk: 0, index: 0 });
+    layer.setShadows(true);
+    const lit = descendants(layer.object3d).filter((o) => o.castShadow).map((o) => o.name);
+    assert.deepEqual(lit.sort(), ['buildings-chunk-0', 'buildings-chunk-1']);
+  });
+
+  test('켠 뒤에 만들어지는 단순화(lod) 메시도 그림자를 따른다', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
+    await layer.fill(chunks);
+    layer.setShadows(true);
+    layer.setLod(500);
+    layer.updateLod({ x: 1e6, y: 50, z: 1e6 });
+    const simplified = named(layer.object3d, 'buildings-lod-');
+    assert.equal(simplified.length, 2);
+    assert.deepEqual(shadowFlags(simplified), simplified.map((m) => [m.name, true, true]));
+    layer.setShadows(false);
+    assert.deepEqual(shadowFlags(named(layer.object3d, 'buildings-lod-')), simplified.map((m) => [m.name, false, false]));
+  });
+
+  test('형상을 바꿔 버린 단순화 메시는 더 붙들지 않는다 (그림자를 바꿔도 건드리지 않음)', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
+    await layer.fill(chunks);
+    layer.setLod(500);
+    layer.updateLod({ x: 1e6, y: 50, z: 1e6 });
+    const discarded = named(layer.object3d, 'buildings-lod-');
+    layer.setLodShape('roof');
+    layer.setShadows(true);
+    assert.deepEqual(shadowFlags(discarded), discarded.map((m) => [m.name, false, false]));
+  });
+
+  test('켠 뒤에 채운 건물(조각 업로드 중 켬)도 그림자를 따른다', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
+    layer.setShadows(true);
+    await layer.fill(chunks);
+    assert.deepEqual(shadowFlags(named(layer.object3d, 'buildings-chunk-')), [['buildings-chunk-0', true, true], ['buildings-chunk-1', true, true]]);
+  });
+});
+

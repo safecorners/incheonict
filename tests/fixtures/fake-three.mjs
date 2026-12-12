@@ -4,10 +4,12 @@ export const releasedByDispose = [];
 
 export class Vector2 {
   constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+  set(x, y) { this.x = x; this.y = y; return this; }
 }
 
 export class Vector3 {
   constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
 }
 
 export class Sphere {}
@@ -48,13 +50,23 @@ export class EdgesGeometry extends BufferGeometry {
   constructor(source) { super(); this.source = source; }
 }
 
+export class PlaneGeometry extends BufferGeometry {
+  constructor(width, height) { super(); this.width = width; this.height = height; }
+  rotateX() { return this; }
+}
+
 class Object3D {
   constructor() {
     this.children = [];
     this.parent = null;
     this.visible = true;
     this.name = '';
+    this.castShadow = false;
+    this.receiveShadow = false;
+    this.position = new Vector3();
+    this.matrixWorldUpdates = 0;
   }
+  updateMatrixWorld() { this.matrixWorldUpdates++; }
   add(child) {
     child.parent?.remove(child);
     child.parent = this;
@@ -79,6 +91,19 @@ export class Mesh extends Object3D {
 
 export class LineSegments extends Mesh {}
 
+export class OrthographicCamera extends Object3D {
+  constructor() { super(); this.projectionUpdates = 0; }
+  updateProjectionMatrix() { this.projectionUpdates++; }
+}
+
+export class DirectionalLight extends Object3D {
+  constructor() {
+    super();
+    this.target = new Object3D();
+    this.shadow = { mapSize: new Vector2(512, 512), camera: new OrthographicCamera(), normalBias: 0 };
+  }
+}
+
 class Material {
   constructor(params = {}) { Object.assign(this, params); }
 }
@@ -86,6 +111,7 @@ class Material {
 export class MeshLambertMaterial extends Material {}
 export class MeshBasicMaterial extends Material {}
 export class LineBasicMaterial extends Material {}
+export class ShadowMaterial extends Material {}
 
 export const ShapeUtils = {
   triangulateShape: (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]),

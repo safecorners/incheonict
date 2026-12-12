@@ -172,6 +172,16 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('?stream=off', TECHNIQUES).state.stream, false);
   });
 
+  test('그림자(shadow)·AO(ao)는 켬·끔이고 기본은 켬, 실행 중에 바로 바뀐다(runtime)', () => {
+    for (const id of ['shadow', 'ao']) {
+      const t = TECHNIQUES.find((x) => x.id === id);
+      assert.ok(t, id);
+      assert.equal(t.default, true, id);
+      assert.equal(t.apply, 'runtime', id);
+      assert.equal(parseFlags(`?${id}=off`, TECHNIQUES).state[id], false, id);
+    }
+  });
+
   test('먼 조각 단순화(lod)는 500~8000 m 거리이고 바로 바뀐다(runtime), 형상(lodShape)은 box·roof 고르기', () => {
     const lod = TECHNIQUES.find((t) => t.id === 'lod');
     assert.deepEqual(lod.range, [500, 8000]);

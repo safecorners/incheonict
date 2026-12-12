@@ -25,6 +25,8 @@ import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
+import { createSunShadow } from './render/sun-shadow.js';
+import { createAo } from './render/ao.js';
 
 function readBuildMeta() {
   const content = document.querySelector('meta[name="build"]')?.content;
@@ -112,6 +114,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(container.clientWidth, container.clientHeight);
 renderer.setClearColor(THEME.scene.finish, 0);
+renderer.info.autoReset = false;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -143,9 +146,11 @@ controls.maxDistance = dist_m * 2.5;
 controls.screenSpacePanning = false;
 controls.update();
 
+let finish = null;
 function resize() {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);
+  finish?.ao.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -157,8 +162,14 @@ renderer.setAnimationLoop((now) => {
   const elapsedSinceLastFrame_s = lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000;
   controls.update(elapsedSinceLastFrame_s);
   lastFrame_ms = now;
+  renderer.info.reset();
   onReadyFrame?.before();
-  renderer.render(scene, camera);
+  if (finish) {
+    finish.update();
+    finish.ao.render();
+  } else {
+    renderer.render(scene, camera);
+  }
   onReadyFrame?.after();
 });
 
@@ -242,11 +253,38 @@ const layers = [
 ];
 const pickable = layers.filter((l) => l.pick);
 
-function enterFinishStage() {
+function groundOf({ x0, z0, x1, z1 }) {
+  return { center: [(x0 + x1) / 2, (z0 + z1) / 2], width_m: x1 - x0, depth_m: z1 - z0 };
+}
+
+function createFinish() {
+  const sunShadow = createSunShadow({ renderer, sun, casters: buildingLayer, ground: groundOf(base.extent) });
+  scene.add(sunShadow.object3d);
+  const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
+  return {
+    sunShadow,
+    ao,
+    update() {
+      const viewDistance_m = camera.position.distanceTo(controls.target);
+      sunShadow.update({ target: [controls.target.x, 0, controls.target.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect });
+      ao.update(viewDistance_m);
+    },
+  };
+}
+
+async function enterFinishStage() {
   removeAndDispose(stage1Wire);
   container.classList.add('finished');
+  const next = createFinish();
+  runtimeTechniques.shadow = (on) => next.sunShadow.setEnabled(on);
+  runtimeTechniques.ao = (on) => next.ao.setEnabled(on);
+  next.sunShadow.setEnabled(techniques.shadow);
+  next.ao.setEnabled(techniques.ao);
+  next.update();
+  await renderer.compileAsync(scene, camera);
+  finish = next;
 }
-enterFinishStage();
+await enterFinishStage();
 await afterNextRender();
 perfMark('stage-5');
 

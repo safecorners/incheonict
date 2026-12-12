@@ -40,6 +40,7 @@ export const THEME_A = {
     buildings: { face: '#f5f5f3', swatch: '#b9bec6', wire: '#7b8594', select: INK },
     facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00' },
     halo: INK,
+    shadow: '#24303f',
     lights: { sky: WHITE, ground: '#e6e8ec', sun: WHITE },
   },
   materials: {
@@ -47,6 +48,10 @@ export const THEME_A = {
     halo: { opacity: 0.85 },
     schoolzoneFill: { opacity: 0.16 },
     schoolzoneLine: { opacity: 0.85 },
+    shadowReceiver: { opacity: 0.22 },
+  },
+  post: {
+    ao: { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 },
   },
   lights: {
     hemisphereIntensity: 1.2,

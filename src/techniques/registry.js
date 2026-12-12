@@ -23,5 +23,7 @@ export const TECHNIQUES = [
     ],
     default: 'box',
   },
+  { id: 'shadow', label: '그림자', apply: 'runtime', default: true },
+  { id: 'ao', label: 'AO 후처리 (GTAO)', apply: 'runtime', default: true },
   { id: 'codec', label: '압축 코덱', apply: 'build', default: true, variant: 'codec-json' },
 ];

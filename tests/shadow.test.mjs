@@ -1,0 +1,53 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { fitSunShadow, SHADOW_MAP_SIZE } from '../src/techniques/shadow.js';
+
+const SUN = [-3000, 6000, 2000];
+const view = (over = {}) => ({ target: [1000, 0, -2000], viewDistance_m: 6000, fov_deg: 35, aspect: 16 / 9, sunPosition: SUN, ...over });
+const visibleHalfWidth = ({ viewDistance_m, fov_deg, aspect }) => viewDistance_m * Math.tan((fov_deg * Math.PI) / 360) * aspect;
+
+describe('fitSunShadow (그림자 카메라를 보이는 땅에 맞춤)', () => {
+  test('그림자 상자 반폭은 화면에 보이는 땅의 반폭보다 넓다', () => {
+    for (const viewDistance_m of [300, 2000, 6000, 20000]) {
+      const fit = fitSunShadow(view({ viewDistance_m }));
+      assert.ok(fit.halfSize_m >= visibleHalfWidth(view({ viewDistance_m })), `${viewDistance_m} m`);
+    }
+  });
+
+  test('가까이 볼수록 상자가 작아져 그림자가 촘촘해진다', () => {
+    assert.ok(fitSunShadow(view({ viewDistance_m: 1000 })).halfSize_m < fitSunShadow(view({ viewDistance_m: 8000 })).halfSize_m);
+  });
+
+  test('거리를 조금 바꾸거나 제자리에서 돌면 맞춤이 그대로다 (그림자 지도가 떨리지 않는다)', () => {
+    const a = fitSunShadow(view({ viewDistance_m: 6000 }));
+    assert.deepEqual(fitSunShadow(view({ viewDistance_m: 6150 })), a);
+    const onGrid = fitSunShadow(view({ target: a.target }));
+    assert.deepEqual(fitSunShadow(view({ target: [a.target[0] + a.snap_m * 0.3, 0, a.target[2] - a.snap_m * 0.3] })), onGrid);
+  });
+
+  test('중심을 맞춤 격자보다 멀리 옮기면 상자도 따라간다', () => {
+    const a = fitSunShadow(view());
+    const moved = [a.target[0] + a.snap_m * 2, 0, a.target[2]];
+    const b = fitSunShadow(view({ target: moved }));
+    assert.notDeepEqual(b.target, a.target);
+    assert.ok(Math.abs(b.target[0] - moved[0]) <= b.snap_m / 2);
+  });
+
+  test('빛은 해 방향으로 상자 중심에서 떨어져 있고, 가까운·먼 면이 땅과 건물을 감싼다', () => {
+    const fit = fitSunShadow(view());
+    const offset = fit.position.map((v, i) => v - fit.target[i]);
+    const length = Math.hypot(...offset);
+    const sunLength = Math.hypot(...SUN);
+    offset.forEach((v, i) => assert.ok(Math.abs(v / length - SUN[i] / sunLength) < 1e-9));
+    assert.ok(fit.near > 0);
+    assert.ok(fit.near < length - fit.halfSize_m * 1.5);
+    assert.ok(fit.far > length + fit.halfSize_m * 1.5);
+  });
+
+  test('노멀 바이어스는 그림자 지도 한 칸 크기에 비례한다', () => {
+    const near = fitSunShadow(view({ viewDistance_m: 1000 }));
+    const far = fitSunShadow(view({ viewDistance_m: 8000 }));
+    assert.ok(Math.abs(near.normalBias_m / ((2 * near.halfSize_m) / SHADOW_MAP_SIZE) - far.normalBias_m / ((2 * far.halfSize_m) / SHADOW_MAP_SIZE)) < 1e-9);
+  });
+});

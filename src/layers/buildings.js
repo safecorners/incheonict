@@ -28,22 +28,43 @@ function applyBox(geometry, box) {
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
 }
 
-function meshFrom({ colors, indices }, material, position, box) {
+function createFaceMeshes(material) {
+  const made = new Set();
+  let shadows = false;
+  const applyShadows = (mesh) => {
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = shadows;
+  };
+  return {
+    make(geometry) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.raycast = ignoreRaycast;
+      applyShadows(mesh);
+      made.add(mesh);
+      return mesh;
+    },
+    forget: (mesh) => made.delete(mesh),
+    setShadows(on) {
+      shadows = on;
+      made.forEach(applyShadows);
+    },
+  };
+}
+
+function meshFrom({ colors, indices }, faces, position, box) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', position);
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   applyBox(geometry, box);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.raycast = ignoreRaycast;
-  return mesh;
+  return faces.make(geometry);
 }
 
-function chunkBody(chunks, material, { queue, positionOf, onChunkShown }) {
+function chunkBody(chunks, faces, { queue, positionOf, onChunkShown }) {
   const group = new THREE.Group();
   group.name = 'buildings-chunks';
   const meshes = chunks.map((c, k) => {
-    const mesh = meshFrom(c, material, positionOf(k, c), c.box);
+    const mesh = meshFrom(c, faces, positionOf(k, c), c.box);
     mesh.name = `buildings-chunk-${k}`;
     const show = () => {
       group.add(mesh);
@@ -57,9 +78,9 @@ function chunkBody(chunks, material, { queue, positionOf, onChunkShown }) {
   return { object: group, meshes, done: allShown.then(() => fullBuilt(buildingTotal(chunks))) };
 }
 
-function mergedBody(chunks, material, { onShown }) {
+function mergedBody(chunks, faces, { onShown }) {
   const merged = mergeChunks(chunks);
-  const mesh = meshFrom(merged, material, new THREE.BufferAttribute(merged.positions, 3), null);
+  const mesh = meshFrom(merged, faces, new THREE.BufferAttribute(merged.positions, 3), null);
   mesh.name = 'buildings-merged';
   onShown();
   return { object: mesh, done: Promise.resolve(fullBuilt(buildingTotal(chunks))) };
@@ -67,18 +88,16 @@ function mergedBody(chunks, material, { onShown }) {
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function buildingMesh(c, i, material) {
+function buildingMesh(c, i, faces) {
   const { first, count, indices } = buildingSlice(c, i);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(c.positions.subarray(3 * first, 3 * (first + count)), 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(c.colors.subarray(3 * first, 3 * (first + count)), 3, true));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.raycast = ignoreRaycast;
-  return mesh;
+  return faces.make(geometry);
 }
 
-function naiveBody(chunks, material, { onShown, now }) {
+function naiveBody(chunks, faces, { onShown, now }) {
   const group = new THREE.Group();
   group.name = 'buildings-naive';
   const owners = chunks.flatMap((c, k) => Array.from({ length: c.count }, (_, i) => [k, i]));
@@ -88,7 +107,7 @@ function naiveBody(chunks, material, { onShown, now }) {
     pause: nextTask,
     build(n) {
       const [k, i] = owners[n];
-      group.add(buildingMesh(chunks[k], i, material));
+      group.add(buildingMesh(chunks[k], i, faces));
       onShown();
     },
   });
@@ -122,7 +141,7 @@ function disposeSimplified(mesh, shape) {
   mesh.geometry.dispose();
 }
 
-function createChunkLod(material) {
+function createChunkLod(faces) {
   let full = null;
   let chunks = [];
   let boxes = [];
@@ -132,9 +151,8 @@ function createChunkLod(material) {
 
   function simplifiedMesh(k) {
     if (!simplified[k]) {
-      const mesh = new THREE.Mesh(simplifiedGeometry(shape, chunks[k], full[k].geometry), material);
+      const mesh = faces.make(simplifiedGeometry(shape, chunks[k], full[k].geometry));
       mesh.name = `buildings-lod-${k}`;
-      mesh.raycast = ignoreRaycast;
       full[k].parent.add(mesh);
       simplified[k] = mesh;
     }
@@ -142,7 +160,11 @@ function createChunkLod(material) {
   }
 
   function clearSimplified() {
-    simplified.forEach((mesh) => mesh && disposeSimplified(mesh, shape));
+    for (const mesh of simplified) {
+      if (!mesh) continue;
+      faces.forget(mesh);
+      disposeSimplified(mesh, shape);
+    }
     simplified = [];
   }
 
@@ -209,7 +231,8 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.select }));
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
 
-  const lod = createChunkLod(material);
+  const faces = createFaceMeshes(material);
+  const lod = createChunkLod(faces);
   const wires = createWireStage({
     attach(k, c) {
       const geometry = new THREE.BufferGeometry();
@@ -264,6 +287,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     setLod: (distance_m) => lod.setDistance(distance_m),
     setLodShape: (shape) => lod.setShape(shape),
     updateLod: (eye) => lod.update(eye),
+    setShadows: (on) => faces.setShadows(on),
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);
@@ -273,7 +297,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
         faceShown = true;
         onFirstFace();
       };
-      const body = BODIES[meshMode](prepared, material, {
+      const body = BODIES[meshMode](prepared, faces, {
         queue,
         positionOf,
         now,
