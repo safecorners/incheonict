@@ -84,6 +84,18 @@ export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {
   return { problems, hosts, sizes };
 }
 
+// 저장소 파일(manifest, process-log)에 인증키 문자열이 있는지
+export async function repoFileProblems(env = process.env) {
+  const problems = [];
+  for (const rel of ['maps/manifest.json', 'docs/process-log.md']) {
+    const path = join(ROOT, rel);
+    if (!existsSync(path)) continue;
+    const text = await readFile(path, 'utf8');
+    for (const { name, forms } of secretForms(env)) if (forms.some((f) => text.includes(f))) problems.push(`${rel}에 인증키 문자열 발견: ${name}`);
+  }
+  return problems;
+}
+
 const fmt = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MiB` : `${(b / 1024).toFixed(1)} KiB`);
 
 async function main(args) {
@@ -92,14 +104,7 @@ async function main(args) {
   const html = await readFile(file, 'utf8');
   const { problems, hosts, sizes } = verifyHtml(html);
 
-  if (!args.includes('--no-repo-files')) {
-    for (const rel of ['maps/manifest.json', 'docs/process-log.md']) {
-      const path = join(ROOT, rel);
-      if (!existsSync(path)) continue;
-      const text = await readFile(path, 'utf8');
-      for (const { name, forms } of secretForms()) if (forms.some((f) => text.includes(f))) problems.push(`${rel}에 인증키 문자열 발견: ${name}`);
-    }
-  }
+  if (!args.includes('--no-repo-files')) problems.push(...await repoFileProblems());
 
   console.log(`파일: ${file}`);
   console.log(`크기: ${fmt(sizes.total)} / 한도 ${fmt(MAX_BYTES)} (${((sizes.total / MAX_BYTES) * 100).toFixed(1)}%)`);

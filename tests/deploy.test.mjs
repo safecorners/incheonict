@@ -1,0 +1,80 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { deploy, pagesFiles, deployMessage } from '../scripts/deploy.mjs';
+
+const BUILD = { commit: '51ffefa0123456789abcdef0123456789abcdef0', dirty: false, region: 'namdong' };
+const PAGE = `<!DOCTYPE html><html><head><meta name="build" content="${JSON.stringify(BUILD).replace(/"/g, '&quot;')}"></head><body></body></html>`;
+
+// 실제 빌드·git 대신 기록만 하는 가짜 단계들
+function fakeSteps({ problems = [], html = PAGE, published = [], pushed = [], remoteHas = true } = {}) {
+  return {
+    build: async () => {},
+    readOutputs: async () => [{ from: '/dist/namdong-map.html', html }],
+    verify: () => problems,
+    sourceOnRemote: () => remoteHas,
+    publish: async (files, message) => published.push({ files, message }),
+    push: async () => pushed.push(true),
+  };
+}
+
+describe('deploy', () => {
+  test('verify가 실패하면 아무것도 올리지 않고 멈춘다', async () => {
+    const published = [];
+    const pushed = [];
+    const steps = fakeSteps({ problems: ['인증키 문자열 발견: VWORLD_API_KEY'], published, pushed });
+    await assert.rejects(deploy({ region: 'namdong', push: true, steps }), /검증 실패.*인증키/s);
+    assert.deepEqual(published, []);
+    assert.deepEqual(pushed, []);
+  });
+
+  test('커밋하지 않은 변경으로 만든 빌드(dirty)는 올리지 않는다 (소스 커밋을 찾아갈 수 없음)', async () => {
+    const published = [];
+    const dirty = PAGE.replace('false', 'true');
+    await assert.rejects(deploy({ region: 'namdong', push: false, steps: fakeSteps({ html: dirty, published }) }), /커밋하지 않은 변경/);
+    assert.deepEqual(published, []);
+  });
+
+  test('빌드 정보가 없는 HTML은 올리지 않는다', async () => {
+    const steps = fakeSteps({ html: '<html></html>' });
+    await assert.rejects(deploy({ region: 'namdong', push: false, steps }), /meta name="build"/);
+  });
+
+  test('소스 커밋이 원격에 없으면 push하지 않는다', async () => {
+    const pushed = [];
+    const steps = fakeSteps({ pushed, remoteHas: false });
+    await assert.rejects(deploy({ region: 'namdong', push: true, steps }), /원격에 없습니다/);
+    assert.deepEqual(pushed, []);
+  });
+
+  test('--push 없이는 gh-pages에 커밋만 하고 올리지 않는다', async () => {
+    const published = [];
+    const pushed = [];
+    await deploy({ region: 'namdong', push: false, steps: fakeSteps({ published, pushed }) });
+    assert.equal(published.length, 1);
+    assert.deepEqual(published[0].files.map((f) => f.to), ['index.html']);
+    assert.match(published[0].message, /51ffefa0123456789abcdef0123456789abcdef0/);
+    assert.deepEqual(pushed, []);
+  });
+
+  test('--push면 커밋 뒤에 올린다', async () => {
+    const pushed = [];
+    await deploy({ region: 'namdong', push: true, steps: fakeSteps({ pushed }) });
+    assert.deepEqual(pushed, [true]);
+  });
+});
+
+describe('pagesFiles', () => {
+  test('지역 결과물은 index.html, 빌드 변형은 variants/로 간다', () => {
+    assert.deepEqual(pagesFiles('/d/dist/namdong-map.html', ['/d/dist/variants/codec-json.html']), [
+      { from: '/d/dist/namdong-map.html', to: 'index.html' },
+      { from: '/d/dist/variants/codec-json.html', to: 'variants/codec-json.html' },
+    ]);
+  });
+});
+
+describe('deployMessage', () => {
+  test('배포 커밋에 빌드에 쓴 소스 커밋과 지역을 적는다', () => {
+    assert.equal(deployMessage(BUILD), `deploy: namdong 빌드 (소스 ${BUILD.commit})`);
+  });
+});
