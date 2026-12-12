@@ -7,6 +7,7 @@ import { ROOT, runMain } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 import { verifyHtml, repoFileProblems } from './verify.mjs';
 import { VARIANTS, variantOutputPath } from './build.mjs';
+import { buildInfo } from './lib/build-info.mjs';
 
 export const PAGES_BRANCH = 'gh-pages';
 export const GITHUB_FILE_LIMIT_BYTES = 100 * 1024 * 1024;
@@ -23,12 +24,6 @@ export function pagesFiles(mainPath, variantPaths) {
 }
 
 export const deployMessage = (build) => `deploy: ${build.region} 빌드 (소스 ${build.commit})`;
-
-function buildInfo(html) {
-  const m = /<meta name="build" content="([^"]*)">/.exec(html);
-  if (!m) throw new Error('빌드 결과에 <meta name="build">가 없습니다. scripts/build.mjs로 다시 빌드하세요');
-  return JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
-}
 
 function oversizedProblems(outputs, limit) {
   return outputs

@@ -1,0 +1,40 @@
+{
+  "description": "Phase 3 측정 목록 (Task M3). node scripts/measure.mjs --plan docs/perf/runs-phase3.json 으로 한 번에 돈다. 빌드는 dist/measure/<이름>.html, network 실행은 measure.mjs가 띄운 gzip 6 로컬 서버(Pages처럼)로 받는다. naive 실행은 목록 순서와 상관없이 맨 뒤에 돈다. for는 이 실행이 채우는 todo의 (M3) 항목이다.",
+  "region": "incheon",
+  "builds": {
+    "main": [],
+    "codec-json": ["--variant", "codec-json"],
+    "chunk-500": ["--chunk", "500"],
+    "chunk-2000": ["--chunk", "2000"]
+  },
+  "defaults": { "repeat": 3 },
+  "runs": [
+    { "name": "load-file", "for": ["T12", "T14", "T16"] },
+    { "name": "load-file-worker-off", "flags": "worker=off", "for": ["T12"] },
+    { "name": "load-file-stream-off", "flags": "stream=off", "for": ["T14"] },
+    { "name": "load-file-codec-json", "build": "codec-json", "for": ["T16"] },
+    { "name": "load-file-chunk-500", "build": "chunk-500", "for": ["T13"] },
+    { "name": "load-file-chunk-2000", "build": "chunk-2000", "for": ["T13"] },
+
+    { "name": "load-4g", "load": "network", "throttle": "fast4g", "for": ["T12", "T14", "T16"] },
+    { "name": "load-4g-worker-off", "load": "network", "throttle": "fast4g", "flags": "worker=off", "for": ["T12"] },
+    { "name": "load-4g-stream-off", "load": "network", "throttle": "fast4g", "flags": "stream=off", "for": ["T14"] },
+    { "name": "load-4g-codec-json", "build": "codec-json", "load": "network", "throttle": "fast4g", "timeout_s": 300, "for": ["T16"] },
+    { "name": "screens-4g", "load": "network", "throttle": "fast4g", "repeat": 1, "screens": true, "for": ["T14"], "note": "단계마다 스크린샷을 찍느라 로딩이 느려지므로 시간 비교에는 쓰지 않는다" },
+
+    { "name": "frame-fit", "vsync": "off", "for": ["T13", "T15"] },
+    { "name": "frame-near", "vsync": "off", "view": "near", "for": ["T13", "T15"] },
+    { "name": "frame-merge-fit", "vsync": "off", "flags": "merge", "for": ["T11", "T13"] },
+    { "name": "frame-merge-near", "vsync": "off", "view": "near", "flags": "merge", "for": ["T13"] },
+    { "name": "frame-lod-off-fit", "vsync": "off", "flags": "lod=off", "for": ["T15"] },
+    { "name": "frame-lod-off-near", "vsync": "off", "view": "near", "flags": "lod=off", "for": ["T15"] },
+    { "name": "frame-roof-fit", "vsync": "off", "flags": "lodShape=roof", "for": ["T15"] },
+    { "name": "frame-roof-near", "vsync": "off", "view": "near", "flags": "lodShape=roof", "for": ["T15"] },
+    { "name": "frame-chunk-500-fit", "build": "chunk-500", "vsync": "off", "for": ["T13"] },
+    { "name": "frame-chunk-500-near", "build": "chunk-500", "vsync": "off", "view": "near", "for": ["T13"] },
+    { "name": "frame-chunk-2000-fit", "build": "chunk-2000", "vsync": "off", "for": ["T13"] },
+    { "name": "frame-chunk-2000-near", "build": "chunk-2000", "vsync": "off", "view": "near", "for": ["T13"] },
+
+    { "name": "frame-naive-fit", "vsync": "off", "flags": "naive", "timeout_s": 900, "for": ["T11"], "note": "건물마다 메시라 무겁다. 목록 맨 뒤에 돌고, 측정 창 하나만 띄웠다 닫는다" }
+  ]
+}

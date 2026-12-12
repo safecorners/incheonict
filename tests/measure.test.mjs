@@ -133,6 +133,16 @@ describe('resultLine', () => {
     assert.deepEqual(line.env.display, { screen: [1512, 982], availLeft: 0, idleFrame_ms: 8.33 });
   });
 
+  test('측정 목록으로 잰 줄은 목록 파일·실행 이름과 스크린샷 시각을 남기고, 아니면 null', () => {
+    assert.deepEqual([line.plan, line.screens], [null, null]);
+    const planned = resultLine({
+      perf, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'), build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: 'x',
+      plan: { file: 'docs/perf/runs-phase3.json', run: 'screens-4g' }, screens: { 'stage-3': { mark_ms: 900, shot_ms: 950 } },
+    });
+    assert.deepEqual(planned.plan, { file: 'docs/perf/runs-phase3.json', run: 'screens-4g' });
+    assert.deepEqual(planned.screens, { 'stage-3': { mark_ms: 900, shot_ms: 950 } });
+  });
+
   test('JSON 한 줄로 직렬화된다', () => {
     assert.ok(!JSON.stringify(line).includes('\n'));
   });

@@ -260,7 +260,8 @@ export function parseBuildArgs(args) {
     else if (rest[i] === '--buffer') opts.buffer_m = Number(rest[++i]);
     else if (rest[i] === '--chunk') opts.chunk_m = Number(rest[++i]);
     else if (rest[i] === '--variant') opts.variant = rest[++i];
-    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>, --chunk <m>, --variant ${VARIANTS.join('|')})`);
+    else if (rest[i] === '--out') opts.out = rest[++i];
+    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>, --chunk <m>, --variant ${VARIANTS.join('|')}, --out <파일>)`);
   }
   return opts;
 }
@@ -287,7 +288,7 @@ async function build(args) {
   const boot = bootScript(expect);
   const build = { ...sourceCommit(), region: region.id, output: region.output, variant: opts.variant ?? null };
   const html = assembleHtml(template, { boot, app, worker, blocks: blocks.map(([id], i) => [id, scripts[i]]), build });
-  const outPath = opts.variant ? variantOutputPath(region, opts.variant) : outputPath(region);
+  const outPath = opts.out ? resolve(ROOT, opts.out) : opts.variant ? variantOutputPath(region, opts.variant) : outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
 
