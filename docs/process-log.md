@@ -74,3 +74,10 @@
 - **브라우저 확인**
   - in-app 브라우저는 2 MB가 넘는 파일을 `file://`로 열지 못한다. 그래서 상호작용은 `dist/`를 `localhost:8765`로 띄워 확인했다. 콘솔 0건. 드래그하면 방위각이 0 → −1.51 rad, 휠을 굴리면 거리가 29.7 km → 23.0 km로 바뀌었다.
   - `file://` 자체는 설치된 Chrome을 headless로(임시 프로필, SwiftShader) 열어 확인했다. 앱이 `#counts`를 "도로 15,117 · 수계 178"로 채웠고 스크린샷도 같은 구도로 나왔다. 페이지 콘솔 메시지 4건은 모두 스크린샷용 픽셀 읽기에서 WebGL 드라이버가 낸 INFO 수준 성능 알림(`GPU stall due to ReadPixels`)이고, 에러·경고는 0건이다.
+
+### Task 5: 아티팩트 게시 스모크 테스트 (2026-12-12)
+
+- `dist/namdong-map.html`(4.64 MiB)을 `publish_files`로 **비공개(owner)** 게시했다. 제목 "인천 남동구 소방 3D 지도", 버전 라벨 "V1 뼈대 (Phase 1)". 첫 시도에 통과했고 대체안(three.js 인라인)은 필요 없었다.
+- 게시 규칙(guide pages)의 CSP를 미리 대조했다. 스크립트는 인라인과 `cdn.jsdelivr.net/npm/`을 허용하므로 importmap ESM은 그대로 쓸 수 있다. 스타일시트·폰트는 `/npm/` 경로만 허용하므로 Pretendard를 npm 경로로 옮겼다(Task 4 참고). 이미지는 data:/blob:만, 외부 fetch는 차단된다.
+- **CSP 근사 로컬 확인**: `scripts/serve.mjs --artifact-csp`가 규칙의 CSP를 헤더로 붙여 `localhost:8766`으로 띄운다. 이 상태에서 외부 fetch가 실제로 막히는 것(`Failed to fetch`)으로 CSP 적용을 확인했다. 그 아래에서 지도가 렌더링되고, Pretendard 폰트 6개가 로드되고, 드래그로 방위각이 1.045 rad로 바뀌었다. 콘솔은 0건이다.
+- **실제 게시 페이지 확인**: in-app 브라우저가 claude.ai에 로그인되어 있지 않아 "Sign in to view this page"에서 멈췄다. 사용자 로그인 후 같은 시나리오(렌더링, 회전, 콘솔)를 반복한다.
