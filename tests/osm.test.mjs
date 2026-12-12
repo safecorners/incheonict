@@ -37,6 +37,20 @@ describe('mergeOverpass', () => {
     assert.deepEqual(m.elements.map((e) => `${e.type}${e.id}`), ['way1', 'node1', 'way2']);
     assert.equal(m.osm3s.timestamp_osm_base, '2026-12-12T02:00:00Z', '가장 이른 기준 시각');
   });
+
+  test('타일 경계에 걸친 way가 두 타일에 함께 와도 합친 도로는 한 번에 받은 것과 같다', () => {
+    const ways = fixture.roads.elements.filter((e) => e.type === 'way');
+    const nodes = fixture.roads.elements.filter((e) => e.type === 'node');
+    const half = Math.ceil(ways.length / 2);
+    const tileA = { ...fixture.roads, elements: [...ways.slice(0, half + 1), ...nodes] };
+    const tileB = { ...fixture.roads, elements: [...ways.slice(half - 1), ...nodes] };
+    const byId = (rs) => rs.map((r) => JSON.stringify(r)).sort();
+    const whole = buildRoads(fixture.roads, WINDOW);
+    const merged = buildRoads(mergeOverpass([tileA, tileB]), WINDOW);
+    assert.deepEqual(byId(merged.roads), byId(whole.roads));
+    assert.equal(merged.stats.rawWays, whole.stats.rawWays);
+    assert.deepEqual(merged.nodes, whole.nodes);
+  });
 });
 
 describe('경계', () => {
