@@ -12,6 +12,7 @@ import { MAX_BYTES, DATA_BLOCK_ORDER, feedSignal } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
+import { checkOsmRegion } from './process/osm.mjs';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -232,6 +233,8 @@ async function build(args) {
     processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
   processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
+  // 출처 패널의 OSM 기준일이 다른 지역 수집 기록에서 오지 않게 한다.
+  checkOsmRegion(processed.manifest.sources.find((src) => src.id === 'osm'), region);
   const { blocks, report } = prepareData(processed, opts);
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));
   const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);

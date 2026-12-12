@@ -2,6 +2,7 @@
   "sources": [
     {
       "id": "osm",
+      "region": "namdong",
       "source": "OpenStreetMap (Overpass API), ODbL",
       "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
       "mirrors": [

@@ -212,3 +212,24 @@ describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
     assert.deepEqual(focusBbox(region), win.focus.bbox);
   });
 });
+
+import { checkOsmRegion } from '../scripts/process/osm.mjs';
+
+describe('checkOsmRegion (manifest의 OSM 수집 기록이 이 지역 것인지)', () => {
+  test('같은 지역이면 통과한다', () => {
+    assert.doesNotThrow(() => checkOsmRegion({ id: 'osm', region: 'namdong' }, { id: 'namdong' }));
+  });
+
+  test('다른 지역의 기록이면 멈춘다 (다른 지역 원본으로 정제·빌드하지 않게)', () => {
+    assert.throws(() => checkOsmRegion({ id: 'osm', region: 'incheon' }, { id: 'namdong' }), /incheon.*namdong|namdong.*incheon/);
+  });
+
+  test('지역이 적히지 않은 기록이면 멈춘다', () => {
+    assert.throws(() => checkOsmRegion({ id: 'osm' }, { id: 'namdong' }), /지역/);
+  });
+
+  test('저장소 manifest의 OSM 기록은 남동구 것이다', () => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
+    assert.doesNotThrow(() => checkOsmRegion(manifest.sources.find((s) => s.id === 'osm'), { id: 'namdong' }));
+  });
+});

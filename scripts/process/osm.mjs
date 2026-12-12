@@ -294,9 +294,19 @@ async function writeJson(dir, name, data) {
 
 const readRaw = async (rel) => parseOverpass(await readFile(join(ROOT, rel), 'utf8'));
 
+// manifest의 osm 기록은 하나뿐이고, 마지막으로 수집한 지역의 원본을 가리킨다.
+// 다른 지역 원본으로 정제·빌드하면 창 밖 데이터가 빠진 채 조용히 결과가 나오므로 지역이 다르면 멈춘다.
+export function checkOsmRegion(entry, region) {
+  if (!entry?.region) throw new Error(`manifest의 osm 수집 기록에 지역이 없습니다. node scripts/collect-osm.mjs --region ${region.id}로 다시 수집하세요`);
+  if (entry.region !== region.id) {
+    throw new Error(`manifest의 osm 수집 기록은 ${entry.region} 지역 것입니다(지금 지역: ${region.id}). node scripts/collect-osm.mjs --region ${region.id}를 먼저 실행하세요`);
+  }
+}
+
 export async function processOsm({ dir, region }) {
   const entry = await readManifestEntry('osm');
   if (!entry?.queries) throw new Error('manifest에 osm 수집 기록이 없습니다. 먼저 node scripts/collect-osm.mjs를 실행하세요.');
+  checkOsmRegion(entry, region);
   const q = entry.queries;
   const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const meta = (count) => ({ source: 'osm', sourceName: 'OpenStreetMap (Overpass API), ODbL', osmBase: q.roads.osmBase, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count });

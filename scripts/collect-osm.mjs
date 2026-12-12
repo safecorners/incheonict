@@ -146,6 +146,7 @@ async function main(args) {
   const all = Object.values(results);
   const entry = {
     id: 'osm',
+    region: region.id, // 원본 쿼리(경계·창)는 지역마다 다르다. 정제·빌드가 이 값을 확인한다
     source: 'OpenStreetMap (Overpass API), ODbL',
     endpoint: [...new Set(all.map((r) => describe(r).server).filter(Boolean))].join(', '),
     mirrors: MIRRORS,
