@@ -1015,3 +1015,27 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - 결과(3회 중앙값): 단계 1 1,517 ms, 마지막 데이터 블록 17,189 ms, ready 17,779 ms. 회전 120 fps(vsync 켬), 콘솔 오류 0건.
 - 로컬 서버는 압축하지 않아 15.85 MiB를 그대로 보낸다. Pages는 gzip(6.31 MiB)으로 보낸다. V1 남동구도 로컬 9.6 s, Pages 4.6 s로 차이가 컸다. 그래서 이 수치는 Pages 측정을 대신하지 않는다. 비압축 전송의 위쪽 경계로만 기록한다.
 - 단계 1(경계·해안선)은 V1 Pages(1.2~1.7 s)와 비슷한 1.5 s다. 스트리밍 HTML이라 첫 블록들이 먼저 도착하기 때문이다. 늦어지는 것은 건물 블록(11.2 MiB) 도착이다.
+
+### Checkpoint 2: Pages 게시, Fast 4G 측정, 사람 검토 (2026-12-13)
+
+- **사용자 결정**:
+  - Pages에 인천 빌드를 올려 V1 남동구 페이지를 대체하는 것을 승인받았다.
+  - «28155 0건»은 «영종구 주소 0건 + 모든 꼭짓점이 AOI(영종 제외) 안»으로 해석하기로 했다(문제 7).
+  - AOI 모양(구 경계라 바다 쪽 행정구역 포함), 영종 제외, 출발점 수치는 검토를 마친 것으로 했다.
+- **게시**:
+  - 배포 스크립트는 소스 커밋이 원격에 있어야만 올린다. 그래서 main을 먼저 push했다(사용자 승인, `466cf49..23d2097`).
+  - 그 뒤 `node scripts/deploy.mjs --region incheon --push`로 올렸다(gh-pages `13c8226`, 소스 `23d2097`).
+  - 공개 페이지의 `meta[name=build]`가 `23d2097`, `incheon`으로 바뀐 것을 확인했다.
+  - Pages는 gzip으로 보낸다: `content-length` 6,722,521 B(6.41 MiB), `cache-control: max-age=600`.
+- **Fast 4G 측정** (`node scripts/measure.mjs --url https://safecorners.github.io/incheonict/ --throttle fast4g --vsync on --repeat 3`). 3회 중앙값:
+
+  | | 남동구 V1 Pages (12-12) | 인천 Pages | 인천 로컬(비압축) |
+  |---|---|---|---|
+  | 단계 1 (경계·해안선) | 1.2~1.7 s | 1.85 s | 1.52 s |
+  | 마지막 데이터 블록 | — | 7.76 s | 17.19 s |
+  | ready | 4.63 s | 8.33 s | 17.78 s |
+  | 회전 (vsync 켬) | 120 fps | 120 fps (p95 9.0 ms) | 120 fps |
+  | 콘솔 오류 | 0 | 0 | 0 |
+
+  - 단계 1은 마지막 블록보다 약 6초 먼저 온다. 스트리밍 HTML 구조가 인천 규모에서도 동작한다.
+  - ready는 전송량(gzip 6.41 MiB ÷ 1,012,500 B/s ≈ 6.6 s)이 대부분이다. Phase 3 기법(`codec`, `stream`, `chunk`)이 줄일 대상이다.
