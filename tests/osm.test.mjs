@@ -1,9 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { mkdtemp, writeFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { assembleRings, buildBoundary, buildAoiBoundary, computeWindow, buildRoads, buildWater, clipLineToBbox, clipRingToBbox, clipLineToArea, clipRingToArea, parseOverpass, mergeOverpass } from '../scripts/process/osm.mjs';
+import { removeRoadWaterOutputs, assembleRings, buildBoundary, buildAoiBoundary, computeWindow, buildRoads, buildWater, clipLineToBbox, clipRingToBbox, clipLineToArea, clipRingToArea, parseOverpass, mergeOverpass } from '../scripts/process/osm.mjs';
 import { pointInGeometry } from '../src/geo/polygon.js';
 import { ROOT } from '../scripts/lib/common.mjs';
 
@@ -415,5 +417,20 @@ describe('osmRecordFor (manifest에서 이 지역의 OSM 수집 기록을 꺼낸
   test('저장소 manifest에 남동구 OSM 기록이 있다', () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
     assert.ok(osmRecordFor(manifest.sources.find((s) => s.id === 'osm'), { id: 'namdong' }).queries.roads);
+  });
+});
+
+describe('removeRoadWaterOutputs (경계만 다시 정제할 때 이전 경계로 자른 결과를 남기지 않는다)', () => {
+  test('roads·nodes·water 결과만 지우고 경계와 다른 파일은 둔다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'osm-stale-'));
+    for (const name of ['boundary.json', 'roads.json', 'nodes.json', 'water.json', 'hydrants.json']) await writeFile(join(dir, name), '{}');
+    const removed = await removeRoadWaterOutputs(dir);
+    assert.deepEqual((await readdir(dir)).sort(), ['boundary.json', 'hydrants.json']);
+    assert.deepEqual(removed, ['roads.json', 'nodes.json', 'water.json']);
+  });
+
+  test('지울 파일이 없으면 아무것도 하지 않는다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'osm-stale-'));
+    assert.deepEqual(await removeRoadWaterOutputs(dir), []);
   });
 });

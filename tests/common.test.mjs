@@ -206,6 +206,18 @@ describe('지역별 manifest 기록', () => {
     assert.deepEqual(e.regions, { namdong: { counts: { inWindow: 3 } }, incheon: { counts: { inWindow: 7 } } });
   });
 
+  test('writeRegionRecord: 함수를 주면 쓰는 순간의 그 지역 기록에 적용한다', async () => {
+    const dir = await tempDir();
+    const path = join(dir, 'manifest.json');
+    await writeManifestEntry({ id: 'osm', regions: { incheon: { queries: { roads: 'old' } } } }, { path, env: {} });
+    const staleRead = await readManifestEntry('osm', { path });
+    await writeRegionRecord('osm', 'incheon', { queries: { roads: 'new' } }, { path, env: {} });
+    await writeRegionRecord('osm', 'incheon', (fresh) => ({ ...fresh, counts: { roads: 1 } }), { path, env: {} });
+    const e = await readManifestEntry('osm', { path });
+    assert.deepEqual(e.regions.incheon, { queries: { roads: 'new' }, counts: { roads: 1 } });
+    assert.equal(staleRead.regions.incheon.queries.roads, 'old');
+  });
+
   test('writeRegionRecord: 수집 기록이 없는 소스에는 쓰지 않는다', async () => {
     const dir = await tempDir();
     const path = join(dir, 'manifest.json');

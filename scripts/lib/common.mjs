@@ -144,7 +144,8 @@ export function regionView(entry, regionId) {
 export async function writeRegionRecord(id, regionId, record, { path = join(ROOT, 'maps', 'manifest.json'), env = process.env } = {}) {
   const entry = await readManifestEntry(id, { path });
   if (!entry) throw new Error(`manifest에 ${id} 항목이 없습니다. 먼저 수집을 실행하세요.`);
-  entry.regions = { ...entry.regions, [regionId]: record };
+  const next = typeof record === 'function' ? record(entry.regions?.[regionId]) : record;
+  entry.regions = { ...entry.regions, [regionId]: next };
   return writeManifestEntry(entry, { path, env });
 }
 

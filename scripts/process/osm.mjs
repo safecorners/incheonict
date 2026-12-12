@@ -1,4 +1,5 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { bboxOf, bufferBbox, pointInRing } from '../../src/geo/polygon.js';
@@ -344,6 +345,14 @@ function describeBoundary(b) {
   return `경계: ${b.name} = 구 ${b.districts.length}개 (relation ${list(b.districts)}), 폴리곤 ${b.geometry.coordinates.length}개. 제외: ${list(b.exclude) || '없음'}`;
 }
 
+const ROAD_WATER_OUTPUTS = ['roads.json', 'nodes.json', 'water.json'];
+
+export async function removeRoadWaterOutputs(dir) {
+  const present = ROAD_WATER_OUTPUTS.filter((name) => existsSync(join(dir, name)));
+  for (const name of present) await rm(join(dir, name));
+  return present;
+}
+
 export async function processOsm({ dir, region }) {
   const manifestEntry = await readManifestEntry('osm');
   const entry = osmRecordFor(manifestEntry, region);
@@ -353,7 +362,9 @@ export async function processOsm({ dir, region }) {
   const boundary = buildAoiBoundary(await readRaw(q.boundary.file), region.aoi, region.title);
   await writeJson(dir, 'boundary.json', { meta: meta(1, q.boundary.osmBase), ...boundary });
   if (!q.roads) {
-    const summary = [describeBoundary(boundary), '도로·수계: 아직 수집하지 않음 (collect-osm --only boundary)'];
+    const removed = await removeRoadWaterOutputs(dir);
+    const removedNote = removed.length ? `, 이전 경계로 자른 ${removed.join(', ')} 삭제` : '';
+    const summary = [describeBoundary(boundary), `도로·수계: 아직 수집하지 않음 (collect-osm --only boundary)${removedNote}`];
     await appendProcessLog('OSM 경계 정제', summary);
     return summary;
   }
@@ -370,15 +381,15 @@ export async function processOsm({ dir, region }) {
   await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes, roadsOsmBase), nodes });
   await writeJson(dir, 'water.json', { meta: meta(features.length, waterRaw.osm3s.timestamp_osm_base), features });
 
-  await writeRegionRecord('osm', region.id, {
-    ...manifestEntry.regions[region.id],
+  await writeRegionRecord('osm', region.id, (fresh) => ({
+    ...fresh,
     counts: {
       roads: { raw: roadStats.rawWays, inWindow: roads.length, split: roadStats.split, reversedOneway: roadStats.reversed, dropped: roadStats.dropped },
       nodes: roadStats.nodes,
       water: { raw: waterStats.rawElements, features: features.length, byKind: waterStats.byKind, dropped: waterStats.dropped, trimmedPolygons: waterStats.trimmedPolygons },
     },
     processedAt: nowKst(),
-  });
+  }));
 
   const summary = [
     describeBoundary(boundary),
