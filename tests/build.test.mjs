@@ -63,7 +63,7 @@ describe('jsonScript', () => {
   });
 });
 
-import { prepareData, budgetLines } from '../scripts/build.mjs';
+import { prepareData, layerByteLines } from '../scripts/build.mjs';
 import { decodeBuildings, decodeRoads } from '../src/data/decode.js';
 
 const ring = (lon, lat, d = 0.0002) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
@@ -92,6 +92,15 @@ describe('prepareData (인라인 데이터 준비)', () => {
     assert.equal(decodeRoads(r).roads.length, 2);
     assert.deepEqual(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 2);
     assert.deepEqual(report.steps, ['1. 인코딩 압축']);
+  });
+
+  test('경계의 제외 도형(정제용 영종구)은 화면에 쓰지 않으므로 data-boundary에 싣지 않는다', () => {
+    const d = PROCESSED();
+    d.boundary = { ...d.boundary, districts: [{ name: '가구' }], exclude: [{ name: '영종구', geometry: { type: 'Polygon', coordinates: [ring(126.5, 37.4)] } }] };
+    const block = prepareData(d).blocks.find(([id]) => id === 'data-boundary')[1];
+    assert.equal('exclude' in block, false);
+    assert.deepEqual(block.districts, [{ name: '가구' }]);
+    assert.deepEqual(block.geometry, d.boundary.geometry);
   });
 
   test('건물·도로 압축의 투영 원점은 data-window의 origin이다', () => {
@@ -128,12 +137,14 @@ describe('prepareData (인라인 데이터 준비)', () => {
   });
 });
 
-describe('budgetLines', () => {
-  test('레이어별 바이트와 한도 대비 비율을 큰 순서로 적고, 넘치면 표시한다', () => {
-    const lines = budgetLines({ 'data-a': 1024 * 1024, 'data-b': 512 }, 4 * 1024 * 1024);
-    assert.match(lines[1], /data-a .* 1\.00 MiB .* 25\.0%/);
-    assert.match(lines.at(-1), /합계 .* 1\.00 MiB .* 25\.0% .*여유/);
-    assert.match(budgetLines({ x: 5 }, 4).at(-1), /초과/);
+describe('layerByteLines (용량은 상한이 아니라 측정 대상)', () => {
+  test('레이어별 바이트와 전체 대비 비율을 큰 순서로 적고, 한도·초과 표시는 없다', () => {
+    const lines = layerByteLines({ 'data-b': 1024 * 1024, 'data-a': 3 * 1024 * 1024 });
+    assert.match(lines[0], /레이어별 바이트/);
+    assert.match(lines[1], /data-a .* 3\.00 MiB .* 75\.0%/);
+    assert.match(lines[2], /data-b .* 1\.00 MiB .* 25\.0%/);
+    assert.match(lines.at(-1), /합계 .* 4\.00 MiB/);
+    assert.doesNotMatch(lines.join('\n'), /한도|초과|여유/);
   });
 });
 

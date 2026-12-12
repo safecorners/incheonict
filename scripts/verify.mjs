@@ -1,10 +1,10 @@
+import { gzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ROOT, secretForms } from './lib/common.mjs';
 
-export const MAX_BYTES = 16 * 1024 * 1024;
 export const ALLOWED_HOSTS = ['cdn.jsdelivr.net'];
 export const DATA_BLOCK_ORDER = [
   'data-window', 'data-credits', 'data-boundary', 'data-water', 'data-roads',
@@ -71,10 +71,9 @@ function blockingStylesheetProblems(html) {
   return problems;
 }
 
-export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {}) {
+export function verifyHtml(html, { env = process.env } = {}) {
   const problems = [];
   const total = Buffer.byteLength(html);
-  if (total >= maxBytes) problems.push(`크기 ${total} B가 한도 ${maxBytes} B 이상입니다`);
 
   const urls = requestedUrls(html);
   const hosts = [...new Set(urls.map((u) => u.host))].sort();
@@ -95,7 +94,7 @@ export function verifyHtml(html, { env = process.env, maxBytes = MAX_BYTES } = {
   }
   problems.push(...blockProblems(html));
 
-  const sizes = { total };
+  const sizes = { total, gzip: gzipSync(html).length };
   for (const m of html.matchAll(/<script\b[^>]*\bid="(data-[^"]+)"[^>]*>([\s\S]*?)<\/script>/g)) sizes[m[1]] = Buffer.byteLength(m[2]);
   sizes['app-js'] = Buffer.byteLength(/<script\b[^>]*\bid="app-src"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '');
   return { problems, hosts, sizes };
@@ -123,10 +122,10 @@ async function main(args) {
   if (!args.includes('--no-repo-files')) problems.push(...await repoFileProblems());
 
   console.log(`파일: ${file}`);
-  console.log(`크기: ${fmt(sizes.total)} / 한도 ${fmt(MAX_BYTES)} (${((sizes.total / MAX_BYTES) * 100).toFixed(1)}%)`);
+  console.log(`크기: ${fmt(sizes.total)} (gzip ${fmt(sizes.gzip)})`);
   console.log(`외부 호스트: ${hosts.join(', ') || '없음'}`);
   console.log('레이어별 바이트:');
-  const rows = Object.entries(sizes).filter(([k]) => k !== 'total').sort((a, b) => b[1] - a[1]);
+  const rows = Object.entries(sizes).filter(([k]) => k !== 'total' && k !== 'gzip').sort((a, b) => b[1] - a[1]);
   for (const [k, v] of rows) console.log(`  ${k.padEnd(18)} ${fmt(v).padStart(11)}`);
   if (problems.length) {
     for (const p of problems) console.error(`✖ ${p}`);

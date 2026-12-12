@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
-import { MAX_BYTES, DATA_BLOCK_ORDER, feedSignal } from './verify.mjs';
+import { DATA_BLOCK_ORDER, feedSignal } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
@@ -102,6 +102,8 @@ function expandBbox([w, s, e, n], buffer_m) {
 }
 const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
 
+const withoutExcludedGeometry = ({ exclude, ...boundary }) => boundary;
+
 export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {}) {
   const steps = ['1. 인코딩 압축'];
   let win = d.window;
@@ -137,7 +139,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {})
   const byId = {
     'data-window': win,
     'data-credits': d.manifest ? buildCredits(d.manifest, region) : undefined,
-    'data-boundary': d.boundary,
+    'data-boundary': withoutExcludedGeometry(d.boundary),
     'data-water': d.water,
     'data-roads': { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes, origin) },
     'data-hydrants': { ...d.hydrants, hydrants },
@@ -179,14 +181,14 @@ export function assembleHtml(template, { boot, app, blocks, build = null }) {
 
 const fmtBytes = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MiB` : `${(b / 1024).toFixed(1)} KiB`);
 
-export function budgetLines(sizes, max) {
+export function layerByteLines(sizes) {
   const rows = Object.entries(sizes).sort((a, b) => b[1] - a[1]);
   const total = rows.reduce((s, [, v]) => s + v, 0);
-  const pct = (v) => `${((v / max) * 100).toFixed(1)}%`;
+  const pct = (v) => `${((v / total) * 100).toFixed(1)}%`;
   return [
-    `용량 예산 (한도 ${fmtBytes(max)})`,
+    '레이어별 바이트',
     ...rows.map(([k, v]) => `  ${k.padEnd(18)} ${fmtBytes(v).padStart(11)} ${pct(v).padStart(6)}`),
-    `  ${'합계'.padEnd(16)} ${fmtBytes(total).padStart(11)} ${pct(total).padStart(6)} ${total < max ? `여유 ${fmtBytes(max - total)}` : `초과 ${fmtBytes(total - max)}`}`,
+    `  ${'합계'.padEnd(16)} ${fmtBytes(total).padStart(11)}`,
   ];
 }
 
@@ -233,7 +235,7 @@ async function build(args) {
   console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB) · 소스 ${build.commit.slice(0, 7)}${build.dirty ? ' + 커밋 안 한 변경' : ''}`);
   console.log(`축소 단계: ${report.steps.join(' → ')}`);
   if (broken.length) console.log(`원본에서 깨진 글자 «(글자 깨짐)» 표시: ${broken.map(([id, n]) => `${id} ${n}곳`).join(', ')}`);
-  for (const line of budgetLines(sizes, MAX_BYTES)) console.log(line);
+  for (const line of layerByteLines(sizes)) console.log(line);
 }
 
 if (import.meta.main) runMain(build);

@@ -74,9 +74,16 @@ describe('verifyHtml', () => {
     assert.deepEqual(r.hosts, ['cdn.jsdelivr.net']);
   });
 
-  test('크기 한도를 넘으면 실패한다', () => {
-    const r = verifyHtml(page(), { env: {}, maxBytes: 100 });
-    assert.ok(r.problems.some((p) => p.includes('크기')));
+  test('크기는 상한 없이 재기만 한다 (V2: 16 MiB를 넘어도 크기로 실패하지 않는다)', () => {
+    const big = page().replace('</body>', `<!--${'x'.repeat(17 * 1024 * 1024)}--></body>`);
+    const r = verifyHtml(big, { env: {} });
+    assert.ok(r.sizes.total > 16 * 1024 * 1024);
+    assert.deepEqual(r.problems.filter((p) => p.includes('크기')), []);
+  });
+
+  test('gzip 크기를 함께 잰다', () => {
+    const r = verifyHtml(page(), { env: {} });
+    assert.ok(r.sizes.gzip > 0 && r.sizes.gzip < r.sizes.total);
   });
 
   test('jsdelivr 밖의 스크립트·스타일·import는 실패한다', () => {
