@@ -6,7 +6,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `node scripts/collect-osm.mjs [--region namdong] [--only boundary] [--via-vpn]` | OSM Overpass: 지역 경계(포함·제외 구를 한 번에) → 데이터 창 → 창 안의 도로·수계. 지역 설정에 `osmTiles`가 있으면 도로·수계를 rows×cols 타일로 나눠 따로 질의·캐시하고, 미러가 모두 실패한 타일은 2×2로 쪼개(최대 두 번) 다시 받는다(조각 이름 `r2c1-r1c1`). 전에 쪼갠 적이 있으면(조각 원본이나 쿼리 파일이 있으면) 큰 타일을 건너뛰고 바로 쪼갠다. 원본은 `maps/raw/osm/`에 쿼리 해시를 붙여 두고, 같은 쿼리는 다시 보내지 않는다. `--only boundary`는 경계와 데이터 창만 받는다. `--via-vpn`은 VPN으로 받았음을 기록하고, 이 IP를 차단한 `overpass-api.de`를 서버 목록 맨 앞에 넣는다. 수집 기록은 manifest `osm.regions.<지역>`에 둔다. |
+| `node scripts/collect-osm.mjs [--region namdong] [--only boundary] [--via-vpn]` | OSM Overpass: 지역 경계(포함·제외 구를 한 번에) → 데이터 창 → 창 안의 도로·수계. 지역 설정에 `osmTiles`가 있으면 도로·수계를 rows×cols 타일로 나눠 따로 질의·캐시하고, 미러가 모두 실패한 타일은 2×2로 쪼개(최대 두 번) 다시 받는다(조각 이름 `r2c1-r1c1`). 전에 쪼갠 적이 있으면(조각 원본이나 쿼리 파일이 있으면) 큰 타일을 건너뛰고 바로 쪼갠다. 원본은 `maps/raw/osm/`에 쿼리 해시를 붙여 두고(받은 서버·네트워크·시각은 옆의 `.source.json`), 같은 쿼리는 다시 보내지 않는다. `--only boundary`는 경계와 데이터 창만 받는다. `--via-vpn`은 VPN으로 받았음을 기록하고, 이 IP를 차단한 `overpass-api.de`를 서버 목록 맨 앞에 넣는다. 수집 기록은 manifest `osm.regions.<지역>`에 둔다. |
 | `node scripts/collect-datago.mjs [hydrants …]` | data.go.kr 수집. 이름을 주면 그 데이터셋만. 원본은 `maps/raw/datago/<id>/`에 페이지별로 남기고, 있으면 다시 받지 않는다. |
 | `node scripts/collect-vworld.mjs [--region namdong] [buildings] [satellite]` | `buildings`: 사람이 받은 SHP 세트가 있는지 확인하고 manifest에 기록. `satellite`: 위성 타일 1장 접근 확인(저장하지 않음)과 약관 판단 기록. 이름을 빼면 둘 다. |
 

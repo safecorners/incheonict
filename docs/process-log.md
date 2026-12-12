@@ -875,3 +875,84 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - 정규식과 나눗셈은 앞 토큰으로 가른다: `)`·`]`·식별자·숫자·문자열 뒤는 나눗셈, `return`·`typeof` 같은 키워드와 그 밖의 구두점 뒤는 정규식. `if (x) /re/.test(s)`처럼 `)` 뒤에 오는 정규식은 나눗셈으로 읽는 한계가 있다. 끝나지 않은 문자열·정규식·주석은 조용히 넘기지 않고 줄 번호와 함께 실패하므로, 잘못 읽으면 대개 테스트 실패로 드러난다.
 - 주석이 든 예시는 `tests/fixtures/` 파일이 아니라 테스트 안 문자열로 둔다. 픽스처 폴더도 검사 대상이라 주석 든 파일을 둘 수 없기 때문이다.
 - 확인: `node --test tests/` 466개 통과(fail 0, skipped 0). `src/geo/tm.js`에 `// x`를, `src/index.html`의 `<style>` 안에 `/* y */`를 임시로 넣자 `src/geo/tm.js:4: // x`, `src/index.html:31: /* y */`로 실패했고, 되돌린 뒤 다시 통과했다.
+
+### OSM 수집 (2026-12-13 06:23 KST)
+
+- 네트워크: VPN
+- boundary: 캐시 사용 (maps/raw/osm/boundary-8ea191a731.json)
+- roads-r1c1: 캐시 사용 (maps/raw/osm/roads-r1c1-79f29e738c.json)
+- water-lines-r1c1: 캐시 사용 (maps/raw/osm/water-lines-r1c1-cd1457a56c.json)
+- water-areas-r1c1: 캐시 사용 (maps/raw/osm/water-areas-r1c1-0c45e727ae.json)
+- water-landuse-r1c1: 캐시 사용 (maps/raw/osm/water-landuse-r1c1-f102f86af7.json)
+- roads-r1c2: 캐시 사용 (maps/raw/osm/roads-r1c2-28bc86b013.json)
+- water-lines-r1c2: 캐시 사용 (maps/raw/osm/water-lines-r1c2-6e8c8201d5.json)
+- water-areas-r1c2: 캐시 사용 (maps/raw/osm/water-areas-r1c2-97e6097709.json)
+- water-landuse-r1c2: 캐시 사용 (maps/raw/osm/water-landuse-r1c2-65b26c237e.json)
+- roads-r1c3: 캐시 사용 (maps/raw/osm/roads-r1c3-129da2fc12.json)
+- water-lines-r1c3: 캐시 사용 (maps/raw/osm/water-lines-r1c3-63896622bf.json)
+- water-areas-r1c3: 캐시 사용 (maps/raw/osm/water-areas-r1c3-dcc7d2014b.json)
+- water-landuse-r1c3: 캐시 사용 (maps/raw/osm/water-landuse-r1c3-1b95ba6b74.json)
+- roads-r2c1-r1c1: 캐시 사용 (maps/raw/osm/roads-r2c1-r1c1-2413d95aed.json)
+- roads-r2c1-r1c2: 캐시 사용 (maps/raw/osm/roads-r2c1-r1c2-4508deb4b1.json)
+- roads-r2c1-r2c1: 캐시 사용 (maps/raw/osm/roads-r2c1-r2c1-0cfe84e6d3.json)
+- roads-r2c1-r2c2-r1c1: 캐시 사용 (maps/raw/osm/roads-r2c1-r2c2-r1c1-a50949b2b5.json)
+- roads-r2c1-r2c2-r1c2: 캐시 사용 (maps/raw/osm/roads-r2c1-r2c2-r1c2-357dce56fe.json)
+- roads-r2c1-r2c2-r2c1: 캐시 사용 (maps/raw/osm/roads-r2c1-r2c2-r2c1-2377785930.json)
+- roads-r2c1-r2c2-r2c2: 캐시 사용 (maps/raw/osm/roads-r2c1-r2c2-r2c2-df5a287ef2.json)
+- water-lines-r2c1: 캐시 사용 (maps/raw/osm/water-lines-r2c1-94cf8c0444.json)
+- water-areas-r2c1: 캐시 사용 (maps/raw/osm/water-areas-r2c1-8e4665e103.json)
+- water-landuse-r2c1: 캐시 사용 (maps/raw/osm/water-landuse-r2c1-5afc5f968e.json)
+- roads-r2c2: 캐시 사용 (maps/raw/osm/roads-r2c2-2be93ef904.json)
+- water-lines-r2c2: 캐시 사용 (maps/raw/osm/water-lines-r2c2-af320adf75.json)
+- water-areas-r2c2: 캐시 사용 (maps/raw/osm/water-areas-r2c2-9e3de04f1d.json)
+- water-landuse-r2c2: 캐시 사용 (maps/raw/osm/water-landuse-r2c2-b7f95ba178.json)
+- roads-r2c3-r1c1-r1c1: 캐시 사용 (maps/raw/osm/roads-r2c3-r1c1-r1c1-05fab377eb.json)
+- roads-r2c3-r1c1-r1c2: 캐시 사용 (maps/raw/osm/roads-r2c3-r1c1-r1c2-4aebb23fa9.json)
+- roads-r2c3-r1c1-r2c1: 캐시 사용 (maps/raw/osm/roads-r2c3-r1c1-r2c1-d228521f31.json)
+- roads-r2c3-r1c1-r2c2: 캐시 사용 (maps/raw/osm/roads-r2c3-r1c1-r2c2-b96fbf25fa.json)
+- roads-r2c3-r1c2: 캐시 사용 (maps/raw/osm/roads-r2c3-r1c2-60a0ad5839.json)
+- roads-r2c3-r2c1: 캐시 사용 (maps/raw/osm/roads-r2c3-r2c1-b0f69a3fa0.json)
+- roads-r2c3-r2c2: 캐시 사용 (maps/raw/osm/roads-r2c3-r2c2-ac39a1761b.json)
+- water-lines-r2c3: 캐시 사용 (maps/raw/osm/water-lines-r2c3-2494d61ee1.json)
+- water-areas-r2c3: 캐시 사용 (maps/raw/osm/water-areas-r2c3-bf02e93c77.json)
+- water-landuse-r2c3: 캐시 사용 (maps/raw/osm/water-landuse-r2c3-25b35f76a2.json)
+- roads-r3c1-r1c1-r1c1: 캐시 사용 (maps/raw/osm/roads-r3c1-r1c1-r1c1-49724bc750.json)
+- roads-r3c1-r1c1-r1c2: 캐시 사용 (maps/raw/osm/roads-r3c1-r1c1-r1c2-35c6e1bf52.json)
+- roads-r3c1-r1c1-r2c1: overpass-api.de에서 받음, 요소 0개, OSM 기준 2026-12-12T20:59:51Z, 시도 4회 (실패: overpass-api.de #1 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.; overpass-api.de #2 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.; overpass-api.de #3 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.)
+- roads-r3c1-r1c1-r2c2: overpass-api.de에서 받음, 요소 0개, OSM 기준 2026-12-12T21:00:56Z, 시도 1회
+- roads-r3c1-r1c2: overpass-api.de에서 받음, 요소 1882개, OSM 기준 2026-12-12T21:01:58Z, 시도 1회
+- roads-r3c1-r2c1: overpass-api.de에서 받음, 요소 0개, OSM 기준 2026-12-12T21:05:06Z, 시도 4회 (실패: overpass-api.de #1 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.; overpass-api.de #2 HTTP 502 # 502 Gateway Timeout This Overpass API server is currently at capacity. All query workers are busy and the request queue is full. ## What to do Retry your request using exponential backoff: wait a sh; overpass-api.de #3 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.)
+- roads-r3c1-r2c2: overpass-api.de에서 받음, 요소 611개, OSM 기준 2026-12-12T21:06:05Z, 시도 1회
+- water-lines-r3c1: overpass-api.de에서 받음, 요소 2개, OSM 기준 2026-12-12T21:07:06Z, 시도 1회
+- water-areas-r3c1: overpass-api.de에서 받음, 요소 4개, OSM 기준 2026-12-12T21:07:06Z, 시도 1회
+- water-landuse-r3c1: overpass-api.de에서 받음, 요소 0개, OSM 기준 2026-12-12T21:08:06Z, 시도 1회
+- roads-r3c2: overpass-api.de에서 받음, 요소 19504개, OSM 기준 2026-12-12T21:10:06Z, 시도 2회 (실패: overpass-api.de #1 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.)
+- water-lines-r3c2: overpass-api.de에서 받음, 요소 10개, OSM 기준 2026-12-12T21:11:06Z, 시도 1회
+- water-areas-r3c2: overpass-api.de에서 받음, 요소 72개, OSM 기준 2026-12-12T21:12:06Z, 시도 2회 (실패: overpass-api.de #1 HTTP 502 # 502 Gateway Timeout This Overpass API server is currently at capacity. All query workers are busy and the request queue is full. ## What to do Retry your request using exponential backoff: wait a sh)
+- water-landuse-r3c2: overpass-api.de에서 받음, 요소 0개, OSM 기준 2026-12-12T21:12:06Z, 시도 1회
+- roads-r3c3: overpass-api.de에서 받음, 요소 25888개, OSM 기준 2026-12-12T21:20:21Z, 시도 6회 (실패: overpass-api.de #1 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.; overpass-api.de #2 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.; overpass-api.de #3 HTTP 502 # 502 Gateway Timeout This Overpass API server is currently at capacity. All query workers are busy and the request queue is full. ## What to do Retry your request using exponential backoff: wait a sh; overpass-api.de #4 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.; overpass-api.de #5 HTTP 504 Error : runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::timeout. The server is probably too busy to handle your request.)
+- water-lines-r3c3: overpass-api.de에서 받음, 요소 57개, OSM 기준 2026-12-12T21:20:21Z, 시도 1회
+- water-areas-r3c3: overpass-api.de에서 받음, 요소 63개, OSM 기준 2026-12-12T21:21:21Z, 시도 1회
+- water-landuse-r3c3: overpass-api.de에서 받음, 요소 0개, OSM 기준 2026-12-12T21:21:21Z, 시도 1회
+
+### OSM 정제 (2026-12-13 06:23 KST)
+
+- 경계: 인천 내륙 = 구 8개 (relation 제물포구 14550622, 미추홀구 2505207, 연수구 2505211, 남동구 2505208, 부평구 2503127, 계양구 2503128, 서해구 19416425, 검단구 15864779), 폴리곤 9개. 제외: 영종구 13349474
+- 도로: 원본 way 35533 → 창 안 23222개 (나뉜 way 11, oneway=-1 뒤집음 29, 창 밖 제외 12324, 노드 누락 제외 0, 창 밖이라 뺀 노드 참조 93587)
+- 도로 노드: 95823개
+- 수계: 원본 1034 → 435개 {"coast":21,"river":174,"lake":240} (창 밖 제외 612, 닫히지 않은 링 0, 창 밖 꼭짓점을 뺀 면 12)
+
+### Task 6 (데이터): 인천 도로·수계 수집과 정제 (2026-12-13)
+
+- **수집**: 3×3 타일 × (도로 + 수계 3조각)에 쪼갠 조각을 더해 원본 54개(+경계 1개), 29 MB. 00:35부터 06:21까지 걸렸다.
+  - 직접 연결 21번 실행(루프 15번 포함): mail.ru 35조각, private.coffee 3조각. r2c1·r2c3·r3c1 도로는 두 번까지 쪼개야 했다(문제 8).
+  - 이후 사용자가 VPN을 켜서 `--via-vpn`으로 받았다. 이때 `--via-vpn`이 기록만 바꾸고 서버 목록은 그대로라는 것을 발견했다. VPN에서 overpass-api.de가 열리는 것을 노드 1개 쿼리로 확인했다(200, 44초). 그래서 `--via-vpn`이면 overpass-api.de를 맨 앞에 넣도록 고쳤다(`d4d0ef2`). 남은 16조각을 한 실행(25분)에 모두 받았다.
+  - OSM 기준 시각은 조각마다 2026-12-12T15:40Z ~ 21:21Z로 약 6시간에 걸친다. 출처 표기는 가장 늦은 시각, 각 파일 meta는 가장 이른 시각이다.
+- **문제 9 — 실패한 실행에서 받은 조각의 출처가 사라짐**: manifest는 실행이 끝나야 쓴다. 그래서 실패로 끝난 실행에서 받은 조각은 다음 실행에서 캐시로만 보였고, 55조각 중 38조각의 서버·네트워크·시각이 null이 됐다. 받을 때 원본 옆에 `.source.json`을 쓰고, 캐시 조각은 이 파일로 채우게 고쳤다(`c977dbd`). 이미 받은 54조각의 출처 파일은 수집 로그(조각별 받은 서버, 실행 네트워크)와 원본 파일 수정 시각(받은 시각)으로 채웠다. 그 뒤 캐시만으로 수집을 다시 돌려 manifest의 빈 곳을 0개로 만들었다(mail.ru·직접 36, private.coffee·직접 3, overpass-api.de·VPN 16). 다시 수집하면 정제 건수가 지워지므로 정제도 다시 돌렸다(결과 파일은 `generatedAt`만 바뀜).
+- **정제** (`node scripts/process.mjs --region incheon osm`, 0.5 s, 최대 RSS 333 MiB):
+  - 도로: 원본 way 35,533 → AOI 안 23,222개. 버린 것: 밖 way 12,324(부천·서울·김포·시흥·영종), 밖 노드 참조 93,587(경계를 넘는 길의 바깥 부분). 노드 95,823개.
+  - 수계: 원본 1,034 → 435개(해안선 21, 하천 174, 호수 240). 밖 612개를 버렸고, 경계에 걸쳐 밖 꼭짓점을 뺀 면은 12개다.
+  - 타일별 도로 노드: r1c1 1,632 / r1c2 17,015 / r1c3 7,667 / r2c1 1,763 / r2c2 26,619 / r2c3 19,220 / r3c1 1,925 / r3c2 14,187 / r3c3 5,795. 비어 있는 타일은 없다(서쪽 c1 줄은 대부분 바다).
+- **대조**: 남동구 경계 안에 통째로 든 도로는 V1 남동구 결과 3,572개, 인천 결과 3,592개다(OSM 기준 시각 차이). 인천 도로 23,222개가 남동구 창 15,117개에 비해 적어 보인 것은 V1 남동구 창(남동구 bbox + 버퍼)이 남동구보다 훨씬 넓었기 때문이다.
+- 데이터 테스트(`tests/incheon-data.test.mjs` 10개): 도로·노드·수계 좌표 모두 AOI 안, manifest 건수 일치.
+- 원본은 V1처럼 저장소에 둔다. 조각 하나가 가장 커도 4.2 MB다.

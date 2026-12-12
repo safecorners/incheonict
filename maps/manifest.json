@@ -4,6 +4,7 @@
       "id": "osm",
       "source": "OpenStreetMap (Overpass API), ODbL",
       "mirrors": [
+        "https://overpass-api.de/api/interpreter",
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter"
@@ -102,11 +103,65 @@
           "processedAt": "2026-12-13T00:33:34+09:00"
         },
         "incheon": {
-          "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-          "network": "직접 연결 (VPN 없음)",
-          "fetchedAt": "2026-12-13T00:35:23+09:00",
+          "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter, https://overpass.private.coffee/api/interpreter, https://overpass-api.de/api/interpreter",
+          "network": "직접 연결 (VPN 없음), VPN",
+          "fetchedAt": "2026-12-13T05:56:52+09:00",
           "rawFiles": [
-            "maps/raw/osm/boundary-8ea191a731.json"
+            "maps/raw/osm/boundary-8ea191a731.json",
+            "maps/raw/osm/roads-r1c1-79f29e738c.json",
+            "maps/raw/osm/water-lines-r1c1-cd1457a56c.json",
+            "maps/raw/osm/water-areas-r1c1-0c45e727ae.json",
+            "maps/raw/osm/water-landuse-r1c1-f102f86af7.json",
+            "maps/raw/osm/roads-r1c2-28bc86b013.json",
+            "maps/raw/osm/water-lines-r1c2-6e8c8201d5.json",
+            "maps/raw/osm/water-areas-r1c2-97e6097709.json",
+            "maps/raw/osm/water-landuse-r1c2-65b26c237e.json",
+            "maps/raw/osm/roads-r1c3-129da2fc12.json",
+            "maps/raw/osm/water-lines-r1c3-63896622bf.json",
+            "maps/raw/osm/water-areas-r1c3-dcc7d2014b.json",
+            "maps/raw/osm/water-landuse-r1c3-1b95ba6b74.json",
+            "maps/raw/osm/roads-r2c1-r1c1-2413d95aed.json",
+            "maps/raw/osm/roads-r2c1-r1c2-4508deb4b1.json",
+            "maps/raw/osm/roads-r2c1-r2c1-0cfe84e6d3.json",
+            "maps/raw/osm/roads-r2c1-r2c2-r1c1-a50949b2b5.json",
+            "maps/raw/osm/roads-r2c1-r2c2-r1c2-357dce56fe.json",
+            "maps/raw/osm/roads-r2c1-r2c2-r2c1-2377785930.json",
+            "maps/raw/osm/roads-r2c1-r2c2-r2c2-df5a287ef2.json",
+            "maps/raw/osm/water-lines-r2c1-94cf8c0444.json",
+            "maps/raw/osm/water-areas-r2c1-8e4665e103.json",
+            "maps/raw/osm/water-landuse-r2c1-5afc5f968e.json",
+            "maps/raw/osm/roads-r2c2-2be93ef904.json",
+            "maps/raw/osm/water-lines-r2c2-af320adf75.json",
+            "maps/raw/osm/water-areas-r2c2-9e3de04f1d.json",
+            "maps/raw/osm/water-landuse-r2c2-b7f95ba178.json",
+            "maps/raw/osm/roads-r2c3-r1c1-r1c1-05fab377eb.json",
+            "maps/raw/osm/roads-r2c3-r1c1-r1c2-4aebb23fa9.json",
+            "maps/raw/osm/roads-r2c3-r1c1-r2c1-d228521f31.json",
+            "maps/raw/osm/roads-r2c3-r1c1-r2c2-b96fbf25fa.json",
+            "maps/raw/osm/roads-r2c3-r1c2-60a0ad5839.json",
+            "maps/raw/osm/roads-r2c3-r2c1-b0f69a3fa0.json",
+            "maps/raw/osm/roads-r2c3-r2c2-ac39a1761b.json",
+            "maps/raw/osm/water-lines-r2c3-2494d61ee1.json",
+            "maps/raw/osm/water-areas-r2c3-bf02e93c77.json",
+            "maps/raw/osm/water-landuse-r2c3-25b35f76a2.json",
+            "maps/raw/osm/roads-r3c1-r1c1-r1c1-49724bc750.json",
+            "maps/raw/osm/roads-r3c1-r1c1-r1c2-35c6e1bf52.json",
+            "maps/raw/osm/roads-r3c1-r1c1-r2c1-d9699bf371.json",
+            "maps/raw/osm/roads-r3c1-r1c1-r2c2-0865e595b0.json",
+            "maps/raw/osm/roads-r3c1-r1c2-118b4cd6a7.json",
+            "maps/raw/osm/roads-r3c1-r2c1-79217814c6.json",
+            "maps/raw/osm/roads-r3c1-r2c2-d0284e99c7.json",
+            "maps/raw/osm/water-lines-r3c1-f33ca8e22f.json",
+            "maps/raw/osm/water-areas-r3c1-046a5bd74f.json",
+            "maps/raw/osm/water-landuse-r3c1-759583372e.json",
+            "maps/raw/osm/roads-r3c2-70c0019400.json",
+            "maps/raw/osm/water-lines-r3c2-f01728d9b9.json",
+            "maps/raw/osm/water-areas-r3c2-c5ced4aeda.json",
+            "maps/raw/osm/water-landuse-r3c2-1b34741bc3.json",
+            "maps/raw/osm/roads-r3c3-89c1464830.json",
+            "maps/raw/osm/water-lines-r3c3-737fb614ee.json",
+            "maps/raw/osm/water-areas-r3c3-35f15fbbb9.json",
+            "maps/raw/osm/water-landuse-r3c3-6b5914d9f3.json"
           ],
           "queries": {
             "boundary": {
@@ -117,8 +172,581 @@
               "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
               "network": "직접 연결 (VPN 없음)",
               "fetchedAt": "2026-12-13T00:35:23+09:00"
+            },
+            "roads": [
+              {
+                "tile": "r1c1",
+                "file": "maps/raw/osm/roads-r1c1-79f29e738c.json",
+                "hash": "79f29e738c",
+                "osmBase": "2026-12-12T15:40:35Z",
+                "elements": 14750,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:42:10+09:00"
+              },
+              {
+                "tile": "r1c2",
+                "file": "maps/raw/osm/roads-r1c2-28bc86b013.json",
+                "hash": "28bc86b013",
+                "osmBase": "2026-12-12T15:50:51Z",
+                "elements": 28735,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:53:21+09:00"
+              },
+              {
+                "tile": "r1c3",
+                "file": "maps/raw/osm/roads-r1c3-129da2fc12.json",
+                "hash": "129da2fc12",
+                "osmBase": "2026-12-12T15:54:56Z",
+                "elements": 30669,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:57:23+09:00"
+              },
+              {
+                "tile": "r2c1-r1c1",
+                "file": "maps/raw/osm/roads-r2c1-r1c1-2413d95aed.json",
+                "hash": "2413d95aed",
+                "osmBase": "2026-12-12T17:08:51Z",
+                "elements": 8715,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T02:10:47+09:00"
+              },
+              {
+                "tile": "r2c1-r1c2",
+                "file": "maps/raw/osm/roads-r2c1-r1c2-4508deb4b1.json",
+                "hash": "4508deb4b1",
+                "osmBase": "2026-12-12T17:13:52Z",
+                "elements": 1339,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T02:16:10+09:00"
+              },
+              {
+                "tile": "r2c1-r2c1",
+                "file": "maps/raw/osm/roads-r2c1-r2c1-0cfe84e6d3.json",
+                "hash": "0cfe84e6d3",
+                "osmBase": "2026-06-01T08:52:28Z",
+                "elements": 1325,
+                "server": "https://overpass.private.coffee/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T02:22:52+09:00"
+              },
+              {
+                "tile": "r2c1-r2c2-r1c1",
+                "file": "maps/raw/osm/roads-r2c1-r2c2-r1c1-a50949b2b5.json",
+                "hash": "a50949b2b5",
+                "osmBase": "2026-12-12T17:40:18Z",
+                "elements": 4,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T02:41:30+09:00"
+              },
+              {
+                "tile": "r2c1-r2c2-r1c2",
+                "file": "maps/raw/osm/roads-r2c1-r2c2-r1c2-357dce56fe.json",
+                "hash": "357dce56fe",
+                "osmBase": "2026-12-12T17:55:21Z",
+                "elements": 974,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T02:56:48+09:00"
+              },
+              {
+                "tile": "r2c1-r2c2-r2c1",
+                "file": "maps/raw/osm/roads-r2c1-r2c2-r2c1-2377785930.json",
+                "hash": "2377785930",
+                "osmBase": "2026-07-24T11:04:51Z",
+                "elements": 94,
+                "server": "https://overpass.private.coffee/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:05:31+09:00"
+              },
+              {
+                "tile": "r2c1-r2c2-r2c2",
+                "file": "maps/raw/osm/roads-r2c1-r2c2-r2c2-df5a287ef2.json",
+                "hash": "df5a287ef2",
+                "osmBase": "2026-12-12T18:04:36Z",
+                "elements": 692,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:05:56+09:00"
+              },
+              {
+                "tile": "r2c2",
+                "file": "maps/raw/osm/roads-r2c2-2be93ef904.json",
+                "hash": "2be93ef904",
+                "osmBase": "2026-12-12T18:05:35Z",
+                "elements": 35131,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:07:19+09:00"
+              },
+              {
+                "tile": "r2c3-r1c1-r1c1",
+                "file": "maps/raw/osm/roads-r2c3-r1c1-r1c1-05fab377eb.json",
+                "hash": "05fab377eb",
+                "osmBase": "2026-12-12T18:33:51Z",
+                "elements": 3391,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:35:17+09:00"
+              },
+              {
+                "tile": "r2c3-r1c1-r1c2",
+                "file": "maps/raw/osm/roads-r2c3-r1c1-r1c2-4aebb23fa9.json",
+                "hash": "4aebb23fa9",
+                "osmBase": "2026-12-12T18:47:01Z",
+                "elements": 4466,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:48:58+09:00"
+              },
+              {
+                "tile": "r2c3-r1c1-r2c1",
+                "file": "maps/raw/osm/roads-r2c3-r1c1-r2c1-d228521f31.json",
+                "hash": "d228521f31",
+                "osmBase": "2026-12-12T19:05:21Z",
+                "elements": 3861,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:06:55+09:00"
+              },
+              {
+                "tile": "r2c3-r1c1-r2c2",
+                "file": "maps/raw/osm/roads-r2c3-r1c1-r2c2-b96fbf25fa.json",
+                "hash": "b96fbf25fa",
+                "osmBase": "2026-12-12T19:08:24Z",
+                "elements": 4651,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:10:10+09:00"
+              },
+              {
+                "tile": "r2c3-r1c2",
+                "file": "maps/raw/osm/roads-r2c3-r1c2-60a0ad5839.json",
+                "hash": "60a0ad5839",
+                "osmBase": "2026-06-01T08:52:28Z",
+                "elements": 11948,
+                "server": "https://overpass.private.coffee/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:15:47+09:00"
+              },
+              {
+                "tile": "r2c3-r2c1",
+                "file": "maps/raw/osm/roads-r2c3-r2c1-b0f69a3fa0.json",
+                "hash": "b0f69a3fa0",
+                "osmBase": "2026-12-12T19:16:36Z",
+                "elements": 9936,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:17:42+09:00"
+              },
+              {
+                "tile": "r2c3-r2c2",
+                "file": "maps/raw/osm/roads-r2c3-r2c2-ac39a1761b.json",
+                "hash": "ac39a1761b",
+                "osmBase": "2026-12-12T19:21:33Z",
+                "elements": 7917,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:22:44+09:00"
+              },
+              {
+                "tile": "r3c1-r1c1-r1c1",
+                "file": "maps/raw/osm/roads-r3c1-r1c1-r1c1-49724bc750.json",
+                "hash": "49724bc750",
+                "osmBase": "2026-12-12T20:06:13Z",
+                "elements": 57,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T05:07:56+09:00"
+              },
+              {
+                "tile": "r3c1-r1c1-r1c2",
+                "file": "maps/raw/osm/roads-r3c1-r1c1-r1c2-35c6e1bf52.json",
+                "hash": "35c6e1bf52",
+                "osmBase": "2026-12-12T20:21:17Z",
+                "elements": 61,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T05:22:25+09:00"
+              },
+              {
+                "tile": "r3c1-r1c1-r2c1",
+                "file": "maps/raw/osm/roads-r3c1-r1c1-r2c1-d9699bf371.json",
+                "hash": "d9699bf371",
+                "osmBase": "2026-12-12T20:59:51Z",
+                "elements": 0,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "tile": "r3c1-r1c1-r2c2",
+                "file": "maps/raw/osm/roads-r3c1-r1c1-r2c2-0865e595b0.json",
+                "hash": "0865e595b0",
+                "osmBase": "2026-12-12T21:00:56Z",
+                "elements": 0,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "tile": "r3c1-r1c2",
+                "file": "maps/raw/osm/roads-r3c1-r1c2-118b4cd6a7.json",
+                "hash": "118b4cd6a7",
+                "osmBase": "2026-12-12T21:01:58Z",
+                "elements": 1882,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "tile": "r3c1-r2c1",
+                "file": "maps/raw/osm/roads-r3c1-r2c1-79217814c6.json",
+                "hash": "79217814c6",
+                "osmBase": "2026-12-12T21:05:06Z",
+                "elements": 0,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "tile": "r3c1-r2c2",
+                "file": "maps/raw/osm/roads-r3c1-r2c2-d0284e99c7.json",
+                "hash": "d0284e99c7",
+                "osmBase": "2026-12-12T21:06:05Z",
+                "elements": 611,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "tile": "r3c2",
+                "file": "maps/raw/osm/roads-r3c2-70c0019400.json",
+                "hash": "70c0019400",
+                "osmBase": "2026-12-12T21:10:06Z",
+                "elements": 19504,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "tile": "r3c3",
+                "file": "maps/raw/osm/roads-r3c3-89c1464830.json",
+                "hash": "89c1464830",
+                "osmBase": "2026-12-12T21:20:21Z",
+                "elements": 25888,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              }
+            ],
+            "water": [
+              {
+                "part": "water-lines-r1c1",
+                "file": "maps/raw/osm/water-lines-r1c1-cd1457a56c.json",
+                "hash": "cd1457a56c",
+                "osmBase": "2026-12-12T15:42:37Z",
+                "elements": 78,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:45:04+09:00"
+              },
+              {
+                "part": "water-areas-r1c1",
+                "file": "maps/raw/osm/water-areas-r1c1-0c45e727ae.json",
+                "hash": "0c45e727ae",
+                "osmBase": "2026-12-12T15:48:50Z",
+                "elements": 81,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:51:04+09:00"
+              },
+              {
+                "part": "water-landuse-r1c1",
+                "file": "maps/raw/osm/water-landuse-r1c1-f102f86af7.json",
+                "hash": "f102f86af7",
+                "osmBase": "2026-12-12T15:48:50Z",
+                "elements": 0,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:51:15+09:00"
+              },
+              {
+                "part": "water-lines-r1c2",
+                "file": "maps/raw/osm/water-lines-r1c2-6e8c8201d5.json",
+                "hash": "6e8c8201d5",
+                "osmBase": "2026-12-12T15:52:51Z",
+                "elements": 64,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:55:05+09:00"
+              },
+              {
+                "part": "water-areas-r1c2",
+                "file": "maps/raw/osm/water-areas-r1c2-97e6097709.json",
+                "hash": "97e6097709",
+                "osmBase": "2026-12-12T15:54:56Z",
+                "elements": 64,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:56:40+09:00"
+              },
+              {
+                "part": "water-landuse-r1c2",
+                "file": "maps/raw/osm/water-landuse-r1c2-65b26c237e.json",
+                "hash": "65b26c237e",
+                "osmBase": "2026-12-12T15:54:56Z",
+                "elements": 0,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:56:48+09:00"
+              },
+              {
+                "part": "water-lines-r1c3",
+                "file": "maps/raw/osm/water-lines-r1c3-63896622bf.json",
+                "hash": "63896622bf",
+                "osmBase": "2026-12-12T15:55:56Z",
+                "elements": 116,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:57:31+09:00"
+              },
+              {
+                "part": "water-areas-r1c3",
+                "file": "maps/raw/osm/water-areas-r1c3-dcc7d2014b.json",
+                "hash": "dcc7d2014b",
+                "osmBase": "2026-12-12T15:55:56Z",
+                "elements": 101,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:57:43+09:00"
+              },
+              {
+                "part": "water-landuse-r1c3",
+                "file": "maps/raw/osm/water-landuse-r1c3-1b95ba6b74.json",
+                "hash": "1b95ba6b74",
+                "osmBase": "2026-12-12T15:55:56Z",
+                "elements": 0,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T00:57:56+09:00"
+              },
+              {
+                "part": "water-lines-r2c1",
+                "file": "maps/raw/osm/water-lines-r2c1-94cf8c0444.json",
+                "hash": "94cf8c0444",
+                "osmBase": "2026-12-12T18:04:36Z",
+                "elements": 79,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:06:08+09:00"
+              },
+              {
+                "part": "water-areas-r2c1",
+                "file": "maps/raw/osm/water-areas-r2c1-8e4665e103.json",
+                "hash": "8e4665e103",
+                "osmBase": "2026-12-12T18:05:35Z",
+                "elements": 41,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:06:36+09:00"
+              },
+              {
+                "part": "water-landuse-r2c1",
+                "file": "maps/raw/osm/water-landuse-r2c1-5afc5f968e.json",
+                "hash": "5afc5f968e",
+                "osmBase": "2026-12-12T18:05:35Z",
+                "elements": 0,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:06:44+09:00"
+              },
+              {
+                "part": "water-lines-r2c2",
+                "file": "maps/raw/osm/water-lines-r2c2-af320adf75.json",
+                "hash": "af320adf75",
+                "osmBase": "2026-12-12T18:06:36Z",
+                "elements": 25,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:07:43+09:00"
+              },
+              {
+                "part": "water-areas-r2c2",
+                "file": "maps/raw/osm/water-areas-r2c2-9e3de04f1d.json",
+                "hash": "9e3de04f1d",
+                "osmBase": "2026-12-12T18:06:36Z",
+                "elements": 87,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:07:50+09:00"
+              },
+              {
+                "part": "water-landuse-r2c2",
+                "file": "maps/raw/osm/water-landuse-r2c2-b7f95ba178.json",
+                "hash": "b7f95ba178",
+                "osmBase": "2026-12-12T18:06:36Z",
+                "elements": 0,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T03:08:03+09:00"
+              },
+              {
+                "part": "water-lines-r2c3",
+                "file": "maps/raw/osm/water-lines-r2c3-2494d61ee1.json",
+                "hash": "2494d61ee1",
+                "osmBase": "2026-12-12T19:21:33Z",
+                "elements": 57,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:22:59+09:00"
+              },
+              {
+                "part": "water-areas-r2c3",
+                "file": "maps/raw/osm/water-areas-r2c3-bf02e93c77.json",
+                "hash": "bf02e93c77",
+                "osmBase": "2026-12-12T19:21:33Z",
+                "elements": 90,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:23:09+09:00"
+              },
+              {
+                "part": "water-landuse-r2c3",
+                "file": "maps/raw/osm/water-landuse-r2c3-25b35f76a2.json",
+                "hash": "25b35f76a2",
+                "osmBase": "2026-12-12T19:22:32Z",
+                "elements": 0,
+                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "network": "직접 연결 (VPN 없음)",
+                "fetchedAt": "2026-12-13T04:23:47+09:00"
+              },
+              {
+                "part": "water-lines-r3c1",
+                "file": "maps/raw/osm/water-lines-r3c1-f33ca8e22f.json",
+                "hash": "f33ca8e22f",
+                "osmBase": "2026-12-12T21:07:06Z",
+                "elements": 2,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-areas-r3c1",
+                "file": "maps/raw/osm/water-areas-r3c1-046a5bd74f.json",
+                "hash": "046a5bd74f",
+                "osmBase": "2026-12-12T21:07:06Z",
+                "elements": 4,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-landuse-r3c1",
+                "file": "maps/raw/osm/water-landuse-r3c1-759583372e.json",
+                "hash": "759583372e",
+                "osmBase": "2026-12-12T21:08:06Z",
+                "elements": 0,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-lines-r3c2",
+                "file": "maps/raw/osm/water-lines-r3c2-f01728d9b9.json",
+                "hash": "f01728d9b9",
+                "osmBase": "2026-12-12T21:11:06Z",
+                "elements": 10,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-areas-r3c2",
+                "file": "maps/raw/osm/water-areas-r3c2-c5ced4aeda.json",
+                "hash": "c5ced4aeda",
+                "osmBase": "2026-12-12T21:12:06Z",
+                "elements": 72,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-landuse-r3c2",
+                "file": "maps/raw/osm/water-landuse-r3c2-1b34741bc3.json",
+                "hash": "1b34741bc3",
+                "osmBase": "2026-12-12T21:12:06Z",
+                "elements": 0,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-lines-r3c3",
+                "file": "maps/raw/osm/water-lines-r3c3-737fb614ee.json",
+                "hash": "737fb614ee",
+                "osmBase": "2026-12-12T21:20:21Z",
+                "elements": 57,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-areas-r3c3",
+                "file": "maps/raw/osm/water-areas-r3c3-35f15fbbb9.json",
+                "hash": "35f15fbbb9",
+                "osmBase": "2026-12-12T21:21:21Z",
+                "elements": 63,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              },
+              {
+                "part": "water-landuse-r3c3",
+                "file": "maps/raw/osm/water-landuse-r3c3-6b5914d9f3.json",
+                "hash": "6b5914d9f3",
+                "osmBase": "2026-12-12T21:21:21Z",
+                "elements": 0,
+                "server": "https://overpass-api.de/api/interpreter",
+                "network": "VPN",
+                "fetchedAt": "2026-12-13T05:56:52+09:00"
+              }
+            ]
+          },
+          "counts": {
+            "roads": {
+              "raw": 35533,
+              "inWindow": 23222,
+              "split": 11,
+              "reversedOneway": 29,
+              "dropped": {
+                "outOfWindow": 12324,
+                "missingNode": 0,
+                "outsideNodes": 93587
+              }
+            },
+            "nodes": 95823,
+            "water": {
+              "raw": 1034,
+              "features": 435,
+              "byKind": {
+                "coast": 21,
+                "river": 174,
+                "lake": 240
+              },
+              "dropped": {
+                "outOfWindow": 612,
+                "openRing": 0
+              },
+              "trimmedPolygons": 12
             }
-          }
+          },
+          "processedAt": "2026-12-13T06:25:27+09:00"
         }
       }
     },
@@ -635,5 +1263,5 @@
       "rawFiles": []
     }
   ],
-  "updatedAt": "2026-12-13T00:45:45+09:00"
+  "updatedAt": "2026-12-13T06:25:27+09:00"
 }

@@ -1,0 +1,5 @@
+{
+  "server": "https://overpass.private.coffee/api/interpreter",
+  "network": "직접 연결 (VPN 없음)",
+  "fetchedAt": "2026-12-13T04:15:47+09:00"
+}

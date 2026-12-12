@@ -1,0 +1,42 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-12T17:40:18Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "way",
+  "id": 1124433890,
+  "nodes": [
+    1382234938,
+    10282372385,
+    10282372386
+  ],
+  "tags": {
+    "highway": "service"
+  }
+},
+{
+  "type": "node",
+  "id": 1382234938,
+  "lat": 37.4641455,
+  "lon": 126.5958463
+},
+{
+  "type": "node",
+  "id": 10282372385,
+  "lat": 37.4641160,
+  "lon": 126.5956823
+},
+{
+  "type": "node",
+  "id": 10282372386,
+  "lat": 37.4651407,
+  "lon": 126.5937105
+}
+
+  ]
+}

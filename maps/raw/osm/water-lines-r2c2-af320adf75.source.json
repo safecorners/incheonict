@@ -1,0 +1,5 @@
+{
+  "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "network": "직접 연결 (VPN 없음)",
+  "fetchedAt": "2026-12-13T03:07:43+09:00"
+}
