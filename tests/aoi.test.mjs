@@ -1,8 +1,11 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { createAoi, aoiFromBoundary } from '../src/geo/aoi.js';
 import { pointInGeometry } from '../src/geo/polygon.js';
+import { ROOT } from '../scripts/lib/common.mjs';
 
 const square = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 const polygon = (...rings) => ({ type: 'Polygon', coordinates: rings });
@@ -90,25 +93,20 @@ describe('createAoi (포함 중 하나 안 + 제외 어디에도 없음)', () =>
   });
 });
 
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT } from '../scripts/lib/common.mjs';
-
 const INCHEON_BOUNDARY = join(ROOT, 'maps', 'processed', 'incheon', 'boundary.json');
 
 describe('인천 내륙 AOI (maps/processed/incheon/boundary.json)', { skip: !existsSync(INCHEON_BOUNDARY) && '정제 결과 없음' }, () => {
   const boundary = () => JSON.parse(readFileSync(INCHEON_BOUNDARY, 'utf8'));
-  const aoiOf = (b) => createAoi({ include: [b.geometry], exclude: b.exclude.map((e) => e.geometry) });
 
   test('남동구청·부평역·인천시청·송도는 안이다', () => {
-    const aoi = aoiOf(boundary());
+    const aoi = aoiFromBoundary(boundary());
     for (const [name, p] of Object.entries({ 남동구청: [126.7313, 37.4475], 부평역: [126.7236, 37.4895], 인천시청: [126.7052, 37.4563], 송도: [126.6563, 37.3925] })) {
       assert.equal(aoi.contains(p), true, name);
     }
   });
 
   test('영종도 공항·강화읍·서울시청·부천시청은 밖이다', () => {
-    const aoi = aoiOf(boundary());
+    const aoi = aoiFromBoundary(boundary());
     for (const [name, p] of Object.entries({ 인천공항: [126.4407, 37.4602], 강화읍: [126.4880, 37.7470], 서울시청: [126.9780, 37.5665], 부천시청: [126.7660, 37.5035] })) {
       assert.equal(aoi.contains(p), false, name);
     }
