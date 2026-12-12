@@ -52,6 +52,27 @@
       ],
       "port": 8769,
       "url": "http://localhost:8769"
+    },
+    {
+      "name": "dist-phase4",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve.mjs",
+        "8770"
+      ],
+      "port": 8770,
+      "url": "http://localhost:8770"
+    },
+    {
+      "name": "dist-phase4-csp",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve.mjs",
+        "8771",
+        "--artifact-csp"
+      ],
+      "port": 8771,
+      "url": "http://localhost:8771"
     }
   ]
 }

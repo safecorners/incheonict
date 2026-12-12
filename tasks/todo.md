@@ -331,12 +331,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 센터 이름과 주요 도로 이름 라벨을 붙이고, 확대 수준에 따라 개수를 조절한다. 출처 패널에는 7개 소스와 기준일, 「ⓒ 브이월드」, OSM 기여자, 시흥 구역 건물 없음을 표기한다. 첫 화면은 남동구 전체가 들어오는 비스듬한 시점에 초점을 간석오거리에 둔다.
 
 **Acceptance criteria:**
-- [ ] 라벨끼리 겹치지 않는다. 확대할수록 라벨이 늘어난다.
-- [ ] 출처 패널의 기준일이 manifest와 일치한다 (빌드 시 manifest에서 주입).
+- [x] 라벨끼리 겹치지 않는다. 확대할수록 라벨이 늘어난다. (브라우저 4단계 20→25→31→43개, 겹침 0)
+- [x] 출처 패널의 기준일이 manifest와 일치한다 (빌드 시 manifest에서 주입).
 
 **Verification:**
-- [ ] 브라우저에서 줌 3단계 스크린샷
-- [ ] `node --test tests/`
+- [x] 브라우저에서 줌 3단계 스크린샷 (4단계, process-log Task 17)
+- [x] `node --test tests/`
 
 **Dependencies:** Task 10, Task 14, Task 16
 **Files:** `src/layers/labels.js`, `src/ui/credits.js`, `src/app.js`, `scripts/build.mjs`

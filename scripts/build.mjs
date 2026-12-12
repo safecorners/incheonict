@@ -9,6 +9,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { ROOT, runMain } from './lib/common.mjs';
 import { MAX_BYTES } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
+import { buildCredits } from './lib/credits.mjs';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -143,6 +144,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
     ['data-stations', { ...d.stations, stations }],
     ['data-buildings', { meta: bMeta, ...encodeBuildings(buildings) }],
   ];
+  if (d.manifest) blocks.push(['data-credits', buildCredits(d.manifest)]);
   return { blocks, report: { steps } };
 }
 
@@ -180,6 +182,7 @@ async function build(args) {
     if (!existsSync(path)) throw new Error(`정제 데이터가 없습니다: maps/processed/${name} (node scripts/process.mjs 먼저 실행)`);
     processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
+  processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
   const { blocks, report } = prepareData(processed, opts);
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));
   for (const marker of ['<!-- @DATA -->', '<!-- @APP -->']) {
