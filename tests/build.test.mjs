@@ -40,6 +40,15 @@ describe('bundleModules', () => {
     assert.equal(mod.result, 12);
   });
 
+  test('export async function은 async를 지킨다 (안의 await가 문법 오류가 되지 않게)', async () => {
+    const dir = await project({
+      'src/a.js': 'export async function later(x) { return await Promise.resolve(x + 1); }\n',
+      'src/app.js': "import { later } from './a.js';\nexport const result = await later(41);\n",
+    });
+    const mod = await run(await bundleModules(join(dir, 'src/app.js')));
+    assert.equal(mod.result, 42);
+  });
+
   test('bare import(three 등)는 맨 위로 올리고 중복을 없앤다', async () => {
     const dir = await project({
       'src/a.js': "import * as THREE from 'three';\nexport const a = () => THREE;\n",
