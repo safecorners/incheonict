@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { roadTier, roadSegments, ringToShapePoints } from '../src/layers/base-data.js';
+import { roadTier, roadSegments, ringToShapePoints, wireSegments } from '../src/layers/base-data.js';
 import { toLocal, setOrigin } from '../src/geo/project.js';
 
 // 남동구 지역 설정(regions/namdong.json)의 원점. 투영 원점은 코드에 두지 않고 data-window에서 받는다.
@@ -53,5 +53,29 @@ describe('ringToShapePoints', () => {
     const pts = ringToShapePoints(ring);
     assert.equal(pts.length, 3);
     assert.ok(pts[2][1] > 1000, 'Shape의 y는 북쪽 양수');
+  });
+});
+
+describe('wireSegments (1단계 와이어: 구 경계 + 해안선)', () => {
+  const sq = (d) => [[ORIGIN.lon, ORIGIN.lat], [ORIGIN.lon + d, ORIGIN.lat], [ORIGIN.lon + d, ORIGIN.lat + d], [ORIGIN.lon, ORIGIN.lat]];
+  const boundary = { geometry: { type: 'MultiPolygon', coordinates: [[sq(0.01)], [sq(0.002)]] } };
+  const water = {
+    features: [
+      { type: 'LineString', kind: 'coast', coordinates: [[ORIGIN.lon, ORIGIN.lat], [ORIGIN.lon, ORIGIN.lat + 0.01], [ORIGIN.lon, ORIGIN.lat + 0.02]] },
+      { type: 'LineString', kind: 'river', coordinates: [[ORIGIN.lon, ORIGIN.lat], [ORIGIN.lon + 0.01, ORIGIN.lat]] },
+      { type: 'Polygon', kind: 'lake', coordinates: [sq(0.001)] },
+    ],
+  };
+
+  test('경계 링 선분과 해안선 선분만 담는다 (하천·호수는 2단계 이후)', () => {
+    const w = wireSegments(boundary, water);
+    assert.ok(w.positions instanceof Float32Array);
+    assert.deepEqual(w.counts, { boundary: 6, coast: 2 });
+    assert.equal(w.positions.length, (6 + 2) * 6);
+  });
+
+  test('모든 점이 지면(y = 0)에 있다', () => {
+    const { positions } = wireSegments(boundary, water);
+    for (let i = 1; i < positions.length; i += 3) assert.equal(positions[i], 0);
   });
 });

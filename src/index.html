@@ -16,6 +16,7 @@
   }
 }
 </script>
+<!-- @BOOT -->
 <style>
   :root {
     --text: #2b2f36;
@@ -27,7 +28,19 @@
     background: #ffffff;
   }
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  #map { position: fixed; inset: 0; }
+  /* 0단계: 모눈종이. three.js를 받기 전에 CSS만으로 그린다. 완성되면 캔버스의 흰 바탕이 덮는다. */
+  #map {
+    position: fixed; inset: 0;
+    background-color: #f5f6f2;
+    background-image:
+      linear-gradient(rgba(64, 96, 128, .16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(64, 96, 128, .16) 1px, transparent 1px),
+      linear-gradient(rgba(64, 96, 128, .07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(64, 96, 128, .07) 1px, transparent 1px);
+    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  }
+  #title .loading { margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #title .loading[hidden] { display: none; }
   #map canvas { display: block; }
   .card {
     position: fixed; background: var(--card); border-radius: 10px; box-shadow: var(--shadow);
@@ -92,11 +105,12 @@
 <header id="title" class="card">
   <h1>인천 남동구 소방 3D 지도</h1>
   <p>시설에 마우스를 올리거나 눌러 정보를 봅니다</p>
+  <p class="loading" id="loading" role="status">데이터 받는 중 <span id="progress">0%</span></p>
 </header>
 <section id="layers" class="card" aria-label="레이어"></section>
 <aside id="info" class="card"></aside>
 <footer id="source" class="card" aria-label="데이터 출처와 기준일"></footer>
-<!-- @DATA -->
 <!-- @APP -->
+<!-- @DATA -->
 </body>
 </html>

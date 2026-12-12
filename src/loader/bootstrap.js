@@ -1,0 +1,27 @@
+// 부트스트랩: 문서 맨 앞(<head>)의 classic 스크립트. 빌드가 feed.js(export를 뗀 것) 뒤에 이 파일을 붙이고
+// __boot.init(블록 바이트 표)를 부른다. 앱 본체를 <script type="module">로 두면 문서 파싱이 끝날 때까지 미뤄지므로,
+// 앱 소스는 실행되지 않는 블록(#app-src)으로 두고 여기서 Blob URL 모듈로 import()한다. import()는 파싱 끝을 기다리지 않는다.
+// 0단계(모눈종이·제목·로딩 %)는 HTML/CSS로 이미 그려진다. 여기서는 진행률을 적고 단계 표시(performance.mark)를 남긴다.
+(function () {
+  const mark = (name) => performance.mark(name);
+  const showProgress = (p) => {
+    const el = document.getElementById('progress');
+    if (el) el.textContent = `${Math.floor(p * 100)}%`;
+  };
+  window.__boot = {
+    init(expect) {
+      window.__feed = createFeed({ expect, mark, onProgress: showProgress });
+    },
+    // #app-src 바로 뒤에서 부른다. 그 앞의 0단계 화면은 이미 문서에 들어와 있다.
+    start() {
+      mark('stage-0');
+      const src = document.getElementById('app-src').textContent;
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      import(url).catch((e) => {
+        console.error(e);
+        const el = document.getElementById('progress');
+        if (el) el.textContent = '불러오기 실패';
+      });
+    },
+  };
+})();

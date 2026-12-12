@@ -3,11 +3,11 @@
 // 건물과 도로·노드는 압축 형식(src/geo/codec.js)으로, 나머지는 정제 JSON 그대로 넣는다. 레이어별 예산 표를 출력한다.
 //   node scripts/build.mjs [--min-area 20] [--buffer 500]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
-import { MAX_BYTES } from './verify.mjs';
+import { MAX_BYTES, DATA_BLOCK_ORDER, feedSignal } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
@@ -145,18 +145,44 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
   }
   bMeta.count = buildings.length;
 
-  const blocks = [
-    ['data-window', win],
-    ['data-boundary', d.boundary],
-    ['data-water', d.water],
-    ['data-roads', { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes, origin) }],
-    ['data-hydrants', { ...d.hydrants, hydrants }],
-    ['data-schoolzones', { ...d.schoolzones, zones }],
-    ['data-stations', { ...d.stations, stations }],
-    ['data-buildings', { meta: bMeta, ...encodeBuildings(buildings, origin) }],
-  ];
-  if (d.manifest) blocks.push(['data-credits', buildCredits(d.manifest)]);
+  const byId = {
+    'data-window': win,
+    'data-credits': d.manifest ? buildCredits(d.manifest) : undefined,
+    'data-boundary': d.boundary,
+    'data-water': d.water,
+    'data-roads': { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes, origin) },
+    'data-hydrants': { ...d.hydrants, hydrants },
+    'data-schoolzones': { ...d.schoolzones, zones },
+    'data-stations': { ...d.stations, stations },
+    'data-buildings': { meta: bMeta, ...encodeBuildings(buildings, origin) },
+  };
+  // 스트리밍 HTML: 가벼운 블록부터 문서 앞쪽에 놓는다(verify.mjs DATA_BLOCK_ORDER).
+  const blocks = DATA_BLOCK_ORDER.filter((id) => byId[id] !== undefined).map((id) => [id, byId[id]]);
   return { blocks, report: { steps } };
+}
+
+const LOADER_DIR = join(ROOT, 'src', 'loader');
+
+// classic 부트스트랩: feed.js(export를 뗌) + bootstrap.js + __boot.init(블록 바이트 표)
+export function bootScript(expect) {
+  const feed = readFileSync(join(LOADER_DIR, 'feed.js'), 'utf8').replace(/^export function /m, 'function ');
+  if (/^export\s/m.test(feed)) throw new Error('src/loader/feed.js: 부트스트랩에 넣을 수 없는 export가 있습니다');
+  const boot = readFileSync(join(LOADER_DIR, 'bootstrap.js'), 'utf8');
+  return `${feed}\n${boot}\n__boot.init(${JSON.stringify(expect)});\n`;
+}
+
+// 템플릿에 부트스트랩(<head>), 앱 소스(실행되지 않는 블록 + 시작 신호), 데이터 블록(블록마다 도착 신호)을 넣는다.
+// blocks: [[id, jsonScript 결과]] — 순서 그대로 놓는다.
+export function assembleHtml(template, { boot, app, blocks }) {
+  for (const marker of ['<!-- @BOOT -->', '<!-- @APP -->', '<!-- @DATA -->']) {
+    if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
+  }
+  const appScript = `<script type="text/plain" id="app-src">\n${app}</script>\n<script>__boot.start()</script>`;
+  const data = blocks.map(([id, html]) => `${html}${feedSignal(id)}`).join('\n');
+  return template
+    .replace('<!-- @BOOT -->', () => `<script>${boot}</script>`)
+    .replace('<!-- @APP -->', () => appScript)
+    .replace('<!-- @DATA -->', () => data);
 }
 
 const fmtBytes = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MiB` : `${(b / 1024).toFixed(1)} KiB`);
@@ -200,19 +226,16 @@ async function build(args) {
   const { blocks, report } = prepareData(processed, opts);
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));
   const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);
-  for (const marker of ['<!-- @DATA -->', '<!-- @APP -->']) {
-    if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
-  }
-  const appScript = `<script type="module">\n${app}</script>`;
-  const html = template
-    .replace('<!-- @DATA -->', () => scripts.join('\n'))
-    .replace('<!-- @APP -->', () => appScript);
+  const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
+  const boot = bootScript(expect);
+  const html = assembleHtml(template, { boot, app, blocks: blocks.map(([id], i) => [id, scripts[i]]) });
   const outPath = outputPath(region);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
 
   const sizes = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
-  sizes['app-js'] = Buffer.byteLength(appScript);
+  sizes['app-js'] = Buffer.byteLength(app);
+  sizes.bootstrap = Buffer.byteLength(boot);
   sizes['html-shell'] = Buffer.byteLength(html) - Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB)`);
   console.log(`축소 단계: ${report.steps.join(' → ')}`);

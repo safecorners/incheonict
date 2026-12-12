@@ -15,12 +15,39 @@ const page = ({ head = '', body = '' } = {}) => `<!DOCTYPE html><html><head>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 ${head}</head><body>
 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
-<script type="application/json" id="data-roads">{"roads":[1,2,3]}</script>
-<script type="application/json" id="data-water">{"w":[]}</script>
-<script type="module">import * as THREE from 'three';</script>
+<script type="text/plain" id="app-src">import * as THREE from 'three';</script><script>__boot.start()</script>
+<script type="application/json" id="data-water">{"w":[]}</script><script>__feed.push("data-water")</script>
+<script type="application/json" id="data-roads">{"roads":[1,2,3]}</script><script>__feed.push("data-roads")</script>
 ${body}</body></html>`;
 
 describe('verifyHtml', () => {
+  test('데이터 블록이 가벼운 순서(경계 → 수계 → 도로 → 시설 → 건물)가 아니면 실패한다', () => {
+    const html = page().replace(
+      /(<script type="application\/json" id="data-water">[\s\S]*?push\("data-water"\)<\/script>)\n(<script type="application\/json" id="data-roads">[\s\S]*?push\("data-roads"\)<\/script>)/,
+      '$2\n$1',
+    );
+    assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('데이터 블록 순서')));
+  });
+
+  test('블록 바로 뒤에 도착 신호가 없으면 실패한다', () => {
+    const html = page().replace('<script>__feed.push("data-roads")</script>', '');
+    assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('도착 신호') && p.includes('data-roads')));
+  });
+
+  test('목록에 없는 데이터 블록은 실패한다', () => {
+    const html = page({ body: '<script type="application/json" id="data-x">{}</script><script>__feed.push("data-x")</script>' });
+    assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('data-x')));
+  });
+
+  test('앱 소스와 시작 신호가 첫 데이터 블록보다 앞에 없으면 실패한다 (스트리밍이 안 됨)', () => {
+    const html = page().replace('<script type="text/plain" id="app-src">', '<!-- moved -->').replace('</body>', '<script type="text/plain" id="app-src">x</script></body>');
+    assert.ok(verifyHtml(html, { env: {} }).problems.some((p) => p.includes('앱 소스')));
+  });
+
+  test('앱 소스 크기를 app-js로 센다', () => {
+    assert.equal(verifyHtml(page(), { env: {} }).sizes['app-js'], Buffer.byteLength("import * as THREE from 'three';"));
+  });
+
   test('깨끗한 페이지는 통과한다 (링크 href는 요청이 아니다)', () => {
     const r = verifyHtml(page(), { env: {} });
     assert.deepEqual(r.problems, []);

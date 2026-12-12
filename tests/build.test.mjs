@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, mkdir } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -167,5 +168,72 @@ describe('parseBuildArgs', () => {
 
   test('모르는 옵션은 거부한다', () => {
     assert.throws(() => parseBuildArgs(['--foo']), /알 수 없는 옵션: --foo/);
+  });
+});
+
+import vm from 'node:vm';
+import { assembleHtml, bootScript } from '../scripts/build.mjs';
+import { verifyHtml, DATA_BLOCK_ORDER } from '../scripts/verify.mjs';
+
+describe('스트리밍 HTML 조립', () => {
+  const TEMPLATE = '<!DOCTYPE html><html><head><title>t</title>\n<!-- @BOOT -->\n</head><body><div id="map"></div>\n<!-- @APP -->\n<!-- @DATA -->\n</body></html>';
+  const blocks = [['data-window', { a: 1 }], ['data-credits', { c: '출처' }], ['data-roads', { r: [1, 2] }]];
+  const rendered = blocks.map(([id, value]) => [id, jsonScript(id, value)]);
+  const html = () => assembleHtml(TEMPLATE, { boot: 'window.__x = 1;', app: "import * as THREE from 'three';", blocks: rendered });
+
+  test('prepareData는 블록을 가벼운 순서(DATA_BLOCK_ORDER)로 준다', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
+    const d = { ...PROCESSED(), manifest };
+    assert.deepEqual(prepareData(d).blocks.map(([id]) => id), DATA_BLOCK_ORDER);
+  });
+
+  test('블록마다 바로 뒤에 도착 신호가 붙고 verify를 통과한다', () => {
+    assert.deepEqual(verifyHtml(html(), { env: {} }).problems, []);
+  });
+
+  test('부트스트랩은 <head> 안의 classic 스크립트다', () => {
+    const head = html().split('</head>')[0];
+    assert.match(head, /<script>window\.__x = 1;<\/script>/);
+  });
+
+  test('앱 소스는 실행되지 않는 블록으로 데이터보다 먼저 오고, 바로 뒤에서 부트스트랩이 띄운다', () => {
+    const h = html();
+    const app = h.indexOf('<script type="text/plain" id="app-src">');
+    assert.ok(app > 0 && app < h.indexOf('id="data-window"'));
+    assert.ok(h.includes("import * as THREE from 'three';</script>\n<script>__boot.start()</script>"));
+  });
+
+  test('자리표시자가 없으면 실패한다', () => {
+    assert.throws(() => assembleHtml('<html></html>', { boot: '', app: '', blocks: rendered }), /@BOOT/);
+  });
+});
+
+describe('bootScript (classic 부트스트랩)', () => {
+  // 브라우저 대신 최소한의 전역으로 실행해 본다.
+  function runBoot(expect) {
+    const marks = [];
+    const progressEl = { textContent: '' };
+    const ctx = {
+      performance: { mark: (n) => marks.push(n) },
+      document: { getElementById: (id) => (id === 'progress' ? progressEl : null) },
+    };
+    ctx.window = ctx;
+    vm.runInNewContext(bootScript(expect), ctx);
+    return { ctx, marks, progressEl };
+  }
+
+  test('export 없는 classic 스크립트로 실행되어 __feed와 __boot를 만든다', async () => {
+    const { ctx, marks } = runBoot({ 'data-window': 10, 'data-roads': 30 });
+    assert.equal(typeof ctx.__boot.start, 'function');
+    ctx.__feed.push('data-window');
+    assert.deepEqual(marks, ['block:data-window']);
+  });
+
+  test('도착 신호마다 로딩 %를 받은 바이트 기준으로 적는다', () => {
+    const { ctx, progressEl } = runBoot({ 'data-window': 10, 'data-roads': 30 });
+    ctx.__feed.push('data-window');
+    assert.equal(progressEl.textContent, '25%');
+    ctx.__feed.push('data-roads');
+    assert.equal(progressEl.textContent, '100%');
   });
 });

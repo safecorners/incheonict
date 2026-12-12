@@ -1,9 +1,12 @@
 // 소방 3D 지도 앱 진입점(지역은 빌드가 넣은 data-window가 정한다). build.mjs가 이 파일과 로컬 import를 한 모듈로 묶어 HTML에 넣는다.
+// 부트스트랩(src/loader/bootstrap.js)이 문서 파싱 도중에 이 모듈을 import()한다. 데이터 블록은 아직 오는 중일 수 있으므로
+// 블록마다 도착 신호(__feed)를 기다렸다가 읽는다. 단계가 끝날 때마다 performance.mark('stage-N')을 남긴다.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { toLocal, setOrigin } from './geo/project.js';
 import { createBaseLayers } from './layers/base.js';
+import { wireSegments } from './layers/base-data.js';
 import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
@@ -18,33 +21,25 @@ import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data
 import { decodeRoads } from './data/decode.js';
 import { runPerf, PERF_TARGET_FPS } from './perf.js';
 
-const readData = (id) => JSON.parse(document.getElementById(id).textContent);
+const feed = window.__feed;
+const perfMark = (name) => performance.mark(name);
+const readData = async (id) => {
+  await feed.wait(id);
+  return JSON.parse(document.getElementById(id).textContent);
+};
+// 방금 등록한 rAF가 돌 때는 그 프레임의 렌더(setAnimationLoop)가 이미 끝나 있다.
+const afterNextRender = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 // 투영 원점은 지역 설정에서 온다(regions/<지역>.json → window.json → data-window). 다른 좌표 변환보다 먼저 정한다.
-const windowData = readData('data-window');
+const windowData = await readData('data-window');
 setOrigin(windowData.origin);
 
-// 도로·노드는 압축 형식(src/geo/codec.js)으로 들어 있다.
-const roadsPayload = readData('data-roads');
-const roadNet = decodeRoads(roadsPayload);
-const buildingsPayload = readData('data-buildings');
-
-const data = {
-  window: windowData,
-  boundary: readData('data-boundary'),
-  water: readData('data-water'),
-  roads: { meta: roadsPayload.meta, roads: roadNet.roads },
-  nodes: { nodes: roadNet.nodes },
-  hydrants: readData('data-hydrants'),
-  schoolzones: readData('data-schoolzones'),
-  stations: readData('data-stations'),
-};
-
 const container = document.getElementById('map');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(container.clientWidth, container.clientHeight);
-renderer.setClearColor('#ffffff');
+// 로딩 중에는 캔버스를 투명하게 두어 아래의 모눈종이(0단계, CSS)가 보이게 한다. 완성되면 흰 바탕으로 덮는다.
+renderer.setClearColor('#ffffff', 0);
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -53,28 +48,15 @@ const sun = new THREE.DirectionalLight('#ffffff', 1.6);
 sun.position.set(-3000, 6000, 2000);
 scene.add(sun);
 
-const base = createBaseLayers(data);
-scene.add(base.group);
-
-// 레이어 공통 인터페이스: { id, label, color, object3d, count, pick?(hit) → card | null, setMarkerScale?(m) }
-const layers = [
-  { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
-  createHydrantLayer(data.hydrants),
-  createStationLayer(data.stations),
-  createSchoolzoneLayer(data.schoolzones),
-  createBuildingLayer(buildingsPayload),
-];
-const buildingLayer = layers.find((l) => l.id === 'buildings');
-for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
-const pickable = layers.filter((l) => l.pick);
+const boundary = await readData('data-boundary');
 
 // 첫 화면: 집중구역(간석오거리역)을 초점으로, 남동구 경계 전체가 화면 90% 안에 들어오는 비스듬한 시점
 const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 5, 200000);
 const TILT_DEG = 50;
-const [fx, fz] = toLocal(data.window.focus.center);
+const [fx, fz] = toLocal(windowData.focus.center);
 const target = [fx, 0, fz];
 const aoiPoints = [];
-for (const poly of data.boundary.geometry.type === 'Polygon' ? [data.boundary.geometry.coordinates] : data.boundary.geometry.coordinates) {
+for (const poly of boundary.geometry.type === 'Polygon' ? [boundary.geometry.coordinates] : boundary.geometry.coordinates) {
   for (const p of poly[0]) { const [x, z] = toLocal(p); aoiPoints.push([x, 0, z]); }
 }
 const dist_m = fitDistance(target, aoiPoints, { fov_deg: camera.fov, aspect: camera.aspect, tilt_deg: TILT_DEG, margin: 0.9 });
@@ -97,6 +79,66 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+
+// 렌더 루프는 1단계부터 돈다. 마커 크기·라벨은 모든 레이어가 준비된 뒤(onReadyFrame)에만 갱신한다.
+let onReadyFrame = null;
+let lastFrame_ms = null;
+renderer.setAnimationLoop((now) => {
+  // deltaTime을 넘기면 자동 회전(#perf)이 프레임률과 관계없이 시간 기준으로 돈다. 감쇠 동작은 그대로다.
+  controls.update(lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000);
+  lastFrame_ms = now;
+  onReadyFrame?.before();
+  renderer.render(scene, camera);
+  onReadyFrame?.after();
+});
+
+// 1단계: 구 경계·해안선 와이어. 가장 작은 블록(경계·수계)만 도착하면 그린다.
+const water = await readData('data-water');
+const wire = new THREE.LineSegments(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(wireSegments(boundary, water).positions, 3)),
+  new THREE.LineBasicMaterial({ color: '#56606e' }),
+);
+wire.name = 'stage-1-wire';
+scene.add(wire);
+await afterNextRender();
+perfMark('stage-1');
+
+// 이후 단계: 아직은 V1처럼 나머지 블록을 모두 받은 뒤 한 번에 만든다.
+// 도로·노드는 압축 형식(src/geo/codec.js)으로 들어 있다.
+const roadsPayload = await readData('data-roads');
+const roadNet = decodeRoads(roadsPayload);
+const data = {
+  window: windowData,
+  boundary,
+  water,
+  roads: { meta: roadsPayload.meta, roads: roadNet.roads },
+  nodes: { nodes: roadNet.nodes },
+  hydrants: await readData('data-hydrants'),
+  schoolzones: await readData('data-schoolzones'),
+  stations: await readData('data-stations'),
+};
+const buildingsPayload = await readData('data-buildings');
+
+const base = createBaseLayers(data);
+scene.add(base.group);
+
+// 레이어 공통 인터페이스: { id, label, color, object3d, count, pick?(hit) → card | null, setMarkerScale?(m) }
+const layers = [
+  { id: 'roads', label: '도로', color: '#9aa0a8', object3d: base.roads, count: base.counts.roads },
+  createHydrantLayer(data.hydrants),
+  createStationLayer(data.stations),
+  createSchoolzoneLayer(data.schoolzones),
+  createBuildingLayer(buildingsPayload),
+];
+const buildingLayer = layers.find((l) => l.id === 'buildings');
+for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
+const pickable = layers.filter((l) => l.pick);
+
+// 완성 화면은 V1과 같다: 와이어를 걷고 흰 바탕으로 모눈종이를 덮는다.
+scene.remove(wire);
+wire.geometry.dispose();
+wire.material.dispose();
+renderer.setClearColor('#ffffff', 1);
 
 // 선택 표시: 고른 시설 바닥에 고리 하나
 const halo = new THREE.Mesh(
@@ -186,7 +228,7 @@ function updateMarkerScale() {
 }
 
 // 출처·기준일: 빌드가 manifest에서 만든 내용. 처음에는 접어 둔다(필수 표기와 기준일 범위는 접힌 줄에 보임).
-const credits = readData('data-credits');
+const credits = await readData('data-credits');
 createCreditsPanel(document.getElementById('source'), credits);
 
 // 라벨: 센터 이름 + 도로 이름. 해당 레이어를 끄면 라벨도 숨는다. UI 패널 밑에는 놓지 않는다.
@@ -207,15 +249,13 @@ measureObstacles();
 new ResizeObserver(measureObstacles).observe(document.body);
 for (const p of panels) new ResizeObserver(measureObstacles).observe(p);
 
-let lastFrame_ms = null;
-renderer.setAnimationLoop((now) => {
-  // deltaTime을 넘기면 자동 회전(#perf)이 프레임률과 관계없이 시간 기준으로 돈다. 감쇠 동작은 그대로다.
-  controls.update(lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000);
-  lastFrame_ms = now;
-  updateMarkerScale();
-  renderer.render(scene, camera);
-  labels.update(camera, camera.position.distanceTo(controls.target), { width: container.clientWidth, height: container.clientHeight, obstacles });
-});
+onReadyFrame = {
+  before: updateMarkerScale,
+  after: () => labels.update(camera, camera.position.distanceTo(controls.target), { width: container.clientWidth, height: container.clientHeight, obstacles }),
+};
+document.getElementById('loading').hidden = true;
+await afterNextRender();
+perfMark('ready');
 
 // 성능 측정 모드: 주소 끝에 #perf를 붙여 열면 모든 레이어를 켠 채로 10초 자동 회전하며 평균 fps를 재고 카드로 보여 준다.
 if (window.location.hash === '#perf') {

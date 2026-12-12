@@ -45,3 +45,21 @@ export function ringToShapePoints(ring) {
   if (pts.length > 1 && a[0] === b[0] && a[1] === b[1]) pts.pop();
   return pts;
 }
+
+// 1단계 와이어: 구 경계 링과 해안선을 선분 배열로. 가장 먼저 도착하는 작은 블록(경계·수계)만으로 그린다.
+export function wireSegments(boundary, water) {
+  const out = [];
+  const counts = { boundary: 0, coast: 0 };
+  const addLine = (coords, key) => {
+    for (let i = 0; i + 1 < coords.length; i++) {
+      const [ax, az] = toLocal(coords[i]);
+      const [bx, bz] = toLocal(coords[i + 1]);
+      out.push(ax, 0, az, bx, 0, bz);
+      counts[key]++;
+    }
+  };
+  const g = boundary.geometry;
+  for (const poly of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) for (const ring of poly) addLine(ring, 'boundary');
+  for (const f of water.features) if (f.type === 'LineString' && f.kind === 'coast') addLine(f.coordinates, 'coast');
+  return { positions: Float32Array.from(out), counts };
+}

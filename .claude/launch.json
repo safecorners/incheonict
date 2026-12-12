@@ -73,6 +73,18 @@
       ],
       "port": 8771,
       "url": "http://localhost:8771"
+    },
+    {
+      "name": "dist-slow",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve.mjs",
+        "8772",
+        "--rate",
+        "512"
+      ],
+      "port": 8772,
+      "url": "http://localhost:8772"
     }
   ]
 }
