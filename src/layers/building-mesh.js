@@ -164,6 +164,50 @@ export function wireIndices(ringVert) {
   return wire;
 }
 
+export function roofOnlyIndices(indices) {
+  const isRoof = (t) => (indices[t] & indices[t + 1] & indices[t + 2] & 1) === 1;
+  let roofTriangles = 0;
+  for (let t = 0; t < indices.length; t += 3) if (isRoof(t)) roofTriangles++;
+  const roof = new indices.constructor(3 * roofTriangles);
+  let w = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    if (!isRoof(t)) continue;
+    roof[w++] = indices[t];
+    roof[w++] = indices[t + 1];
+    roof[w++] = indices[t + 2];
+  }
+  return roof;
+}
+
+const BOX_CORNERS = [[0, 1], [2, 1], [2, 3], [0, 3]];
+
+export function boxArrays({ count, bounds, heights }) {
+  const positions = new Float32Array(count * 8 * 3);
+  const colors = new Uint8Array(count * 8 * 3);
+  const indices = indexArrayFor(count * 8, count * 30);
+  let w = 0;
+  const tri = (a, b, c) => { indices[w++] = a; indices[w++] = b; indices[w++] = c; };
+  for (let i = 0; i < count; i++) {
+    const first = 8 * i;
+    BOX_CORNERS.forEach(([xAt, zAt], c) => {
+      const x = bounds[4 * i + xAt];
+      const z = bounds[4 * i + zAt];
+      positions.set([x, 0, z, x, heights[i], z], 3 * (first + 2 * c));
+      colors.fill(WALL_BASE_SHADE, 3 * (first + 2 * c), 3 * (first + 2 * c + 1));
+      colors.fill(255, 3 * (first + 2 * c + 1), 3 * (first + 2 * c + 2));
+    });
+    for (let c = 0; c < 4; c++) {
+      const a = first + 2 * c;
+      const b = first + 2 * ((c + 1) % 4);
+      tri(b, a, a + 1);
+      tri(b, a + 1, b + 1);
+    }
+    tri(first + 1, first + 7, first + 5);
+    tri(first + 1, first + 5, first + 3);
+  }
+  return { positions, colors, indices };
+}
+
 export function buildingBounds(d) {
   const { count, xz, heights, ringVert, polyRing, buildingPoly } = d;
   const bounds = new Float32Array(count * 4);

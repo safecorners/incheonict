@@ -284,13 +284,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 카메라에서 먼 조각은 단순화한 형상으로 그린다. 후보는 지붕면만 남기기 또는 건물 bbox 상자이고, Task에서 비교해 고른다. 거리는 패널 슬라이더로 바꾼다.
 
 **Acceptance criteria:**
-- [ ] 거리 슬라이더를 바꾸면 그리는 삼각형 수가 즉시 바뀐다.
-- [ ] (M3) 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다.
-- [ ] 기본 거리에서 첫 화면이 눈에 띄게 달라지지 않는다(스크린샷 비교).
+- [x] 거리 슬라이더를 바꾸면 그리는 삼각형 수가 즉시 바뀐다.
+- [ ] (M3) 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다. — 삼각형 수·고른 이유(첫 화면) 기록함, 프레임 시간은 M3
+- [x] 기본 거리에서 첫 화면이 눈에 띄게 달라지지 않는다(스크린샷 비교). — `box` 기본, `roof`는 달라져서 탈락
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] (M3) vsync 해제 측정: `lod=off` vs 기본
+- [x] `node --test tests/`
+- [ ] (M3) vsync 해제 측정: `lod=off` vs 기본 vs `roof`, `--view near` 포함
 
 **Dependencies:** Task 13
 **Files likely touched:** `src/techniques/lod.js`, `src/layers/building-mesh.js`, `src/ui/technique-panel.js`, `tests/lod.test.mjs`

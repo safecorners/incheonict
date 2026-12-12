@@ -172,6 +172,18 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('?stream=off', TECHNIQUES).state.stream, false);
   });
 
+  test('먼 조각 단순화(lod)는 500~8000 m 거리이고 바로 바뀐다(runtime), 형상(lodShape)은 box·roof 고르기', () => {
+    const lod = TECHNIQUES.find((t) => t.id === 'lod');
+    assert.deepEqual(lod.range, [500, 8000]);
+    assert.equal(lod.apply, 'runtime');
+    assert.equal(parseFlags('?lod=1500', TECHNIQUES).state.lod, 1500);
+    assert.equal(parseFlags('?lod=off', TECHNIQUES).state.lod, false);
+    const shape = TECHNIQUES.find((t) => t.id === 'lodShape');
+    assert.deepEqual(shape.choices.map((c) => c.value), ['box', 'roof']);
+    assert.equal(shape.apply, 'runtime');
+    assert.equal(parseFlags('?roof', TECHNIQUES).state.lodShape, 'roof');
+  });
+
   test('건물 형상(mesh)은 naive·merge·chunk이고 기본은 chunk다', () => {
     const mesh = TECHNIQUES.find((t) => t.id === 'mesh');
     assert.deepEqual(mesh.choices.map((c) => c.value), ['naive', 'merge', 'chunk']);

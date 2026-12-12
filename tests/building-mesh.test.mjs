@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, wireIndices, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, wireIndices, roofOnlyIndices, boxArrays, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
 
 function decoded(buildings) {
   const xz = [];
@@ -189,5 +189,59 @@ describe('wireIndices (단계 3 와이어: 지붕 테두리 + 세로 모서리)'
 
   test('지붕 정점이 65,536개 미만이면 16비트다', () => {
     assert.ok(wireIndices([0, 4]) instanceof Uint16Array);
+  });
+});
+
+describe('roofOnlyIndices (lod 후보 1: 지붕면만)', () => {
+  test('세 정점이 모두 지붕 정점(홀수)인 삼각형만 남긴다', () => {
+    const d = decoded([{ polys: [[square(0, 0, 10)]], h: 9 }, { polys: [[square(30, 0, 5), square(31, 1, 1)]], h: 4 }]);
+    const g = buildExtrusion(d, fan);
+    const roof = roofOnlyIndices(g.indices);
+    const walls = 2 * (4 + 4 + 4);
+    assert.equal(roof.length / 3, g.triangleCount - walls);
+    for (let k = 0; k < roof.length; k++) assert.equal(roof[k] % 2, 1);
+  });
+
+  test('인덱스 배열 종류(16·32비트)를 지킨다', () => {
+    assert.ok(roofOnlyIndices(new Uint16Array([1, 3, 5, 0, 2, 3])) instanceof Uint16Array);
+    assert.deepEqual([...roofOnlyIndices(new Uint32Array([1, 3, 5, 0, 2, 3]))], [1, 3, 5]);
+  });
+});
+
+describe('boxArrays (lod 후보 2: 건물 bbox 상자)', () => {
+  const g = { count: 2, bounds: Float32Array.from([0, 0, 10, 20, 30, 5, 34, 7]), heights: Float32Array.from([12, 3]) };
+  const box = boxArrays(g);
+  const at = (i) => [box.positions[3 * i], box.positions[3 * i + 1], box.positions[3 * i + 2]];
+
+  test('건물마다 정점 8개, 삼각형 10개(벽 4면 + 지붕)다', () => {
+    assert.equal(box.positions.length, 2 * 8 * 3);
+    assert.equal(box.indices.length, 2 * 10 * 3);
+    assert.equal(box.colors.length, box.positions.length);
+  });
+
+  test('바닥은 y=0, 지붕은 건물 높이이고 x·z는 bbox 모서리다', () => {
+    const first = Array.from({ length: 8 }, (_, k) => at(k));
+    assert.deepEqual(new Set(first.map(([, y]) => y)), new Set([0, 12]));
+    assert.deepEqual(new Set(first.map(([x, , z]) => `${x},${z}`)), new Set(['0,0', '10,0', '10,20', '0,20']));
+    assert.ok(Array.from({ length: 8 }, (_, k) => at(8 + k)).every(([x, y, z]) => x >= 30 && x <= 34 && z >= 5 && z <= 7 && (y === 0 || y === 3)));
+  });
+
+  test('모든 면이 바깥을 향한다 (앞면만 그리는 재질에서 보이게)', () => {
+    for (let t = 0; t < box.indices.length / 3; t++) {
+      const [a, b, c] = [0, 1, 2].map((k) => at(box.indices[3 * t + k]));
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const owner = Math.floor(box.indices[3 * t] / 8);
+      const [x0, z0, x1, z1] = g.bounds.subarray(4 * owner, 4 * owner + 4);
+      const center = [(x0 + x1) / 2, g.heights[owner] / 2, (z0 + z1) / 2];
+      const mid = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
+      const outward = n[0] * (mid[0] - center[0]) + n[1] * (mid[1] - center[1]) + n[2] * (mid[2] - center[2]);
+      assert.ok(outward > 0, `삼각형 ${t}`);
+    }
+  });
+
+  test('색은 압출과 같게 바닥 정점이 어둡고 지붕 정점이 희다', () => {
+    for (let k = 0; k < 16; k++) assert.equal(box.colors[3 * k], at(k)[1] === 0 ? WALL_BASE_SHADE : 255);
   });
 });

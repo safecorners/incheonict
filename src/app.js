@@ -322,8 +322,15 @@ measureObstacles();
 new ResizeObserver(measureObstacles).observe(document.body);
 for (const p of panels) new ResizeObserver(measureObstacles).observe(p);
 
+runtimeTechniques.lod = (distance_m) => buildingLayer.setLod(distance_m);
+runtimeTechniques.lodShape = (shape) => buildingLayer.setLodShape(shape);
+buildingLayer.setLod(techniques.lod);
+buildingLayer.setLodShape(techniques.lodShape);
 onReadyFrame = {
-  before: updateMarkerScale,
+  before: () => {
+    updateMarkerScale();
+    buildingLayer.updateLod(camera.position);
+  },
   after: () => labels.update(camera, camera.position.distanceTo(controls.target), { width: container.clientWidth, height: container.clientHeight, obstacles }),
 };
 document.getElementById('loading').hidden = true;

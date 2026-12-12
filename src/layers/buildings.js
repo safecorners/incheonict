@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
-import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice } from './building-mesh.js';
+import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice, roofOnlyIndices, boxArrays } from './building-mesh.js';
 import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createWireStage } from './wire-stage.js';
+import { farChunks } from '../techniques/lod.js';
 
 export const BUILDING_COLOR = '#f5f5f3';
 export const BUILDING_SWATCH = '#b9bec6';
@@ -43,7 +44,7 @@ function meshFrom({ colors, indices }, material, position, box) {
 function chunkBody(chunks, material, { queue, positionOf, onChunkShown }) {
   const group = new THREE.Group();
   group.name = 'buildings-chunks';
-  chunks.forEach((c, k) => {
+  const meshes = chunks.map((c, k) => {
     const mesh = meshFrom(c, material, positionOf(k, c), c.box);
     mesh.name = `buildings-chunk-${k}`;
     const show = () => {
@@ -52,9 +53,10 @@ function chunkBody(chunks, material, { queue, positionOf, onChunkShown }) {
     };
     if (queue) queue.push({ bytes: faceUploadBytes(c), run: show });
     else show();
+    return mesh;
   });
   const allShown = queue ? queue.drained() : Promise.resolve();
-  return { object: group, done: allShown.then(() => fullBuilt(buildingTotal(chunks))) };
+  return { object: group, meshes, done: allShown.then(() => fullBuilt(buildingTotal(chunks))) };
 }
 
 function mergedBody(chunks, material, { onShown }) {
@@ -97,6 +99,80 @@ function naiveBody(chunks, material, { onShown }) {
 
 const BODIES = { chunk: chunkBody, merge: mergedBody, naive: naiveBody };
 
+function simplifiedGeometry(shape, c, full) {
+  const geometry = new THREE.BufferGeometry();
+  if (shape === 'roof') {
+    geometry.setAttribute('position', full.getAttribute('position'));
+    geometry.setAttribute('color', full.getAttribute('color'));
+    geometry.setIndex(new THREE.BufferAttribute(roofOnlyIndices(c.indices), 1));
+  } else {
+    const box = boxArrays(c);
+    geometry.setAttribute('position', new THREE.BufferAttribute(box.positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(box.colors, 3, true));
+    geometry.setIndex(new THREE.BufferAttribute(box.indices, 1));
+  }
+  applyBox(geometry, c.box);
+  return geometry;
+}
+
+function disposeSimplified(mesh, shape) {
+  mesh.parent?.remove(mesh);
+  if (shape === 'roof') {
+    mesh.geometry.deleteAttribute('position');
+    mesh.geometry.deleteAttribute('color');
+  }
+  mesh.geometry.dispose();
+}
+
+function createChunkLod(material) {
+  let full = null;
+  let chunks = [];
+  let boxes = [];
+  let distance_m = false;
+  let shape = 'box';
+  let simplified = [];
+
+  function simplifiedMesh(k) {
+    if (!simplified[k]) {
+      const mesh = new THREE.Mesh(simplifiedGeometry(shape, chunks[k], full[k].geometry), material);
+      mesh.name = `buildings-lod-${k}`;
+      mesh.raycast = ignoreRaycast;
+      full[k].parent.add(mesh);
+      simplified[k] = mesh;
+    }
+    return simplified[k];
+  }
+
+  function clearSimplified() {
+    simplified.forEach((mesh) => mesh && disposeSimplified(mesh, shape));
+    simplified = [];
+  }
+
+  return {
+    attach(meshes, prepared) {
+      full = meshes;
+      chunks = prepared;
+      boxes = prepared.map((c) => c.box);
+    },
+    setDistance(value) { distance_m = value; },
+    setShape(value) {
+      if (value === shape) return;
+      clearSimplified();
+      shape = value;
+    },
+    update(eye) {
+      if (!full) return;
+      const far = farChunks(boxes, [eye.x, eye.y, eye.z], distance_m);
+      for (let k = 0; k < full.length; k++) {
+        const simplify = far[k] === 1;
+        full[k].visible = !simplify;
+        if (simplify) simplifiedMesh(k).visible = true;
+        else if (simplified[k]) simplified[k].visible = false;
+      }
+    },
+  };
+}
+
 function createChunkPicking(chunks) {
   const pickers = new Array(chunks.length).fill(null);
   return function raycast(o, dir, far) {
@@ -134,6 +210,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: SELECT_COLOR }));
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
 
+  const lod = createChunkLod(material);
   const wires = createWireStage({
     attach(k, c) {
       const geometry = new THREE.BufferGeometry();
@@ -185,6 +262,9 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
       return { ...buildingCard(attributesOf(hit.building.chunk)(hit.building.index)), building: hit.building };
     },
     showWire: (k, c) => wires.show(k, c),
+    setLod: (distance_m) => lod.setDistance(distance_m),
+    setLodShape: (shape) => lod.setShape(shape),
+    updateLod: (eye) => lod.update(eye),
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
       raycastChunks = createChunkPicking(prepared);
@@ -203,6 +283,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
       });
       group.add(body.object);
       layer.built = await body.done;
+      if (body.meshes) lod.attach(body.meshes, prepared);
       wires.close();
       return layer.built;
     },
