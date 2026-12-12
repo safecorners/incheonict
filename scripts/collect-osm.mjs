@@ -13,6 +13,9 @@ export const MIRRORS = [
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
+const MAIN_INSTANCE = 'https://overpass-api.de/api/interpreter';
+
+export const mirrorsFor = ({ viaVpn }) => (viaVpn ? [MAIN_INSTANCE, ...MIRRORS] : MIRRORS);
 
 const RAW_DIR = join(ROOT, 'maps', 'raw', 'osm');
 const OVERPASS_RETRY = { attempts: 6, backoff_ms: 15_000 };
@@ -59,7 +62,7 @@ out geom;`,
   }),
 };
 
-async function runQuery(name, query) {
+async function runQuery(name, query, mirrors) {
   const hash = createHash('sha1').update(query).digest('hex').slice(0, 10);
   const file = join(RAW_DIR, `${name}-${hash}.json`);
   await mkdir(RAW_DIR, { recursive: true });
@@ -67,8 +70,8 @@ async function runQuery(name, query) {
   let server = null;
   let tries = [];
   const { body, cached } = await cachedFetch(file, async () => {
-    console.log(`… ${name}: Overpass 요청 (미러 ${MIRRORS.length}곳 순환)`);
-    const r = await fetchWithRetry(MIRRORS, {
+    console.log(`… ${name}: Overpass 요청 (서버 ${mirrors.length}곳 순환)`);
+    const r = await fetchWithRetry(mirrors, {
       init: {
         method: 'POST',
         body: new URLSearchParams({ data: query }),
@@ -171,12 +174,13 @@ async function main(args) {
   const dir = processedDir(region);
   const { viaVpn, onlyBoundary } = parseCollectArgs(rest);
   const network = viaVpn ? 'VPN' : '직접 연결 (VPN 없음)';
+  const mirrors = mirrorsFor({ viaVpn });
   const fetchedAt = nowKst();
   const previous = await readManifestEntry('osm');
 
   const results = {};
   try {
-    const boundary = await runQuery('boundary', boundaryQuery(region));
+    const boundary = await runQuery('boundary', boundaryQuery(region), mirrors);
     results.boundary = boundary.record;
     const b = buildAoiBoundary(boundary.json, region.aoi, region.title);
     const window = { ...computeWindow(b.geometry, region.buffer_m), origin: region.origin, focus: { ...region.focus, bbox: focusBbox(region) }, generatedAt: nowKst() };
@@ -190,7 +194,7 @@ async function main(args) {
         for (const [base, queryFor] of kinds) {
           const rawNames = existsSync(RAW_DIR) ? await readdir(RAW_DIR) : [];
           const splitFirst = (t) => hasSplitCache(rawNames, tiledName(base, t));
-          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox))).record, { maxDepth: region.osmTiles ? 2 : 0, splitFirst });
+          const parts = await fetchWithSplit(tile, async (t) => (await runQuery(tiledName(base, t), queryFor(t.bbox), mirrors)).record, { maxDepth: region.osmTiles ? 2 : 0, splitFirst });
           for (const { tile: t, result } of parts) results[tiledName(base, t)] = result;
         }
       }
@@ -233,7 +237,7 @@ async function main(args) {
   await writeManifestEntry({
     id: 'osm',
     source: 'OpenStreetMap (Overpass API), ODbL',
-    mirrors: MIRRORS,
+    mirrors,
     method: 'overpass',
     regions: { ...previous?.regions, [region.id]: onlyBoundary ? keepCollectedParts(previousRecord, record) : record },
   });

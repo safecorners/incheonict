@@ -314,7 +314,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache, mirrorsFor, MIRRORS } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -514,5 +514,16 @@ describe('hasSplitCache (전에 쪼갠 적이 있는가)', () => {
 
   test('타일 자신의 원본·쿼리 파일만 있으면 거짓이다', () => {
     assert.equal(hasSplitCache(raw, 'roads-r1c1'), false);
+  });
+});
+
+describe('mirrorsFor (네트워크에 따른 Overpass 서버 목록)', () => {
+  test('직접 연결이면 이 IP를 차단한 overpass-api.de를 빼고 미러만 쓴다', () => {
+    assert.deepEqual(mirrorsFor({ viaVpn: false }), MIRRORS);
+    assert.ok(!mirrorsFor({ viaVpn: false }).some((u) => u.includes('overpass-api.de')));
+  });
+
+  test('VPN이면 overpass-api.de를 맨 앞에 두고 미러를 뒤에 잇는다', () => {
+    assert.deepEqual(mirrorsFor({ viaVpn: true }), ['https://overpass-api.de/api/interpreter', ...MIRRORS]);
   });
 });
