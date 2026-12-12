@@ -221,12 +221,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 테스트 픽스처는 손으로 만든 작은 SHP/DBF를 쓴다.
 
 **Acceptance criteria:**
-- [ ] 픽스처에서 링, 구멍, 한글 속성, NUL로 채운 빈 필드가 정확히 읽힌다.
-- [ ] 실제 `AL_D010_28_20261209.prj`에서 EPSG:5186 파라미터를 추출한다.
-- [ ] 실제 파일 앞 1,000건을 읽을 때 메모리 증가가 100 MB 미만이다 (측정값을 process-log에 기록).
+- [x] 픽스처에서 링, 구멍, 한글 속성, NUL로 채운 빈 필드가 정확히 읽힌다.
+- [x] 실제 `AL_D010_28_20261209.prj`에서 EPSG:5186 파라미터를 추출한다.
+- [x] 실제 파일 앞 1,000건을 읽을 때 메모리 증가가 100 MB 미만이다 (측정값을 process-log에 기록).
 
 **Verification:**
-- [ ] `node --test tests/shp.test.mjs`
+- [x] `node --test tests/shp.test.mjs`
 
 **Dependencies:** Task 1
 **Files:** `scripts/lib/shp.mjs`, `scripts/lib/dbf.mjs`, `tests/shp.test.mjs`, `tests/fixtures/mini.shp|shx|dbf`
@@ -241,13 +241,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 높이는 `A16 > 0`이면 그대로 쓰고, 아니면 `A26 × 3 m`, 그것도 없으면 3 m로 채운다. `collect-vworld.mjs`는 SHP 4개 파일이 있는지 확인하고 manifest에 기록한다.
 
 **Acceptance criteria:**
-- [ ] 모든 건물의 `height_m`이 0보다 크다. `heightSource` 분포와 시군구별 건수가 manifest에 있다.
-- [ ] 데이터 창 밖 건물이 0건이다. 시흥 구역이 비어 있음을 기록했다.
-- [ ] 샘플 5개 건물의 속성이 원본 DBF와 일치한다 (테스트).
+- [x] 모든 건물의 `height_m`이 0보다 크다. `heightSource` 분포와 시군구별 건수가 manifest에 있다.
+- [x] 데이터 창 밖 건물이 0건이다. 시흥 구역이 비어 있음을 기록했다.
+- [x] 샘플 5개 건물의 속성이 원본 DBF와 일치한다 (테스트).
 
 **Verification:**
-- [ ] `node scripts/collect-vworld.mjs buildings && node scripts/process.mjs buildings`
-- [ ] `node --test tests/buildings.test.mjs`
+- [x] `node scripts/collect-vworld.mjs buildings && node scripts/process.mjs buildings`
+- [x] `node --test tests/buildings.test.mjs`
 
 **Dependencies:** Task 3, Task 11
 **Files:** `scripts/collect-vworld.mjs`, `scripts/process/buildings.mjs`, `tests/buildings.test.mjs`
@@ -259,12 +259,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 - `--buffer 500`: 데이터 창 축소
 
 **Acceptance criteria:**
-- [ ] 인코딩 → 디코딩 왕복 테스트가 통과한다 (좌표 오차 0.05 m 이하, 속성 동일).
-- [ ] 건물을 포함한 HTML이 16 MiB 미만이다. 적용한 축소 단계와 크기가 process-log에 있다.
+- [x] 인코딩 → 디코딩 왕복 테스트가 통과한다 (좌표 오차 0.05 m 이하, 속성 동일).
+- [x] 건물을 포함한 HTML이 16 MiB 미만이다. 적용한 축소 단계와 크기가 process-log에 있다.
 
 **Verification:**
-- [ ] `node --test tests/codec.test.mjs`
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
+- [x] `node --test tests/codec.test.mjs`
+- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
 
 **Dependencies:** Task 4, Task 12
 **Files:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `tests/codec.test.mjs`
@@ -274,13 +274,13 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 디코딩한 외곽선을 three.js `ShapeUtils`로 삼각분할해 돌출하고, 병합 `BufferGeometry` 1~2개로 만든다. 흰 매트 재질과 방향광으로 음영을 넣는다. 삼각형 범위 → 건물 id 표로 피킹해 정보 카드(용도, 층수, 높이, 주소, 건물명)를 띄우고 토글을 연결한다.
 
 **Acceptance criteria:**
-- [ ] 패널 건물 개수가 축소 적용 후 `buildings.json` 건수와 같다.
-- [ ] 클릭한 건물 5개의 카드가 원본과 일치한다.
-- [ ] 건물 레이어 draw call이 2회 이하다 (`renderer.info`).
+- [x] 패널 건물 개수가 축소 적용 후 `buildings.json` 건수와 같다.
+- [x] 클릭한 건물 5개의 카드가 원본과 일치한다.
+- [x] 건물 레이어 draw call이 2회 이하다 (`renderer.info`).
 
 **Verification:**
-- [ ] `node scripts/build.mjs`
-- [ ] 브라우저 클릭 확인, 스크린샷
+- [x] `node scripts/build.mjs`
+- [x] 브라우저 클릭 확인, 스크린샷
 
 **Dependencies:** Task 7, Task 13
 **Files:** `src/layers/buildings.js`, `src/app.js`
@@ -292,36 +292,36 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 2. 허용이면 집중구역(간석오거리역 중심 2 km × 1.5 km)을 덮는 z17 타일(약 60장)을 받아 `maps/raw/vworld/satellite/z17/`에 저장하고 `satellite.json`을 만든다.
 
 **Acceptance criteria:**
-- [ ] 약관과 레이어 접근 확인 결과가 기록되어 있다.
-- [ ] (허용 시) 타일 색인이 집중구역을 빈틈없이 덮는다 (테스트).
+- [x] 약관과 레이어 접근 확인 결과가 기록되어 있다. (약관 제19조로 제외, 타일 접근은 200 OK)
+- [x] ~~(허용 시) 타일 색인이 집중구역을 빈틈없이 덮는다~~ — 허용되지 않아 해당 없음
 
 **Verification:**
-- [ ] `node scripts/collect-vworld.mjs satellite && node scripts/process.mjs satellite`
-- [ ] `node --test tests/satellite.test.mjs`
+- [x] `node scripts/collect-vworld.mjs satellite` (접근 확인과 판단 기록. 받을 타일이 없어 정제 단계는 없음)
+- [x] `node --test tests/satellite.test.mjs`
 
 **Dependencies:** Task 2
 **Files:** `scripts/collect-vworld.mjs`, `scripts/process/satellite.mjs`, `tests/satellite.test.mjs`
 **Scope:** S
 
-### Task 16: 위성 바닥 텍스처 렌더링
+### Task 16: 위성 바닥 텍스처 렌더링 — 건너뜀 (Task 15에서 약관상 제외)
 **Description:** 타일 data URI를 canvas로 이어 붙여 텍스처 한 장으로 만든다. EPSG:3857 타일 경계를 로컬 좌표로 매핑한 평면에 입히고, 가장자리는 흰 지면으로 페이드한다. 토글을 연결하고 출처를 표기한다.
 
 **Acceptance criteria:**
-- [ ] 기준 교차로 3곳에서 OSM 도로와 사진의 어긋남이 5 m 이하다 (측정값을 process-log에 기록).
-- [ ] 토글이 동작하고 「ⓒ 브이월드」가 표시된다.
+- [x] ~~기준 교차로 3곳에서 OSM 도로와 사진의 어긋남이 5 m 이하다 (측정값을 process-log에 기록).~~ — 위성 제외로 해당 없음
+- [x] ~~토글이 동작하고 「ⓒ 브이월드」가 표시된다.~~ — 위성 제외로 해당 없음
 
 **Verification:**
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`
-- [ ] 브라우저에서 확대해 정합 확인, 스크린샷
+- [x] ~~`node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html`~~ — 위성 제외로 해당 없음
+- [x] ~~브라우저에서 확대해 정합 확인, 스크린샷~~ — 위성 제외로 해당 없음
 
 **Dependencies:** Task 4, Task 15
 **Files:** `src/layers/satellite.js`, `scripts/build.mjs`, `src/app.js`
 **Scope:** S
 
 ### ✅ Checkpoint 3: 건물·위성
-- [ ] HTML이 16 MiB 미만이고 예산 표가 process-log에 있다.
-- [ ] 위성과 벡터의 정합이 5 m 이하다 (위성 제외 시 그 근거).
-- [ ] **사람 검토:** 건물 표현과 위성 정합
+- [x] HTML이 16 MiB 미만이고 예산 표가 process-log에 있다. (8.25 MiB)
+- [x] 위성과 벡터의 정합이 5 m 이하다 (위성 제외 시 그 근거). — 약관 제19조로 제외, 근거는 process-log Task 15
+- [x] **사람 검토:** 건물 표현과 위성 정합 — 2026-12-12 사용자 승인(건물 표현 승인, 위성 제외 수용, 경계 315동 버림 유지)
 
 ---
 

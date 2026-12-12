@@ -1,0 +1,191 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet } from '../scripts/process/buildings.mjs';
+import { openDbf } from '../scripts/lib/dbf.mjs';
+import { ROOT } from '../scripts/lib/common.mjs';
+import { wgs84ToEpsg5186, epsg5186ToWgs84 } from '../src/geo/tm.js';
+
+// 구월동 부근 10 m × 10 m 사각형 (EPSG:5186, 시계 방향 = 바깥 링)
+const [X, Y] = wgs84ToEpsg5186([126.7050, 37.4500]);
+const square = (x = X, y = Y, s = 10) => [[x, y], [x, y + s], [x + s, y + s], [x + s, y], [x, y]];
+const WINDOW = [126.64, 37.36, 126.81, 37.50];
+const VALUES = {
+  A1: '2820010300101230000000000001', A2: '2820010300101230001', A4: '인천광역시 남동구 구월동', A5: '123-1', A6: '1',
+  A9: '제2종근린생활시설', A12: 98.5, A16: 12.3, A22: '20261206', A23: '28200', A24: '남동타워', A25: '101동', A26: 4,
+};
+const rec = (rings = [square()], index = 7) => ({ index, rings });
+const build = (values = {}, rings) => buildBuilding(rec(rings), { ...VALUES, ...values }, { window: WINDOW });
+
+describe('buildBuilding', () => {
+  test('데이터 계약 필드를 SPEC 속성 매핑대로 채운다', () => {
+    const { building } = build();
+    assert.equal(building.id, VALUES.A1);
+    assert.equal(building.use, '제2종근린생활시설');
+    assert.equal(building.height_m, 12.3);
+    assert.equal(building.heightSource, 'height');
+    assert.equal(building.floors, 4);
+    assert.equal(building.address, '인천광역시 남동구 구월동 123-1');
+    assert.equal(building.name, '남동타워 101동');
+    assert.equal(building.area_m2, 98.5);
+    assert.equal(building.pnu, VALUES.A2);
+    assert.equal(building.srcIndex, 7);
+  });
+
+  test('외곽선을 WGS84 [lon, lat]로 바꾸고 원본 꼭짓점 순서를 지킨다', () => {
+    const { building } = build();
+    assert.equal(building.ring.length, 5);
+    const [lon, lat] = building.ring[0];
+    assert.ok(Math.abs(lon - 126.7050) < 1e-7 && Math.abs(lat - 37.4500) < 1e-7);
+    const back = wgs84ToEpsg5186(building.ring[2]);
+    assert.ok(Math.hypot(back[0] - (X + 10), back[1] - (Y + 10)) < 0.02);
+  });
+
+  test('산 지번(A6=2)은 주소에 "산"을 붙이고, 법정동명이 없으면 주소를 두지 않는다', () => {
+    assert.equal(build({ A6: '2' }).building.address, '인천광역시 남동구 구월동 산 123-1');
+    assert.equal('address' in build({ A4: '' }).building, false);
+  });
+
+  test('건물명은 있는 것만 잇고, 둘 다 없으면 name을 두지 않는다', () => {
+    assert.equal(build({ A25: '' }).building.name, '남동타워');
+    assert.equal(build({ A24: '' }).building.name, '101동');
+    assert.equal('name' in build({ A24: '', A25: '' }).building, false);
+  });
+
+  test('건물동명이 건물명과 같거나 건물명을 품으면 한 번만 쓴다', () => {
+    // 실데이터 예: 간석동 273-1, A24 = A25 = '리더스타워 A동'
+    assert.equal(build({ A24: '리더스타워 A동', A25: '리더스타워 A동' }).building.name, '리더스타워 A동');
+    assert.equal(build({ A24: '리더스타워', A25: '리더스타워 B동' }).building.name, '리더스타워 B동');
+    assert.equal(build({ A24: '남동타워 101동', A25: '101동' }).building.name, '남동타워 101동');
+  });
+
+  test('건축물면적이 0이나 없으면 외곽선 면적(m²)으로 계산한다', () => {
+    const { building, areaFromShape } = build({ A12: 0 });
+    assert.ok(Math.abs(building.area_m2 - 100) < 0.5, String(building.area_m2));
+    assert.equal(areaFromShape, true);
+  });
+
+  test('구멍은 holes, 떨어진 부분은 parts로 남긴다', () => {
+    const hole = [[X + 3, Y + 3], [X + 6, Y + 3], [X + 6, Y + 6], [X + 3, Y + 6], [X + 3, Y + 3]];
+    const withHole = build({}, [square(), hole]).building;
+    assert.equal(withHole.holes.length, 1);
+    const twoParts = build({}, [square(X, Y, 4), square(X + 30, Y, 10)]).building;
+    assert.equal(twoParts.ring.length, 5);
+    // 가장 큰 부분이 ring, 나머지는 parts
+    assert.ok(Math.abs(wgs84ToEpsg5186(twoParts.ring[0])[0] - (X + 30)) < 0.02);
+    assert.equal(twoParts.parts.length, 1);
+  });
+
+  test('데이터 창 밖, 창 경계에 걸친 건물, 삭제 레코드는 사유와 함께 버린다', () => {
+    const [ex, ey] = wgs84ToEpsg5186([126.80995, 37.45]);
+    assert.equal(buildBuilding(rec([square(ex, ey, 20)]), VALUES, { window: WINDOW }).reason, 'straddlesWindow');
+    const [fx, fy] = wgs84ToEpsg5186([126.90, 37.45]);
+    assert.equal(buildBuilding(rec([square(fx, fy)]), VALUES, { window: WINDOW }).reason, 'outOfWindow');
+    assert.equal(buildBuilding(rec(), VALUES, { window: WINDOW, deleted: true }).reason, 'deleted');
+  });
+
+  test('외곽선 면적이 1 m² 미만인 찌꺼기 도형은 degenerate로 버린다', () => {
+    // 실데이터 예: 연수구 동춘동 913-2, 꼭짓점 4개짜리 약 0.1 m² 삼각형
+    const sliver = [[X, Y], [X + 0.2, Y + 0.05], [X + 0.3, Y], [X, Y]].reverse();
+    assert.equal(build({ A12: 0 }, [sliver]).reason, 'degenerate');
+  });
+});
+
+describe('fillHeight', () => {
+  test('A16 > 0이면 그대로, 아니면 층수 × 3 m, 그것도 없으면 3 m', () => {
+    assert.deepEqual(fillHeight(30.65, 4), { height_m: 30.65, heightSource: 'height' });
+    assert.deepEqual(fillHeight(0, 4), { height_m: 12, heightSource: 'floors' });
+    assert.deepEqual(fillHeight(null, 0), { height_m: 3, heightSource: 'default' });
+    assert.deepEqual(fillHeight(null, null), { height_m: 3, heightSource: 'default' });
+  });
+});
+
+describe('tmFilterBbox', () => {
+  test('WGS84 창의 네 모서리를 모두 품는 EPSG:5186 bbox를 만든다', () => {
+    const b = tmFilterBbox(WINDOW, 0);
+    for (const corner of [[WINDOW[0], WINDOW[1]], [WINDOW[0], WINDOW[3]], [WINDOW[2], WINDOW[1]], [WINDOW[2], WINDOW[3]]]) {
+      const [x, y] = wgs84ToEpsg5186(corner);
+      assert.ok(x >= b[0] - 1e-6 && x <= b[2] + 1e-6 && y >= b[1] - 1e-6 && y <= b[3] + 1e-6);
+    }
+    const [lon] = epsg5186ToWgs84([b[0], (b[1] + b[3]) / 2]);
+    assert.ok(lon <= WINDOW[0] + 1e-6);
+  });
+});
+
+describe('checkShpSet', () => {
+  test('.shp .shx .dbf .prj 가운데 없는 파일을 알려 준다', () => {
+    const fixtures = join(ROOT, 'tests', 'fixtures');
+    assert.deepEqual(checkShpSet(fixtures, 'mini').missing, ['mini.prj']);
+    assert.deepEqual(checkShpSet(fixtures, 'AL_D010_28_20261209').missing, ['AL_D010_28_20261209.shp', 'AL_D010_28_20261209.shx', 'AL_D010_28_20261209.dbf']);
+  });
+});
+
+const PROCESSED = join(ROOT, 'maps', 'processed', 'buildings.json');
+const DBF = join(ROOT, 'maps', 'raw', 'manual', 'vworld-buildings', 'AL_D010_28_20261209.dbf');
+
+describe('processed/buildings.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
+  const data = existsSync(PROCESSED) ? JSON.parse(readFileSync(PROCESSED, 'utf8')) : null;
+  const window = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8')).bbox;
+
+  test('건물이 있고 meta 건수와 같다', () => {
+    assert.ok(data.buildings.length > 10000);
+    assert.equal(data.meta.count, data.buildings.length);
+  });
+
+  test('모든 건물의 height_m이 0보다 크고 heightSource가 정해진 값이다', () => {
+    for (const b of data.buildings) {
+      assert.ok(b.height_m > 0, b.id);
+      assert.ok(['height', 'floors', 'default'].includes(b.heightSource), b.id);
+    }
+  });
+
+  test('데이터 창 밖 꼭짓점이 0개다', () => {
+    const [w, s, e, n] = window;
+    let outside = 0;
+    for (const b of data.buildings) {
+      for (const ring of [b.ring, ...(b.holes ?? []), ...(b.parts ?? []).flat()]) {
+        for (const [lon, lat] of ring) if (lon < w || lon > e || lat < s || lat > n) outside++;
+      }
+    }
+    assert.equal(outside, 0);
+  });
+
+  test('id가 유일하고 필수 필드가 있다', () => {
+    const ids = new Set();
+    for (const b of data.buildings) {
+      assert.ok(b.id && !ids.has(b.id), b.id);
+      ids.add(b.id);
+      assert.ok(b.ring.length >= 4 && b.area_m2 > 0 && typeof b.pnu === 'string', b.id);
+    }
+  });
+
+  test('manifest의 heightSource 분포와 건수가 정제 결과와 같다', () => {
+    const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings');
+    const dist = {};
+    for (const b of data.buildings) dist[b.heightSource] = (dist[b.heightSource] ?? 0) + 1;
+    assert.deepEqual(entry.counts.heightSource, dist);
+    assert.equal(entry.counts.kept, data.buildings.length);
+    assert.ok(Object.keys(entry.counts.bySigungu).length > 1);
+  });
+
+  test('샘플 5개 건물의 속성이 원본 DBF와 일치한다', { skip: !existsSync(DBF) && '원본 DBF 없음' }, async () => {
+    const step = Math.floor(data.buildings.length / 5);
+    const dbf = await openDbf(DBF);
+    try {
+      for (let k = 0; k < 5; k++) {
+        const b = data.buildings[k * step];
+        const { values: v } = await dbf.read(b.srcIndex, ['A1', 'A2', 'A4', 'A5', 'A9', 'A16', 'A26']);
+        assert.equal(b.id, v.A1);
+        assert.equal(b.pnu, v.A2);
+        assert.equal(b.use ?? '', v.A9);
+        if (v.A4) assert.ok(b.address.startsWith(v.A4) && b.address.endsWith(v.A5), b.address);
+        if (v.A16 > 0) assert.equal(b.height_m, v.A16);
+        if (v.A26 > 0) assert.equal(b.floors, v.A26);
+      }
+    } finally {
+      await dbf.close();
+    }
+  });
+});

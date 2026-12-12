@@ -1,11 +1,14 @@
 // 단일 HTML 빌드: src/index.html 템플릿에 앱 JS(로컬 모듈을 하나로 묶음)와 데이터를 인라인으로 넣는다.
 //   node scripts/build.mjs  →  dist/namdong-map.html
-// 이 단계에서는 데이터를 압축하지 않은 JSON으로 넣는다.
+// 건물과 도로·노드는 압축 형식(src/geo/codec.js)으로, 나머지는 정제 JSON 그대로 넣는다. 레이어별 예산 표를 출력한다.
+//   node scripts/build.mjs [--min-area 20] [--buffer 500]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
+import { MAX_BYTES } from './verify.mjs';
+import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -84,37 +87,118 @@ export function jsonScript(id, data) {
   return `<script type="application/json" id="${id}">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 
-// 빌드에 넣는 정제 데이터: [블록 id, 파일]
-const DATA_FILES = [
-  ['data-window', 'window.json'],
-  ['data-boundary', 'boundary.json'],
-  ['data-water', 'water.json'],
-  ['data-roads', 'roads.json'],
-  ['data-nodes', 'nodes.json'],
-  ['data-hydrants', 'hydrants.json'],
-  ['data-schoolzones', 'schoolzones.json'],
-  ['data-stations', 'stations.json'],
-];
+// 빌드에 읽어 들이는 정제 데이터: 이름 → 파일
+const PROCESSED_FILES = {
+  window: 'window.json', boundary: 'boundary.json', water: 'water.json', roads: 'roads.json', nodes: 'nodes.json',
+  hydrants: 'hydrants.json', schoolzones: 'schoolzones.json', stations: 'stations.json', buildings: 'buildings.json',
+};
 
-async function build() {
+const M_PER_DEG_LAT = 111320;
+function expandBbox([w, s, e, n], buffer_m) {
+  const dLat = buffer_m / M_PER_DEG_LAT;
+  const dLon = buffer_m / (M_PER_DEG_LAT * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  return [w - dLon, s - dLat, e + dLon, n + dLat];
+}
+const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
+
+// 정제 데이터 → [블록 id, 넣을 값] 목록. 건물과 도로·노드는 압축 형식(src/geo/codec.js)으로 바꾼다.
+// 용량이 넘칠 때의 축소(SPEC 순서): minArea_m2(소형 부속 건물 제외), buffer_m(데이터 창을 남동구 + buffer로 축소).
+export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
+  const steps = ['1. 인코딩 압축'];
+  let win = d.window;
+  let { buildings } = d.buildings;
+  let { hydrants } = d.hydrants;
+  let { zones } = d.schoolzones;
+  let { stations } = d.stations;
+  let { roads } = d.roads;
+  const bMeta = { ...d.buildings.meta };
+
+  if (minArea_m2 > 0) {
+    const before = buildings.length;
+    buildings = buildings.filter((b) => b.area_m2 >= minArea_m2);
+    bMeta.droppedSmall = before - buildings.length;
+    bMeta.minArea_m2 = minArea_m2;
+    steps.push(`2. ${minArea_m2} m² 미만 건물 제외 (${bMeta.droppedSmall}건)`);
+  }
+  if (buffer_m != null) {
+    const bbox = expandBbox(win.aoiBbox, buffer_m).map((v) => Math.round(v * 1e6) / 1e6);
+    win = { ...win, bbox, buffer_m };
+    const before = { buildings: buildings.length, roads: roads.length, hydrants: hydrants.length };
+    buildings = buildings.filter((b) => b.ring.every((p) => inBox(p, bbox)));
+    hydrants = hydrants.filter((h) => inBox(h.coord, bbox));
+    zones = zones.filter((z) => inBox(z.coord, bbox));
+    stations = stations.filter((s) => inBox(s.coord, bbox));
+    roads = roads.filter((r) => r.nodes.every((id) => inBox(d.nodes.nodes[id], bbox)));
+    steps.push(`3. 데이터 창 축소: 남동구 + ${buffer_m} m (건물 ${before.buildings}→${buildings.length}, 도로 ${before.roads}→${roads.length}, 소방용수 ${before.hydrants}→${hydrants.length})`);
+  }
+  bMeta.count = buildings.length;
+
+  const blocks = [
+    ['data-window', win],
+    ['data-boundary', d.boundary],
+    ['data-water', d.water],
+    ['data-roads', { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes) }],
+    ['data-hydrants', { ...d.hydrants, hydrants }],
+    ['data-schoolzones', { ...d.schoolzones, zones }],
+    ['data-stations', { ...d.stations, stations }],
+    ['data-buildings', { meta: bMeta, ...encodeBuildings(buildings) }],
+  ];
+  return { blocks, report: { steps } };
+}
+
+const fmtBytes = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MiB` : `${(b / 1024).toFixed(1)} KiB`);
+
+// 레이어별 바이트 예산 표 (큰 순서, 한도 대비 %)
+export function budgetLines(sizes, max) {
+  const rows = Object.entries(sizes).sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((s, [, v]) => s + v, 0);
+  const pct = (v) => `${((v / max) * 100).toFixed(1)}%`;
+  return [
+    `용량 예산 (한도 ${fmtBytes(max)})`,
+    ...rows.map(([k, v]) => `  ${k.padEnd(18)} ${fmtBytes(v).padStart(11)} ${pct(v).padStart(6)}`),
+    `  ${'합계'.padEnd(16)} ${fmtBytes(total).padStart(11)} ${pct(total).padStart(6)} ${total < max ? `여유 ${fmtBytes(max - total)}` : `초과 ${fmtBytes(total - max)}`}`,
+  ];
+}
+
+export function parseBuildArgs(args) {
+  const opts = {};
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--min-area') opts.minArea_m2 = Number(args[++i]);
+    else if (args[i] === '--buffer') opts.buffer_m = Number(args[++i]);
+    else throw new Error(`알 수 없는 옵션: ${args[i]} (가능: --min-area <m²>, --buffer <m>)`);
+  }
+  return opts;
+}
+
+async function build(args) {
+  const opts = parseBuildArgs(args);
   const template = await readFile(join(ROOT, 'src', 'index.html'), 'utf8');
   const app = await bundleModules(join(ROOT, 'src', 'app.js'));
-  const blocks = [];
-  for (const [id, name] of DATA_FILES) {
+  const processed = {};
+  for (const [key, name] of Object.entries(PROCESSED_FILES)) {
     const path = join(ROOT, 'maps', 'processed', name);
     if (!existsSync(path)) throw new Error(`정제 데이터가 없습니다: maps/processed/${name} (node scripts/process.mjs 먼저 실행)`);
-    blocks.push(jsonScript(id, JSON.parse(await readFile(path, 'utf8'))));
+    processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
+  const { blocks, report } = prepareData(processed, opts);
+  const scripts = blocks.map(([id, value]) => jsonScript(id, value));
   for (const marker of ['<!-- @DATA -->', '<!-- @APP -->']) {
     if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
   }
+  const appScript = `<script type="module">\n${app}</script>`;
   const html = template
-    .replace('<!-- @DATA -->', () => blocks.join('\n'))
-    .replace('<!-- @APP -->', () => `<script type="module">\n${app}</script>`);
+    .replace('<!-- @DATA -->', () => scripts.join('\n'))
+    .replace('<!-- @APP -->', () => appScript);
   const outPath = join(ROOT, 'dist', 'namdong-map.html');
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
+
+  const sizes = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
+  sizes['app-js'] = Buffer.byteLength(appScript);
+  sizes['html-shell'] = Buffer.byteLength(html) - Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB)`);
+  console.log(`축소 단계: ${report.steps.join(' → ')}`);
+  for (const line of budgetLines(sizes, MAX_BYTES)) console.log(line);
 }
 
 if (import.meta.main) runMain(build);

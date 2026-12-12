@@ -8,18 +8,25 @@ import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
+import { createBuildingLayer } from './layers/buildings.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
+import { decodeRoads } from './data/decode.js';
 
 const readData = (id) => JSON.parse(document.getElementById(id).textContent);
+
+// 도로·노드는 압축 형식(src/geo/codec.js)으로 들어 있다.
+const roadsPayload = readData('data-roads');
+const roadNet = decodeRoads(roadsPayload);
+const buildingsPayload = readData('data-buildings');
 
 const data = {
   window: readData('data-window'),
   boundary: readData('data-boundary'),
   water: readData('data-water'),
-  roads: readData('data-roads'),
-  nodes: readData('data-nodes'),
+  roads: { meta: roadsPayload.meta, roads: roadNet.roads },
+  nodes: { nodes: roadNet.nodes },
   hydrants: readData('data-hydrants'),
   schoolzones: readData('data-schoolzones'),
   stations: readData('data-stations'),
@@ -47,7 +54,9 @@ const layers = [
   createHydrantLayer(data.hydrants),
   createStationLayer(data.stations),
   createSchoolzoneLayer(data.schoolzones),
+  createBuildingLayer(buildingsPayload),
 ];
+const buildingLayer = layers.find((l) => l.id === 'buildings');
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
 const pickable = layers.filter((l) => l.pick);
 
@@ -90,20 +99,29 @@ halo.renderOrder = 10;
 halo.visible = false;
 scene.add(halo);
 
-const card = createInfoCard(document.getElementById('info'));
+const card = createInfoCard(document.getElementById('info'), { onHide: () => { selected = null; mark(null); } });
 let selected = null; // { layer, card }
+
+// 선택 표시: 시설은 바닥 고리, 건물은 그 건물 덮개와 모서리
+function mark(hitInfo) {
+  const c = hitInfo?.card;
+  halo.visible = Boolean(c?.at);
+  if (c?.at) {
+    halo.position.set(c.at[0], 0.05, c.at[1]);
+    halo.scale.setScalar(c.radius_m);
+  }
+  buildingLayer.highlight(c && c.buildingIndex !== undefined ? c.buildingIndex : null);
+}
 
 function select(hitInfo, pin) {
   if (!hitInfo) {
-    if (pin) { selected = null; card.hide(true); halo.visible = false; } else if (!card.isPinned()) { card.hide(); halo.visible = false; }
+    if (pin) { selected = null; card.hide(true); mark(null); } else if (!card.isPinned()) { card.hide(); mark(null); }
     return;
   }
   if (card.isPinned() && !pin) return;
   card.show(hitInfo.card, { pin });
   if (pin) selected = hitInfo;
-  halo.position.set(hitInfo.card.at[0], 0.05, hitInfo.card.at[1]);
-  halo.scale.setScalar(hitInfo.card.radius_m);
-  halo.visible = true;
+  mark(hitInfo);
 }
 
 createLayerPanel(document.getElementById('layers'), layers, {
@@ -172,6 +190,7 @@ document.getElementById('attribution').textContent = [
   `소방용수시설: 소방청 전국소방용수시설표준데이터 (data.go.kr), 기준 ${data.hydrants.meta.referenceDate}`,
   `어린이보호구역: 전국어린이보호구역표준데이터 (data.go.kr), 기준 ${data.schoolzones.meta.referenceDates[0]}~${data.schoolzones.meta.referenceDate}`,
   `소방서·안전센터: 소방청 전국소방서 좌표현황(${data.stations.meta.referenceDate.stations}) + 인천광역시 119안전센터 위치(${data.stations.meta.referenceDate.centers}) (data.go.kr)`,
+  `건물: 국토교통부 GIS건물통합정보 (ⓒ 브이월드), 기준 ${buildingsPayload.meta.referenceDate}, 시흥시(경기) 구역은 건물 없음`,
 ].join(' · ');
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들
@@ -179,4 +198,5 @@ window.__namdongMap = {
   scene, camera, controls, renderer, counts: base.counts,
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },
+  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes },
 };
