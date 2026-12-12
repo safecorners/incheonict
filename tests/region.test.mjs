@@ -86,4 +86,11 @@ describe('regionArea (정제가 자르는 범위)', () => {
     assert.equal(inside([126.7313, 37.4475]), true);
     assert.equal(inside([126.4407, 37.4602]), false);
   });
+
+  test('incheon 첫 화면 초점은 AOI 안의 건물 분포 중심이다', { skip: !existsSync(join(ROOT, 'maps', 'processed', 'incheon', 'boundary.json')) && '정제 결과 없음' }, async () => {
+    const region = await loadRegion('incheon');
+    const inside = await regionArea(region);
+    assert.equal(region.focus.name, '인천 내륙 건물 분포 중심');
+    assert.equal(inside(region.focus.center), true);
+  });
 });
