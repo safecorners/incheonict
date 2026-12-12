@@ -9,6 +9,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { ROOT, runMain } from './lib/common.mjs';
 import { MAX_BYTES } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
+import { buildCredits } from './lib/credits.mjs';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -82,9 +83,17 @@ export async function bundleModules(entryPath) {
   return `${out.join('\n')}\n`;
 }
 
+// 원본 응답에서 이미 깨져 온 글자(U+FFFD)를 «(글자 깨짐)»으로 바꾼다. 원래 글자는 알 수 없으므로 지어내지 않고,
+// 카드에서 깨졌다는 사실이 보이게 한다. 아티팩트 게시는 U+FFFD가 든 HTML을 받지 않는다. 정제 데이터는 원본대로 둔다.
+export function markBrokenText(json) {
+  let count = 0;
+  const text = json.replace(/\uFFFD+/g, () => { count++; return '(글자 깨짐)'; });
+  return { text, count };
+}
+
 // JSON을 <script type="application/json">에 넣는다. '<'를 \u003c로 바꿔 </script>로 블록이 닫히지 않게 한다.
 export function jsonScript(id, data) {
-  return `<script type="application/json" id="${id}">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+  return `<script type="application/json" id="${id}">${markBrokenText(JSON.stringify(data)).text.replace(/</g, '\\u003c')}</script>`;
 }
 
 // 빌드에 읽어 들이는 정제 데이터: 이름 → 파일
@@ -143,6 +152,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
     ['data-stations', { ...d.stations, stations }],
     ['data-buildings', { meta: bMeta, ...encodeBuildings(buildings) }],
   ];
+  if (d.manifest) blocks.push(['data-credits', buildCredits(d.manifest)]);
   return { blocks, report: { steps } };
 }
 
@@ -180,8 +190,10 @@ async function build(args) {
     if (!existsSync(path)) throw new Error(`정제 데이터가 없습니다: maps/processed/${name} (node scripts/process.mjs 먼저 실행)`);
     processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
+  processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
   const { blocks, report } = prepareData(processed, opts);
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));
+  const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);
   for (const marker of ['<!-- @DATA -->', '<!-- @APP -->']) {
     if (!template.includes(marker)) throw new Error(`템플릿에 ${marker} 자리표시자가 없습니다`);
   }
@@ -198,6 +210,7 @@ async function build(args) {
   sizes['html-shell'] = Buffer.byteLength(html) - Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB)`);
   console.log(`축소 단계: ${report.steps.join(' → ')}`);
+  if (broken.length) console.log(`원본에서 깨진 글자 «(글자 깨짐)» 표시: ${broken.map(([id, n]) => `${id} ${n}곳`).join(', ')}`);
   for (const line of budgetLines(sizes, MAX_BYTES)) console.log(line);
 }
 

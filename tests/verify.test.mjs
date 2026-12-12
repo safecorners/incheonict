@@ -55,6 +55,11 @@ describe('verifyHtml', () => {
     assert.ok(r.problems.some((p) => p.includes('fetch')));
   });
 
+  test('U+FFFD(깨진 글자)가 있으면 아티팩트 게시가 거부되므로 실패한다', () => {
+    const r = verifyHtml(page({ body: '<script type="application/json" id="data-x">{"s":"a\uFFFDb"}</script>' }), { env: {} });
+    assert.ok(r.problems.some((p) => /U\+FFFD/.test(p)));
+  });
+
   test('두 인증키 문자열을 원문·디코딩 형태 모두 찾아낸다', () => {
     const env = { DATA_GO_KR_SERVICE_KEY: 'abcDEF123%2B%2F%3D%3D', VWORLD_API_KEY: 'VW-KEY-1234' };
     const decoded = verifyHtml(page({ body: '<p>abcDEF123+/==</p>' }), { env });

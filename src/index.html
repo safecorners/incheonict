@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
 <title>인천 남동구 소방 3D 지도</title>
-<meta name="claude:search" content="인천 남동구를 three.js로 그린 화이트톤 3D 지도입니다. 구 경계, 등급별 도로망, 수계·해안선 위에 소화전·급수탑 같은 소방시설을 올려 보여 주고, 레이어를 켜고 끌 수 있으며, 마우스로 회전·이동·확대할 수 있습니다. 공공데이터와 OpenStreetMap으로 만든 소방 지도의 바탕입니다.">
+<meta name="claude:search" content="인천 남동구를 three.js로 그린 화이트톤 3D 지도입니다. 흰 종이 모형 같은 3D 건물과 구 경계, 도로망, 수계 위에 소화전·급수탑, 소방서·119안전센터, 어린이보호구역을 색으로 올려 보여 줍니다. 레이어를 켜고 끄고, 회전·확대하고, 시설이나 건물을 눌러 정보 카드를 볼 수 있으며, 센터와 도로 이름 라벨과 출처·기준일 패널이 있습니다. 공공데이터와 OpenStreetMap으로 만든 소방 지도입니다.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script type="importmap">
@@ -60,18 +60,42 @@
     #info { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; max-height: 45vh; }
     #source { font-size: 10.5px; }
   }
-  #source { right: 16px; bottom: 16px; max-width: min(520px, calc(100vw - 32px)); font-size: 11.5px; color: var(--muted); padding: 8px 12px; }
+  #source { right: 16px; bottom: 16px; max-width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto; font-size: 11.5px; color: var(--muted); padding: 8px 12px; box-sizing: border-box; }
+  #source summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; border-radius: 6px; }
+  #source summary::-webkit-details-marker { display: none; }
+  #source summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+  #source details[open] summary::before { transform: rotate(90deg); }
+  #source summary:focus-visible { outline: 2px solid #2b2f36; outline-offset: 2px; }
+  #source .summary-title { font-weight: 600; color: var(--text); white-space: nowrap; }
+  #source details[open] { width: min(436px, calc(100vw - 56px)); }
+  #source ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px; }
+  #source .row-head { display: flex; justify-content: space-between; gap: 12px; }
+  #source .data { font-weight: 600; color: var(--text); }
+  #source .date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #source .note { font-size: 11px; }
+  #source li.excluded .data { color: var(--muted); }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
+  .label {
+    position: absolute; left: 0; top: 0; height: 18px; line-height: 18px; text-align: center; white-space: nowrap;
+    will-change: transform; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  }
+  .label[hidden] { display: none; }
+  .label.station { color: #b51d16; font-size: 12.5px; font-weight: 650; }
+  .label.road.major { color: #3d424a; font-size: 12.5px; font-weight: 600; }
+  .label.road.mid { color: #555b64; font-size: 12px; font-weight: 500; }
+  .label.road.minor { color: #6b7079; font-size: 11.5px; font-weight: 500; }
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="labels" aria-hidden="true"></div>
 <header id="title" class="card">
   <h1>인천 남동구 소방 3D 지도</h1>
   <p>시설에 마우스를 올리거나 눌러 정보를 봅니다</p>
 </header>
 <section id="layers" class="card" aria-label="레이어"></section>
 <aside id="info" class="card"></aside>
-<footer id="source" class="card"><span id="attribution"></span></footer>
+<footer id="source" class="card" aria-label="데이터 출처와 기준일"></footer>
 <!-- @DATA -->
 <!-- @APP -->
 </body>

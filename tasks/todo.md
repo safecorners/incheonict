@@ -331,12 +331,12 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 센터 이름과 주요 도로 이름 라벨을 붙이고, 확대 수준에 따라 개수를 조절한다. 출처 패널에는 7개 소스와 기준일, 「ⓒ 브이월드」, OSM 기여자, 시흥 구역 건물 없음을 표기한다. 첫 화면은 남동구 전체가 들어오는 비스듬한 시점에 초점을 간석오거리에 둔다.
 
 **Acceptance criteria:**
-- [ ] 라벨끼리 겹치지 않는다. 확대할수록 라벨이 늘어난다.
-- [ ] 출처 패널의 기준일이 manifest와 일치한다 (빌드 시 manifest에서 주입).
+- [x] 라벨끼리 겹치지 않는다. 확대할수록 라벨이 늘어난다. (브라우저 4단계 20→25→31→43개, 겹침 0)
+- [x] 출처 패널의 기준일이 manifest와 일치한다 (빌드 시 manifest에서 주입).
 
 **Verification:**
-- [ ] 브라우저에서 줌 3단계 스크린샷
-- [ ] `node --test tests/`
+- [x] 브라우저에서 줌 3단계 스크린샷 (4단계, process-log Task 17)
+- [x] `node --test tests/`
 
 **Dependencies:** Task 10, Task 14, Task 16
 **Files:** `src/layers/labels.js`, `src/ui/credits.js`, `src/app.js`, `scripts/build.mjs`
@@ -346,11 +346,11 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 **Description:** 전체 레이어를 켜고 10초 자동 회전하며 평균 fps를 재는 `#perf` 모드를 만든다. 50 fps에 못 미치면 그림자 → 픽셀 비율 상한 → 건물 구역 분할 컬링 → 라벨 수 순서로 튜닝한다.
 
 **Acceptance criteria:**
-- [ ] 측정값과 적용한 튜닝이 process-log에 있다.
-- [ ] 평균 50 fps 이상이다.
+- [x] 측정값과 적용한 튜닝이 process-log에 있다. (튜닝 불필요, 근거 기록)
+- [x] 평균 50 fps 이상이다. (M3 Pro, 픽셀 비율 2: vsync 60.0 fps, 제한 해제 422 fps)
 
 **Verification:**
-- [ ] in-app 브라우저에서 `#perf` 결과 확인
+- [x] in-app 브라우저에서 `#perf` 결과 확인 — 패널이 숨겨져 rAF 1 Hz로 묶여, 같은 Mac의 Chrome(Metal GPU)을 CDP로 띄워 측정 (process-log Task 18)
 
 **Dependencies:** Task 17
 **Files:** `src/perf.js`, `src/app.js`
@@ -364,17 +364,17 @@ Source: `SPEC.md`, `tasks/plan.md` (2026-12-12 재분할, 19개 작업)
 4. SPEC 성공 기준 1~10 대조표를 process-log에 작성한다.
 
 **Acceptance criteria:**
-- [ ] 성공 기준 10개에 각각 근거(명령 출력, 스크린샷, URL)가 있다.
-- [ ] 아티팩트 URL이 기록되어 있다.
+- [x] 성공 기준 10개에 각각 근거(명령 출력, 스크린샷, URL)가 있다. (process-log 대조표)
+- [x] 아티팩트 URL이 기록되어 있다. (https://claude.ai/artifact/XaLtnsbgTm5SE9ntDaByGB, 버전 1797057958-a201)
 
 **Verification:**
-- [ ] `node scripts/process.mjs && node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html && node --test tests/`
-- [ ] 아티팩트 스모크
+- [x] `node scripts/process.mjs && node scripts/build.mjs && node scripts/verify.mjs dist/namdong-map.html && node --test tests/`
+- [x] 아티팩트 스모크
 
 **Dependencies:** Task 18
 **Files:** `docs/process-log.md`
 **Scope:** S
 
 ### ✅ Checkpoint: Complete
-- [ ] SPEC 성공 기준 1~10 충족
-- [ ] **사람 검토** → V1 종료, V2 delta spec 착수
+- [x] SPEC 성공 기준 1~10 충족 (위성 관련 항목은 약관상 제외로 해당 없음)
+- [x] **사람 검토** → V1 종료, V2 delta spec 착수 (2026-12-12: 라벨 규칙·출처 패널 접힘·깨진 글자 표시 모두 승인)

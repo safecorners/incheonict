@@ -12,7 +12,11 @@ import { createBuildingLayer } from './layers/buildings.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
+import { createCreditsPanel } from './ui/credits.js';
+import { createLabelLayer } from './layers/labels.js';
+import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads } from './data/decode.js';
+import { runPerf, PERF_TARGET_FPS } from './perf.js';
 
 const readData = (id) => JSON.parse(document.getElementById(id).textContent);
 
@@ -177,21 +181,71 @@ function updateMarkerScale() {
   for (const layer of layers) layer.setMarkerScale?.(r);
 }
 
-renderer.setAnimationLoop(() => {
-  controls.update();
+// 출처·기준일: 빌드가 manifest에서 만든 내용. 처음에는 접어 둔다(필수 표기와 기준일 범위는 접힌 줄에 보임).
+const credits = readData('data-credits');
+createCreditsPanel(document.getElementById('source'), credits);
+
+// 라벨: 센터 이름 + 도로 이름. 해당 레이어를 끄면 라벨도 숨는다. UI 패널 밑에는 놓지 않는다.
+const layerById = Object.fromEntries(layers.map((l) => [l.id, l]));
+const labelCandidates = [...stationLabelCandidates(data.stations.stations), ...roadLabelCandidates(roadNet.roads, roadNet.nodes)];
+const labels = createLabelLayer(document.getElementById('labels'), labelCandidates, {
+  isShown: (kind) => (kind === 'station' ? layerById.stations : layerById.roads).object3d.visible,
+});
+const panels = ['title', 'layers', 'info', 'source'].map((id) => document.getElementById(id));
+let obstacles = [];
+function measureObstacles() {
+  obstacles = panels.filter((p) => !p.hidden).map((p) => {
+    const r = p.getBoundingClientRect();
+    return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+  }).filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
+}
+measureObstacles();
+new ResizeObserver(measureObstacles).observe(document.body);
+for (const p of panels) new ResizeObserver(measureObstacles).observe(p);
+
+let lastFrame_ms = null;
+renderer.setAnimationLoop((now) => {
+  // deltaTime을 넘기면 자동 회전(#perf)이 프레임률과 관계없이 시간 기준으로 돈다. 감쇠 동작은 그대로다.
+  controls.update(lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000);
+  lastFrame_ms = now;
   updateMarkerScale();
   renderer.render(scene, camera);
+  labels.update(camera, camera.position.distanceTo(controls.target), { width: container.clientWidth, height: container.clientHeight, obstacles });
 });
 
-// 출처·기준일
-const osmDate = (data.roads.meta.osmBase ?? '').slice(0, 10);
-document.getElementById('attribution').textContent = [
-  `지도 데이터 © OpenStreetMap contributors (ODbL), 기준 ${osmDate}`,
-  `소방용수시설: 소방청 전국소방용수시설표준데이터 (data.go.kr), 기준 ${data.hydrants.meta.referenceDate}`,
-  `어린이보호구역: 전국어린이보호구역표준데이터 (data.go.kr), 기준 ${data.schoolzones.meta.referenceDates[0]}~${data.schoolzones.meta.referenceDate}`,
-  `소방서·안전센터: 소방청 전국소방서 좌표현황(${data.stations.meta.referenceDate.stations}) + 인천광역시 119안전센터 위치(${data.stations.meta.referenceDate.centers}) (data.go.kr)`,
-  `건물: 국토교통부 GIS건물통합정보 (ⓒ 브이월드), 기준 ${buildingsPayload.meta.referenceDate}, 시흥시(경기) 구역은 건물 없음`,
-].join(' · ');
+// 성능 측정 모드: 주소 끝에 #perf를 붙여 열면 모든 레이어를 켠 채로 10초 자동 회전하며 평균 fps를 재고 카드로 보여 준다.
+if (window.location.hash === '#perf') {
+  for (const box of document.querySelectorAll('#layers input[type=checkbox]')) {
+    if (!box.checked) box.click();
+  }
+  card.show({ kind: '성능 측정 (#perf)', title: '측정 중… (10초 자동 회전)', rows: [] }, { pin: true });
+  runPerf({ controls }).then((r) => {
+    const info = renderer.info.render;
+    const fmt = (v, d = 1) => v.toFixed(d);
+    const result = {
+      ...r,
+      drawCalls: info.calls,
+      triangles: info.triangles,
+      pixelRatio: renderer.getPixelRatio(),
+      viewport: [container.clientWidth, container.clientHeight],
+      layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),
+      labels: labels.placed().length,
+    };
+    window.__namdongMap.perf = result;
+    card.show({
+      kind: '성능 측정 (#perf)',
+      title: `평균 ${fmt(r.avgFps)} fps · ${r.pass ? '통과' : '미달'} (기준 ${PERF_TARGET_FPS} fps)`,
+      rows: [
+        ['측정', `${fmt(r.duration_s)}초 자동 회전 360°, ${r.frames}프레임`],
+        ['프레임 시간', `p95 ${fmt(r.p95_ms)} ms · 최대 ${fmt(r.max_ms)} ms · 50 ms 초과 ${r.slowFrames}회`],
+        ['draw call', String(result.drawCalls)],
+        ['삼각형', result.triangles.toLocaleString('ko-KR')],
+        ['화면', `${result.viewport.join('×')} · 픽셀 비율 ${result.pixelRatio}`],
+        ['켜진 레이어', result.layersOn.join(', ')],
+      ],
+    }, { pin: true });
+  });
+}
 
 // 브라우저 스모크 테스트에서 상태를 확인하기 위한 읽기 전용 핸들
 window.__namdongMap = {
@@ -199,4 +253,7 @@ window.__namdongMap = {
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes },
+  labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
+  credits,
+  perf: null,
 };
