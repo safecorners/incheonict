@@ -25,17 +25,24 @@ export function maskUrl(url) {
   return String(url).replace(KEY_PARAM, '$1***');
 }
 
-// 키 파라미터를 가리고, 환경변수에 든 키 값이 어떤 형태로든 보이면 가린다.
-export function redactSecrets(text, env = process.env) {
-  let out = maskUrl(text);
+// 환경변수 키 값이 파일·URL에 나타날 수 있는 모든 형태 (원문, 디코딩, 인코딩, 폼 인코딩)
+export function secretForms(env = process.env) {
+  const out = [];
   for (const name of SECRET_ENV_NAMES) {
     const raw = env[name]?.trim();
     if (!raw || raw.length < 4) continue;
     let decoded = raw;
     try { decoded = decodeURIComponent(raw); } catch { /* 그대로 */ }
     const forms = new Set([raw, decoded, encodeURIComponent(decoded), new URLSearchParams({ k: decoded }).toString().slice(2)]);
-    for (const f of forms) out = out.split(f).join(`<${name}>`);
+    out.push({ name, forms: [...forms] });
   }
+  return out;
+}
+
+// 키 파라미터를 가리고, 환경변수에 든 키 값이 어떤 형태로든 보이면 가린다.
+export function redactSecrets(text, env = process.env) {
+  let out = maskUrl(text);
+  for (const { name, forms } of secretForms(env)) for (const f of forms) out = out.split(f).join(`<${name}>`);
   return out;
 }
 
@@ -44,6 +51,17 @@ export function containsSecret(text, env = process.env) {
 }
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 오류 응답 본문을 한 줄 요약으로: HTML 태그와 머리말, Overpass의 ODbL 안내 문장을 걷어 낸다.
+export function summarizeBody(text, max = 200) {
+  return String(text)
+    .replace(/<head[\s\S]*?<\/head>/i, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/The data included in this document is from www\.openstreetmap\.org\. The data is made available under ODbL\./g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
 
 // 서버 목록을 차례로 돌며 서버마다 attempts회까지 시도한다.
 // 4xx(429 제외)는 그 서버에서 더 시도해도 같으므로 바로 다음 서버로 넘어간다.
@@ -66,7 +84,7 @@ export async function fetchWithRetry(urls, {
         const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeout_ms), ...init });
         record.status = res.status;
         if (!res.ok) {
-          const snippet = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
+          const snippet = summarizeBody(await res.text().catch(() => ''));
           const err = new Error(`HTTP ${res.status}${snippet ? ` ${snippet}` : ''}`);
           err.status = res.status;
           throw err;
@@ -108,6 +126,11 @@ export async function cachedFetch(rawPath, fetcher) {
 
 function assertNoSecret(text, env, what) {
   if (containsSecret(text, env)) throw new Error(`${what}에 인증키로 보이는 문자열이 있어 쓰지 않았습니다.`);
+}
+
+export async function readManifestEntry(id, { path = join(ROOT, 'maps', 'manifest.json') } = {}) {
+  if (!existsSync(path)) return undefined;
+  return JSON.parse(await readFile(path, 'utf8')).sources.find((s) => s.id === id);
 }
 
 // maps/manifest.json의 sources를 id 기준으로 병합한다.

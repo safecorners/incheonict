@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  readKey, maskUrl, redactSecrets, fetchWithRetry, cachedFetch, writeManifestEntry, appendProcessLog, nowKst,
+  readKey, maskUrl, redactSecrets, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst,
 } from '../scripts/lib/common.mjs';
 
 const tempDir = () => mkdtemp(join(tmpdir(), 'namdong-common-'));
@@ -97,6 +97,15 @@ describe('fetchWithRetry', () => {
     );
   });
 
+  test('HTML 오류 본문은 태그를 지운 요약으로 남긴다', async () => {
+    const html = '<?xml version="1.0"?><!DOCTYPE html><html><body><p><strong>Error</strong>: runtime error: open64</p></body></html>';
+    const fakeFetch = async () => new Response(html, { status: 504 });
+    await assert.rejects(fetchWithRetry(['https://a.test/'], { fetchImpl: fakeFetch, sleep: noSleep, attempts: 1 }), (e) => {
+      assert.match(e.attempts[0].error, /^HTTP 504 Error : runtime error: open64$/);
+      return true;
+    });
+  });
+
   test('4xx(429 제외)는 같은 서버에서 재시도하지 않고 다음 서버로 간다', async () => {
     let aCalls = 0;
     const fakeFetch = async (url) => {
@@ -156,6 +165,15 @@ describe('writeManifestEntry', () => {
     assert.deepEqual(m.sources.map((s) => s.id), ['osm', 'hydrants']);
     assert.equal(m.sources[0].counts.raw, 2);
     assert.equal(m.sources[1].counts.raw, 5);
+  });
+
+  test('readManifestEntry: id로 항목을 읽고, 없으면 undefined', async () => {
+    const dir = await tempDir();
+    const path = join(dir, 'manifest.json');
+    assert.equal(await readManifestEntry('osm', { path }), undefined);
+    await writeManifestEntry({ id: 'osm', counts: { raw: 3 } }, { path, env: {} });
+    assert.equal((await readManifestEntry('osm', { path })).counts.raw, 3);
+    assert.equal(await readManifestEntry('nope', { path }), undefined);
   });
 
   test('키 문자열이 들어 있으면 쓰지 않고 실패한다', async () => {
