@@ -336,6 +336,11 @@ describe('withRegionTitle (템플릿 제목을 지역 제목으로)', () => {
     assert.doesNotMatch(html, /남동구/);
   });
 
+  test('목적격 조사를 지역 제목의 받침에 맞춘다', () => {
+    assert.match(withRegionTitle(template, '인천 내륙'), /인천 내륙을 three\.js로/);
+    assert.match(withRegionTitle(template, '인천 연수구'), /인천 연수구를 three\.js로/);
+  });
+
   test('남동구 빌드는 템플릿 그대로다', () => {
     assert.equal(withRegionTitle(template, '인천 남동구'), template);
   });

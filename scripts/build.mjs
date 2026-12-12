@@ -169,8 +169,21 @@ const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').repla
 
 const TEMPLATE_REGION_TITLE = '인천 남동구';
 
+const HANGUL_FIRST = 0xac00;
+const HANGUL_LAST = 0xd7a3;
+const JONGSEONG_COUNT = 28;
+
+function endsWithBatchim(word) {
+  const code = word.at(-1)?.charCodeAt(0) ?? 0;
+  return code >= HANGUL_FIRST && code <= HANGUL_LAST && (code - HANGUL_FIRST) % JONGSEONG_COUNT !== 0;
+}
+
+const objectParticle = (word) => (endsWithBatchim(word) ? '을' : '를');
+
 export function withRegionTitle(template, title) {
-  return template.replaceAll(TEMPLATE_REGION_TITLE, title);
+  return template
+    .replaceAll(`${TEMPLATE_REGION_TITLE}${objectParticle(TEMPLATE_REGION_TITLE)}`, `${title}${objectParticle(title)}`)
+    .replaceAll(TEMPLATE_REGION_TITLE, title);
 }
 
 export function assembleHtml(template, { boot, app, blocks, build = null }) {
