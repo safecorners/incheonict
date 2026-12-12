@@ -157,8 +157,9 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.deepEqual(parseFlags(toFlags(defaultState(TECHNIQUES), TECHNIQUES), TECHNIQUES).state, defaultState(TECHNIQUES));
   });
 
-  test('건물 형상(mesh)에 naive와 merge가 있다 (출발점과 V1 방식)', () => {
+  test('건물 형상(mesh)은 naive·merge·chunk이고 기본은 chunk다', () => {
     const mesh = TECHNIQUES.find((t) => t.id === 'mesh');
-    assert.ok(['naive', 'merge'].every((v) => mesh.choices.some((c) => c.value === v)));
+    assert.deepEqual(mesh.choices.map((c) => c.value), ['naive', 'merge', 'chunk']);
+    assert.equal(mesh.default, 'chunk');
   });
 });

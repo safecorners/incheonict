@@ -4,11 +4,13 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
-import { DATA_BLOCK_ORDER, feedSignal } from './verify.mjs';
+import { DATA_BLOCK_ORDER, BUILDING_CHUNK_BLOCKS, blockKind, feedSignal } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
 import { osmRecordFor } from './process/osm.mjs';
+import { chunkBuildings, chunkBlockId, DEFAULT_CHUNK_M } from './lib/building-chunks.mjs';
+import { toLocal } from '../src/geo/project.js';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+((?:async\s+)?function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -104,7 +106,13 @@ const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && 
 
 const withoutExcludedGeometry = ({ exclude, ...boundary }) => boundary;
 
-export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {}) {
+function buildingBlocks(buildings, meta, { origin, focus, chunk_m }) {
+  const chunks = chunkBuildings(buildings, { origin, size_m: chunk_m, focus: focus ? toLocal(focus, origin) : [0, 0] });
+  const index = { meta, chunk_m, chunks: chunks.map((c, i) => ({ id: chunkBlockId(i), col: c.col, row: c.row, count: c.buildings.length })) };
+  return { index, chunks: chunks.map((c, i) => [chunkBlockId(i), encodeBuildings(c.buildings, origin)]) };
+}
+
+export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_m = DEFAULT_CHUNK_M } = {}) {
   const steps = ['1. 인코딩 압축'];
   let win = d.window;
   const { origin } = win;
@@ -135,6 +143,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {})
     steps.push(`3. 데이터 창 축소: ${region?.title ?? '경계'} + ${buffer_m} m (건물 ${before.buildings}→${buildings.length}, 도로 ${before.roads}→${roads.length}, 소방용수 ${before.hydrants}→${hydrants.length})`);
   }
   bMeta.count = buildings.length;
+  const building = buildingBlocks(buildings, bMeta, { origin, focus: win.focus?.center, chunk_m });
 
   const byId = {
     'data-window': win,
@@ -145,9 +154,12 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {})
     'data-hydrants': { ...d.hydrants, hydrants },
     'data-schoolzones': { ...d.schoolzones, zones },
     'data-stations': { ...d.stations, stations },
-    'data-buildings': { meta: bMeta, ...encodeBuildings(buildings, origin) },
+    'data-buildings-index': building.index,
   };
-  const blocks = DATA_BLOCK_ORDER.filter((id) => byId[id] !== undefined).map((id) => [id, byId[id]]);
+  const blocks = DATA_BLOCK_ORDER.flatMap((id) => {
+    if (id === BUILDING_CHUNK_BLOCKS) return building.chunks;
+    return byId[id] === undefined ? [] : [[id, byId[id]]];
+  });
   return { blocks, report: { steps } };
 }
 
@@ -217,7 +229,8 @@ export function parseBuildArgs(args) {
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--min-area') opts.minArea_m2 = Number(rest[++i]);
     else if (rest[i] === '--buffer') opts.buffer_m = Number(rest[++i]);
-    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>)`);
+    else if (rest[i] === '--chunk') opts.chunk_m = Number(rest[++i]);
+    else throw new Error(`알 수 없는 옵션: ${rest[i]} (가능: --region <지역>, --min-area <m²>, --buffer <m>, --chunk <m>)`);
   }
   return opts;
 }
@@ -247,12 +260,14 @@ async function build(args) {
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, html);
 
-  const sizes = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));
+  const sizes = {};
+  blocks.forEach(([id], i) => { sizes[blockKind(id)] = (sizes[blockKind(id)] ?? 0) + Buffer.byteLength(scripts[i]); });
   sizes['app-js'] = Buffer.byteLength(app);
   sizes.bootstrap = Buffer.byteLength(boot);
   sizes['html-shell'] = Buffer.byteLength(html) - Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`✓ ${relative(ROOT, outPath)} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB) · 소스 ${build.commit.slice(0, 7)}${build.dirty ? ' + 커밋 안 한 변경' : ''}`);
   console.log(`축소 단계: ${report.steps.join(' → ')}`);
+  console.log(`건물 조각: ${opts.chunk_m ?? DEFAULT_CHUNK_M} m 격자, ${blocks.filter(([id]) => blockKind(id) === BUILDING_CHUNK_BLOCKS).length}개 블록`);
   if (broken.length) console.log(`원본에서 깨진 글자 «(글자 깨짐)» 표시: ${broken.map(([id, n]) => `${id} ${n}곳`).join(', ')}`);
   for (const line of layerByteLines(sizes)) console.log(line);
 }

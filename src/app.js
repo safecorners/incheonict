@@ -8,15 +8,16 @@ import { cameraOffset, fitDistance } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
-import { createBuildingLayer } from './layers/buildings.js';
+import { createBuildingLayer, triangulate } from './layers/buildings.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
-import { decodeRoads } from './data/decode.js';
-import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes } from './perf.js';
+import { decodeRoads, decodeBuildingAttributes } from './data/decode.js';
+import { prepareChunk } from './data/building-chunk.js';
+import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest } from './perf.js';
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
@@ -141,7 +142,12 @@ const data = {
   schoolzones: await readData('data-schoolzones'),
   stations: await readData('data-stations'),
 };
-const buildingsPayload = await readData('data-buildings');
+const buildingIndex = await readData('data-buildings-index');
+const chunkPayloads = [];
+for (const { id } of buildingIndex.chunks) chunkPayloads.push(await readData(id));
+const preparedChunks = chunkPayloads.map((payload) => prepareChunk(payload, triangulate));
+const attributeDecoders = new Array(chunkPayloads.length).fill(null);
+const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(chunkPayloads[k]));
 
 const base = createBaseLayers(data);
 scene.add(base.group);
@@ -151,7 +157,7 @@ const layers = [
   createHydrantLayer(data.hydrants),
   createStationLayer(data.stations),
   createSchoolzoneLayer(data.schoolzones),
-  await createBuildingLayer(buildingsPayload, { mesh: techniques.mesh }),
+  await createBuildingLayer(preparedChunks, { mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count }),
 ];
 const buildingLayer = layers.find((l) => l.id === 'buildings');
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
@@ -178,7 +184,7 @@ function showSelection(hitInfo) {
     halo.position.set(c.at[0], 0.05, c.at[1]);
     halo.scale.setScalar(c.radius_m);
   }
-  buildingLayer.highlight(c && c.buildingIndex !== undefined ? c.buildingIndex : null);
+  buildingLayer.highlight(c?.building ?? null);
 }
 
 function select(hitInfo, pin) {
@@ -272,10 +278,18 @@ await afterNextRender();
 perfMark('ready');
 const heapAtReady = performance.memory?.usedJSHeapSize ?? null;
 
-if (window.location.hash === '#perf') {
+function moveCameraToDistance(distance_m) {
+  const offset = camera.position.clone().sub(controls.target).setLength(distance_m);
+  camera.position.copy(controls.target).add(offset);
+  controls.update();
+}
+
+const perfRun = perfRequest(window.location.hash);
+if (perfRun) {
   for (const box of document.querySelectorAll('#layers input[type=checkbox]')) {
     if (!box.checked) box.click();
   }
+  if (perfRun.view === 'near') moveCameraToDistance(perfRun.distance_m);
   card.show({ kind: '성능 측정 (#perf)', title: '측정 중… (10초 자동 회전)', rows: [] }, { pin: true });
   runPerf({ controls }).then(({ rotation: r, idleFrame_ms }) => {
     const info = renderer.info.render;
@@ -303,6 +317,7 @@ if (window.location.hash === '#perf') {
       layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),
       labels: labels.placed().length,
       techniques: { ...techniques },
+      view: perfRun,
       buildings: { mode: buildingLayer.mode, built: buildingLayer.built.built, total: buildingLayer.built.total, cutoff: buildingLayer.built.cutoff },
     };
     window.__incheonMap.perf = result;

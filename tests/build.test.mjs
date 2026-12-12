@@ -89,14 +89,17 @@ const PROCESSED = () => ({
   buildings: { meta: { count: 3 }, buildings: [building(126.71, 37.41, 120), building(126.72, 37.42, 12), building(126.685, 37.385, 300)] },
 });
 
+const buildingIndex = (blocks) => blocks.find(([id]) => id === 'data-buildings-index')[1];
+const buildingChunks = (blocks) => blocks.filter(([id]) => /^data-buildings-\d+$/.test(id)).map(([, value]) => value);
+const decodedBuildingCount = (blocks) => buildingChunks(blocks).reduce((sum, p) => sum + decodeBuildings(p).count, 0);
+
 describe('prepareData (인라인 데이터 준비)', () => {
   test('건물과 도로·노드를 압축 형식으로 바꾸고 나머지는 그대로 둔다', () => {
     const { blocks, report } = prepareData(PROCESSED());
     const ids = blocks.map(([id]) => id);
-    assert.ok(ids.includes('data-buildings') && ids.includes('data-roads') && !ids.includes('data-nodes'));
-    const b = blocks.find(([id]) => id === 'data-buildings')[1];
-    assert.equal(decodeBuildings(b).count, 3);
-    assert.equal(b.meta.count, 3);
+    assert.ok(ids.includes('data-buildings-index') && ids.includes('data-roads') && !ids.includes('data-nodes'));
+    assert.equal(decodedBuildingCount(blocks), 3);
+    assert.equal(buildingIndex(blocks).meta.count, 3);
     const r = blocks.find(([id]) => id === 'data-roads')[1];
     assert.equal(decodeRoads(r).roads.length, 2);
     assert.deepEqual(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 2);
@@ -114,7 +117,7 @@ describe('prepareData (인라인 데이터 준비)', () => {
 
   test('건물·도로 압축의 투영 원점은 data-window의 origin이다', () => {
     const { blocks } = prepareData(PROCESSED());
-    assert.deepEqual(blocks.find(([id]) => id === 'data-buildings')[1].origin, [126.70, 37.40]);
+    for (const chunk of buildingChunks(blocks)) assert.deepEqual(chunk.origin, [126.70, 37.40]);
     assert.deepEqual(blocks.find(([id]) => id === 'data-roads')[1].origin, [126.70, 37.40]);
     assert.deepEqual(blocks.find(([id]) => id === 'data-window')[1].origin, { lon: 126.70, lat: 37.40 });
   });
@@ -127,10 +130,9 @@ describe('prepareData (인라인 데이터 준비)', () => {
 
   test('--min-area: 바닥면적 미만 건물을 빼고 뺀 수를 알린다', () => {
     const { blocks, report } = prepareData(PROCESSED(), { minArea_m2: 20 });
-    const b = blocks.find(([id]) => id === 'data-buildings')[1];
-    assert.equal(b.count, 2);
-    assert.equal(b.meta.count, 2);
-    assert.equal(b.meta.droppedSmall, 1);
+    assert.equal(decodedBuildingCount(blocks), 2);
+    assert.equal(buildingIndex(blocks).meta.count, 2);
+    assert.equal(buildingIndex(blocks).meta.droppedSmall, 1);
     assert.equal(report.steps[1], '2. 20 m² 미만 건물 제외 (1건)');
   });
 
@@ -140,9 +142,27 @@ describe('prepareData (인라인 데이터 준비)', () => {
     assert.equal(win.buffer_m, 500);
     assert.ok(win.bbox[0] > 126.69 && win.bbox[0] < 126.70);
     assert.equal(blocks.find(([id]) => id === 'data-hydrants')[1].hydrants.length, 1);
-    assert.equal(decodeBuildings(blocks.find(([id]) => id === 'data-buildings')[1]).count, 2);
+    assert.equal(decodedBuildingCount(blocks), 2);
     assert.equal(decodeRoads(blocks.find(([id]) => id === 'data-roads')[1]).roads.length, 1);
     assert.match(report.steps.at(-1), /^3\. 데이터 창 축소/);
+  });
+
+  test('건물은 조각마다 블록 하나이고, 색인 블록이 조각 순서·칸·건수를 먼저 알린다', () => {
+    const { blocks } = prepareData(PROCESSED(), { chunk_m: 1000 });
+    const index = buildingIndex(blocks);
+    const chunkIds = blocks.map(([id]) => id).filter((id) => /^data-buildings-\d+$/.test(id));
+    assert.equal(index.chunk_m, 1000);
+    assert.deepEqual(index.chunks.map((c) => c.id), chunkIds);
+    assert.deepEqual(chunkIds, ['data-buildings-0', 'data-buildings-1', 'data-buildings-2']);
+    assert.deepEqual(index.chunks.map((c) => c.count), buildingChunks(blocks).map((p) => p.count));
+    for (const c of index.chunks) assert.ok(Number.isInteger(c.col) && Number.isInteger(c.row));
+  });
+
+  test('조각은 첫 화면 초점에서 가까운 것부터 놓는다', () => {
+    const d = PROCESSED();
+    d.window.focus = { center: [126.685, 37.385] };
+    const first = buildingChunks(prepareData(d, { chunk_m: 1000 }).blocks)[0];
+    assert.equal(decodeBuildings(first).attributes(0).area_m2, 300);
   });
 
   test('--buffer 기록은 지역 제목을 쓴다', () => {
@@ -186,6 +206,10 @@ describe('parseBuildArgs', () => {
     assert.deepEqual(parseBuildArgs(['--region', 'namdong', '--min-area', '20']), { region: 'namdong', minArea_m2: 20 });
   });
 
+  test('--chunk로 건물 조각 크기(m)를 받는다', () => {
+    assert.equal(parseBuildArgs(['--chunk', '500']).chunk_m, 500);
+  });
+
   test('--region이 없으면 기본 지역', () => {
     assert.equal(parseBuildArgs([]).region, 'incheon');
   });
@@ -197,7 +221,7 @@ describe('parseBuildArgs', () => {
 
 import vm from 'node:vm';
 import { assembleHtml, bootScript } from '../scripts/build.mjs';
-import { verifyHtml, DATA_BLOCK_ORDER } from '../scripts/verify.mjs';
+import { verifyHtml, DATA_BLOCK_ORDER, blockKind } from '../scripts/verify.mjs';
 
 describe('스트리밍 HTML 조립', () => {
   const TEMPLATE = '<!DOCTYPE html><html><head><title>t</title>\n<!-- @BOOT -->\n</head><body><div id="map"></div>\n<!-- @APP -->\n<!-- @DATA -->\n</body></html>';
@@ -208,7 +232,19 @@ describe('스트리밍 HTML 조립', () => {
   test('prepareData는 블록을 가벼운 순서(DATA_BLOCK_ORDER)로 준다', () => {
     const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
     const d = { ...PROCESSED(), manifest };
-    assert.deepEqual(prepareData(d, { region: { id: 'namdong' } }).blocks.map(([id]) => id), DATA_BLOCK_ORDER);
+    const kinds = prepareData(d, { region: { id: 'namdong' } }).blocks.map(([id]) => blockKind(id));
+    assert.deepEqual([...new Set(kinds)], DATA_BLOCK_ORDER);
+  });
+
+  test('건물 조각 블록은 색인 블록 뒤에 오면 verify를 통과하고, 앞에 오면 순서 오류다', () => {
+    const withChunks = (order) => assembleHtml(TEMPLATE, { boot: '', app: '', blocks: order.map((id) => [id, jsonScript(id, {})]) });
+    assert.deepEqual(verifyHtml(withChunks(['data-window', 'data-buildings-index', 'data-buildings-0', 'data-buildings-1']), { env: {} }).problems, []);
+    assert.match(verifyHtml(withChunks(['data-window', 'data-buildings-0', 'data-buildings-index']), { env: {} }).problems.join('\n'), /순서/);
+  });
+
+  test('조각 번호가 숫자가 아닌 건물 블록은 모르는 블록이다', () => {
+    const h = assembleHtml(TEMPLATE, { boot: '', app: '', blocks: [['data-buildings-x', jsonScript('data-buildings-x', {})]] });
+    assert.match(verifyHtml(h, { env: {} }).problems.join('\n'), /알 수 없는 데이터 블록: data-buildings-x/);
   });
 
   test('블록마다 바로 뒤에 도착 신호가 붙고 verify를 통과한다', () => {

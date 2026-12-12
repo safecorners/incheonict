@@ -6,7 +6,8 @@ export const TECHNIQUES = [
     choices: [
       { value: 'naive', label: '건물마다 메시' },
       { value: 'merge', label: '전체 병합' },
+      { value: 'chunk', label: '조각 병합 + 컬링' },
     ],
-    default: 'merge',
+    default: 'chunk',
   },
 ];

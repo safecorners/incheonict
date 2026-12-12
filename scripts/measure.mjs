@@ -22,7 +22,7 @@ export const DPR = 2;
 
 export function parseMeasureArgs(args) {
   const { region, rest } = parseRegionArgs(args);
-  const o = { region, url: null, throttle: 'none', vsync: 'on', repeat: 1, flags: '', chrome: DEFAULT_CHROME, out: join(ROOT, 'docs', 'perf', 'results.jsonl'), timeout_s: 180 };
+  const o = { region, url: null, throttle: 'none', vsync: 'on', repeat: 1, flags: '', view: 'fit', chrome: DEFAULT_CHROME, out: join(ROOT, 'docs', 'perf', 'results.jsonl'), timeout_s: 180 };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     const v = () => rest[++i];
@@ -31,6 +31,7 @@ export function parseMeasureArgs(args) {
     else if (a === '--vsync') o.vsync = v();
     else if (a === '--repeat') o.repeat = Number(v());
     else if (a === '--flags') o.flags = v() ?? '';
+    else if (a === '--view') o.view = v();
     else if (a === '--chrome') o.chrome = v();
     else if (a === '--out') o.out = v();
     else if (a === '--timeout') o.timeout_s = Number(v());
@@ -38,6 +39,7 @@ export function parseMeasureArgs(args) {
   }
   if (o.throttle !== 'none' && !THROTTLE[o.throttle]) throw new Error(`--throttle은 none 또는 ${Object.keys(THROTTLE).join(', ')}입니다: ${o.throttle}`);
   if (!['on', 'off'].includes(o.vsync)) throw new Error(`--vsync는 on 또는 off입니다: ${o.vsync}`);
+  if (!['fit', 'near'].includes(o.view)) throw new Error(`--view는 fit 또는 near입니다: ${o.view}`);
   if (!Number.isInteger(o.repeat) || o.repeat < 1) throw new Error(`--repeat은 1 이상의 정수입니다: ${o.repeat}`);
   return o;
 }
@@ -66,11 +68,11 @@ export function conditionOf(url, throttle, vsync) {
 
 const flagList = (flags) => (flags ? flags.split(',').map((s) => s.trim()).filter(Boolean) : []);
 
-export function perfUrl(url, flags) {
+export function perfUrl(url, flags, view = 'fit') {
   const [base] = url.split('#');
   const list = flagList(flags);
   const query = list.length ? `${base.includes('?') ? '&' : '?'}${list.join('&')}` : '';
-  return `${base}${query}#perf`;
+  return `${base}${query}#perf${view === 'near' ? ':near' : ''}`;
 }
 
 export function resultLine({ perf, url, condition, build, flags, run, env, consoleErrors, at }) {
@@ -80,6 +82,7 @@ export function resultLine({ perf, url, condition, build, flags, run, env, conso
     build,
     techniques: perf.techniques ?? null,
     flags: flagList(flags),
+    view: perf.view ?? null,
     condition,
     env: { ...env, webglRenderer: perf.webgl?.renderer ?? null, webglVendor: perf.webgl?.vendor ?? null, display: perf.display ?? null },
     run,
@@ -132,7 +135,7 @@ async function measureOnce(o, url, run) {
       await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: t.latency_ms, downloadThroughput: t.download_Bps, uploadThroughput: t.upload_Bps });
     }
     await cdp.send('Page.bringToFront');
-    await cdp.send('Page.navigate', { url: perfUrl(url, o.flags) });
+    await cdp.send('Page.navigate', { url: perfUrl(url, o.flags, o.view) });
 
     const deadline = Date.now() + o.timeout_s * 1000;
     let perf = null;

@@ -252,13 +252,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 건물을 격자 조각으로 나눠 조각마다 병합 지오메트리를 만든다. 빌드도 건물 블록을 조각 단위로 나눠 HTML에 넣는다. 조각별 bounding sphere로 시야 밖 조각을 그리지 않는다. 피킹 대응 표도 조각 단위로 바꾼다.
 
 **Acceptance criteria:**
-- [ ] 조각 나누기가 모든 건물을 정확히 한 번씩 담는다(테스트).
-- [ ] 확대한 시점에서 그리는 삼각형 수가 `chunk=off`보다 줄어든다(`renderer.info`).
+- [x] 조각 나누기가 모든 건물을 정확히 한 번씩 담는다(테스트).
+- [x] 확대한 시점에서 그리는 삼각형 수가 `merge`보다 줄어든다(`renderer.info`, 3 km 시점 1,756,337 vs 5,243,973).
 - [ ] (M3) 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] (M3) `node scripts/measure.mjs --flags merge` vs 기본, vsync 해제
+- [x] `node --test tests/`
+- [ ] (M3) `node scripts/measure.mjs --flags merge` vs 기본, vsync 해제, 첫 화면과 `--view near` 각각
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/techniques/chunk.js`, `src/layers/building-mesh.js`, `scripts/build.mjs`, `src/geo/codec.js`, `tests/chunk.test.mjs`

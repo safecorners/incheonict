@@ -20,7 +20,7 @@ function decodeCoords(b64, quantum_m) {
   return out;
 }
 
-export function decodeBuildings(p) {
+export function decodeBuildingGeometry(p) {
   const { count } = p;
   const xz = decodeCoords(p.coords, p.quantum_m);
   const shape = decodeInts(p.shape);
@@ -52,16 +52,6 @@ export function decodeBuildings(p) {
   if (v * 2 !== xz.length) throw new Error(`건물 좌표 수(${xz.length / 2})가 링 구조(${v})와 맞지 않습니다`);
 
   const height = decodeInts(p.height_cm);
-  const floors = decodeInts(p.floors);
-  const area = decodeInts(p.area_cm2);
-  const heightSource = decodeDict(p.heightSource);
-  const use = decodeDict(p.use);
-  const name = decodeDict(p.name);
-  const addrPrefix = decodeDict(p.addrPrefix);
-  const addrTail = p.addrTail.split(TEXT_SEP);
-  const pnuHead = decodeDict(p.pnuHead);
-  const pnuTail = decodeInts(p.pnuTail);
-
   const heights = new Float32Array(count);
   for (let i = 0; i < count; i++) heights[i] = height[i] / 100;
 
@@ -81,20 +71,38 @@ export function decodeBuildings(p) {
       }
       return out;
     },
-    attributes(i) {
-      const a = { height_m: height[i] / 100, heightSource: heightSource(i) };
-      if (floors[i]) a.floors = floors[i];
-      const u = use(i);
-      if (u) a.use = u;
-      const prefix = addrPrefix(i);
-      if (prefix) a.address = `${prefix} ${addrTail[i]}`;
-      const n = name(i);
-      if (n) a.name = n;
-      a.area_m2 = area[i] / 100;
-      a.pnu = pnuHead(i) + String(pnuTail[i]).padStart(8, '0');
-      return a;
-    },
   };
+}
+
+export function decodeBuildingAttributes(p) {
+  const height = decodeInts(p.height_cm);
+  const floors = decodeInts(p.floors);
+  const area = decodeInts(p.area_cm2);
+  const heightSource = decodeDict(p.heightSource);
+  const use = decodeDict(p.use);
+  const name = decodeDict(p.name);
+  const addrPrefix = decodeDict(p.addrPrefix);
+  const addrTail = p.addrTail.split(TEXT_SEP);
+  const pnuHead = decodeDict(p.pnuHead);
+  const pnuTail = decodeInts(p.pnuTail);
+
+  return function attributes(i) {
+    const a = { height_m: height[i] / 100, heightSource: heightSource(i) };
+    if (floors[i]) a.floors = floors[i];
+    const u = use(i);
+    if (u) a.use = u;
+    const prefix = addrPrefix(i);
+    if (prefix) a.address = `${prefix} ${addrTail[i]}`;
+    const n = name(i);
+    if (n) a.name = n;
+    a.area_m2 = area[i] / 100;
+    a.pnu = pnuHead(i) + String(pnuTail[i]).padStart(8, '0');
+    return a;
+  };
+}
+
+export function decodeBuildings(p) {
+  return { ...decodeBuildingGeometry(p), attributes: decodeBuildingAttributes(p) };
 }
 
 export function decodeRoads(p) {

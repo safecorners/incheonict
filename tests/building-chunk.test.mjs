@@ -1,0 +1,80 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { prepareChunk, mergeChunks } from '../src/data/building-chunk.js';
+import { encodeBuildings } from '../src/geo/codec.js';
+import { decodeBuildings } from '../src/data/decode.js';
+import { buildExtrusion, rayBoxSpan, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+
+const ORIGIN = { lon: 126.70, lat: 37.40 };
+const fan = (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]);
+const square = (lon, lat, d = 0.0001) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
+const building = (lon, lat, height_m) => ({ id: `b${lon}`, ring: square(lon, lat), height_m, heightSource: 'height', area_m2: 100, pnu: '2820010300101230001' });
+const payload = () => JSON.parse(JSON.stringify(encodeBuildings([building(126.7001, 37.4001, 12), building(126.7010, 37.4003, 30.5)], ORIGIN)));
+
+describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
+  const p = payload();
+  const chunk = prepareChunk(p, fan);
+  const reference = buildExtrusion(decodeBuildings(p), fan);
+
+  test('위치·삼각형·건물별 첫 삼각형이 decodeBuildings + buildExtrusion과 같다', () => {
+    assert.equal(chunk.count, 2);
+    assert.deepEqual([...chunk.positions], [...reference.positions]);
+    assert.deepEqual([...chunk.indices], [...reference.indices]);
+    assert.deepEqual([...chunk.triStart], [...reference.triStart]);
+    assert.equal(chunk.triangleCount, reference.triangleCount);
+  });
+
+  test('정점이 65,536개 미만이면 16비트 인덱스다 (GPU 인덱스 버퍼 절반)', () => {
+    assert.ok(chunk.indices instanceof Uint16Array);
+  });
+
+  test('색은 벽 아래·위 명암을 RGB로 편 것이다', () => {
+    assert.equal(chunk.colors.length, chunk.positions.length);
+    assert.deepEqual([...chunk.colors.subarray(0, 6)], [WALL_BASE_SHADE, WALL_BASE_SHADE, WALL_BASE_SHADE, 255, 255, 255]);
+  });
+
+  test('건물마다 바닥 bbox(x0, z0, x1, z1)와 높이를 담는다', () => {
+    assert.equal(chunk.bounds.length, 8);
+    assert.deepEqual([...chunk.heights], [12, 30.5]);
+    for (let i = 0; i < 2; i++) {
+      const [x0, z0, x1, z1] = chunk.bounds.subarray(4 * i, 4 * i + 4);
+      assert.ok(x1 - x0 > 8 && x1 - x0 < 9.5 && z1 - z0 > 10 && z1 - z0 < 12, `건물 ${i}`);
+    }
+  });
+
+  test('조각 전체 상자(box)는 모든 정점을 담는다 (시야 밖 컬링에 쓴다)', () => {
+    const [minX, minY, minZ, maxX, maxY, maxZ] = chunk.box;
+    assert.equal(minY, 0);
+    assert.equal(maxY, 30.5);
+    for (let k = 0; k < chunk.positions.length; k += 3) {
+      const [x, y, z] = chunk.positions.subarray(k, k + 3);
+      assert.ok(x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ);
+    }
+  });
+});
+
+describe('mergeChunks (merge: 모든 조각을 메시 하나로)', () => {
+  const a = prepareChunk(payload(), fan);
+  const b = prepareChunk(JSON.parse(JSON.stringify(encodeBuildings([building(126.7100, 37.4100, 7)], ORIGIN))), fan);
+  const merged = mergeChunks([a, b]);
+
+  test('위치·색은 조각 순서대로 이어 붙인다', () => {
+    assert.deepEqual([...merged.positions], [...a.positions, ...b.positions]);
+    assert.deepEqual([...merged.colors], [...a.colors, ...b.colors]);
+  });
+
+  test('뒤 조각 인덱스는 앞 조각 정점 수만큼 밀린다 (32비트)', () => {
+    assert.ok(merged.indices instanceof Uint32Array);
+    const offset = a.positions.length / 3;
+    assert.deepEqual([...merged.indices], [...a.indices, ...[...b.indices].map((i) => i + offset)]);
+    assert.equal(merged.triangleCount, a.triangleCount + b.triangleCount);
+  });
+});
+
+describe('rayBoxSpan (광선 × 상자)', () => {
+  test('상자를 지나면 들어가고 나오는 거리를, 비껴가면 null을 준다', () => {
+    assert.deepEqual(rayBoxSpan([0, 5, 0], [1, 0, 0], [10, 0, -1], [20, 10, 1]), [10, 20]);
+    assert.equal(rayBoxSpan([0, 50, 0], [1, 0, 0], [10, 0, -1], [20, 10, 1]), null);
+  });
+});

@@ -83,12 +83,13 @@ const UINT16_LIMIT = 65536;
 
 export const indexArrayFor = (vertexCount, length) => (vertexCount < UINT16_LIMIT ? new Uint16Array(length) : new Uint32Array(length));
 
-export function buildingSlice(g, d, i) {
-  const { ringVert, polyRing, buildingPoly } = d;
-  const first = 2 * ringVert[polyRing[buildingPoly[i]]];
-  const count = 2 * ringVert[polyRing[buildingPoly[i + 1]]] - first;
+export function buildingSlice(g, i) {
   const from = 3 * g.triStart[i];
   const to = 3 * g.triStart[i + 1];
+  let first = Infinity;
+  let last = -Infinity;
+  for (let k = from; k < to; k++) { first = Math.min(first, g.indices[k]); last = Math.max(last, g.indices[k]); }
+  const count = last - first + 1;
   const indices = indexArrayFor(count, to - from);
   for (let k = from; k < to; k++) indices[k - from] = g.indices[k] - first;
   return { first, count, indices };
@@ -122,7 +123,7 @@ function rayTriangle(o, d, P, ia, ib, ic) {
   return t > 1e-9 ? t : -1;
 }
 
-function slab(o, d, min, max) {
+export function rayBoxSpan(o, d, min, max) {
   let t0 = 0;
   let t1 = Infinity;
   for (let a = 0; a < 3; a++) {
@@ -140,18 +141,31 @@ function slab(o, d, min, max) {
   return [t0, t1];
 }
 
-export function createBuildingPicker(g, d, { cell_m = 64 } = {}) {
+export function shadeColors(shade) {
+  const colors = new Uint8Array(shade.length * 3);
+  for (let i = 0; i < shade.length; i++) colors.fill(shade[i], 3 * i, 3 * i + 3);
+  return colors;
+}
+
+export function buildingBounds(d) {
   const { count, xz, heights, ringVert, polyRing, buildingPoly } = d;
-  const bbox = new Float64Array(count * 4);
-  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, maxH = 0;
+  const bounds = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let k = ringVert[polyRing[buildingPoly[i]]]; k < ringVert[polyRing[buildingPoly[i + 1]]]; k++) {
       const x = xz[2 * k], z = xz[2 * k + 1];
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
     }
-    bbox.set([x0, z0, x1, z1], 4 * i);
-    minX = Math.min(minX, x0); minZ = Math.min(minZ, z0); maxX = Math.max(maxX, x1); maxZ = Math.max(maxZ, z1);
+    bounds.set([x0, z0, x1, z1], 4 * i);
+  }
+  return { count, bounds, heights };
+}
+
+export function createBuildingPicker(g, { cell_m = 64 } = {}) {
+  const { count, bounds: bbox, heights } = g;
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, maxH = 0;
+  for (let i = 0; i < count; i++) {
+    minX = Math.min(minX, bbox[4 * i]); minZ = Math.min(minZ, bbox[4 * i + 1]); maxX = Math.max(maxX, bbox[4 * i + 2]); maxZ = Math.max(maxZ, bbox[4 * i + 3]);
     maxH = Math.max(maxH, heights[i]);
   }
   const cols = Math.max(1, Math.ceil((maxX - minX) / cell_m) || 1);
@@ -172,7 +186,7 @@ export function createBuildingPicker(g, d, { cell_m = 64 } = {}) {
   let epoch = 0;
 
   function raycast(o, dir, far = Infinity) {
-    const span = slab(o, dir, [minX, 0, minZ], [maxX, maxH, maxZ]);
+    const span = rayBoxSpan(o, dir, [minX, 0, minZ], [maxX, maxH, maxZ]);
     if (!span) return null;
     const [tIn, tOut] = span;
     epoch++;
@@ -198,7 +212,7 @@ export function createBuildingPicker(g, d, { cell_m = 64 } = {}) {
         const b = cellItems[k];
         if (stamp[b] === epoch) continue;
         stamp[b] = epoch;
-        const box = slab(o, dir, [bbox[4 * b], 0, bbox[4 * b + 1]], [bbox[4 * b + 2], heights[b], bbox[4 * b + 3]]);
+        const box = rayBoxSpan(o, dir, [bbox[4 * b], 0, bbox[4 * b + 1]], [bbox[4 * b + 2], heights[b], bbox[4 * b + 3]]);
         if (!box || box[0] > best) continue;
         for (let f = g.triStart[b]; f < g.triStart[b + 1]; f++) {
           const t = rayTriangle(o, dir, g.positions, g.indices[3 * f], g.indices[3 * f + 1], g.indices[3 * f + 2]);

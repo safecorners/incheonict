@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
 
 function decoded(buildings) {
   const xz = [];
@@ -85,7 +85,7 @@ describe('buildingAtTriangle', () => {
 describe('createBuildingPicker (격자 + 광선 DDA)', () => {
   const d = decoded([{ polys: [[square(0, 0, 10)]], h: 20 }, { polys: [[square(30, 0, 10)]], h: 5 }, { polys: [[square(500, 500, 10)]], h: 50 }]);
   const g = buildExtrusion(d, fan);
-  const picker = createBuildingPicker(g, d, { cell_m: 16 });
+  const picker = createBuildingPicker({ ...g, ...buildingBounds(d) }, { cell_m: 16 });
 
   test('위에서 아래로 쏘면 그 건물 지붕에 맞는다', () => {
     const hit = picker.raycast([35, 100, 5], [0, -1, 0]);
@@ -141,7 +141,7 @@ describe('buildingSlice (naive: 건물 하나의 정점·삼각형)', () => {
     { polys: [[square(300, 0, 8)]], h: 6 },
   ]);
   const g = buildExtrusion(d, fan);
-  const slices = Array.from({ length: d.count }, (_, i) => buildingSlice(g, d, i));
+  const slices = Array.from({ length: d.count }, (_, i) => buildingSlice(g, i));
 
   test('건물마다 자기 정점 범위(바닥·지붕 쌍)를 준다', () => {
     assert.deepEqual(slices.map((s) => [s.first, s.count]), [[0, 8], [8, 16], [24, 8]]);

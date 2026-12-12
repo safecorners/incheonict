@@ -4,6 +4,14 @@ import assert from 'node:assert/strict';
 import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, resultLine, perfUrl } from '../scripts/measure.mjs';
 import { createCdpClient } from '../scripts/lib/cdp.mjs';
 
+describe('parseMeasureArgs --view', () => {
+  test('기본은 첫 화면(fit), near를 받고 그 밖은 거부한다', () => {
+    assert.equal(parseMeasureArgs([]).view, 'fit');
+    assert.equal(parseMeasureArgs(['--view', 'near']).view, 'near');
+    assert.throws(() => parseMeasureArgs(['--view', 'far']), /--view는 fit 또는 near/);
+  });
+});
+
 describe('parseMeasureArgs', () => {
   test('기본값: 1회, 스로틀 없음, vsync 켬, results.jsonl', () => {
     const o = parseMeasureArgs([]);
@@ -104,6 +112,12 @@ describe('resultLine', () => {
     assert.equal(line.build.commit, 'abc123');
   });
 
+  test('앱이 실제로 잰 시점(view)을 남기고, 예전 빌드는 null이다', () => {
+    const near = resultLine({ perf: { ...perf, view: { view: 'near', distance_m: 2000 } }, url: 'file:///x.html', condition: null, build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: '' });
+    assert.deepEqual(near.view, { view: 'near', distance_m: 2000 });
+    assert.equal(line.view, null);
+  });
+
   test('켜진 기법은 앱이 실제로 쓴 상태이고, 넘긴 플래그는 따로 남긴다', () => {
     assert.deepEqual(line.techniques, { mesh: 'merge' });
     assert.deepEqual(line.flags, ['naive', 'worker=off']);
@@ -135,6 +149,11 @@ describe('perfUrl (측정할 주소)', () => {
 
   test('이미 쿼리가 있으면 이어 붙인다', () => {
     assert.equal(perfUrl('http://localhost:8768/?a', 'naive'), 'http://localhost:8768/?a&naive#perf');
+  });
+
+  test('가까운 시점(--view near)은 #perf:near로 연다', () => {
+    assert.equal(perfUrl('file:///d/incheon-map.html', 'merge', 'near'), 'file:///d/incheon-map.html?merge#perf:near');
+    assert.equal(perfUrl('file:///d/incheon-map.html', '', 'fit'), 'file:///d/incheon-map.html#perf');
   });
 });
 

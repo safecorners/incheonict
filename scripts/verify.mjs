@@ -7,10 +7,12 @@ import { ROOT, secretForms } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 
 export const ALLOWED_HOSTS = ['cdn.jsdelivr.net'];
+export const BUILDING_CHUNK_BLOCKS = 'data-buildings-*';
 export const DATA_BLOCK_ORDER = [
   'data-window', 'data-credits', 'data-boundary', 'data-water', 'data-roads',
-  'data-hydrants', 'data-schoolzones', 'data-stations', 'data-buildings',
+  'data-hydrants', 'data-schoolzones', 'data-stations', 'data-buildings-index', BUILDING_CHUNK_BLOCKS,
 ];
+export const blockKind = (id) => (/^data-buildings-\d+$/.test(id) ? BUILDING_CHUNK_BLOCKS : id);
 export const feedSignal = (id) => `<script>__feed.push(${JSON.stringify(id)})</script>`;
 
 function blockProblems(html) {
@@ -19,13 +21,13 @@ function blockProblems(html) {
   for (const m of html.matchAll(/<script\b[^>]*\bid="(data-[^"]+)"[^>]*>[\s\S]*?<\/script>/g)) {
     const id = m[1];
     seen.push(id);
-    if (!DATA_BLOCK_ORDER.includes(id)) problems.push(`알 수 없는 데이터 블록: ${id}`);
+    if (!DATA_BLOCK_ORDER.includes(blockKind(id))) problems.push(`알 수 없는 데이터 블록: ${id}`);
     if (!html.startsWith(feedSignal(id), m.index + m[0].length)) problems.push(`데이터 블록 바로 뒤에 도착 신호가 없습니다: ${id}`);
   }
   const app = /<script\b[^>]*\bid="app-src"[^>]*>[\s\S]*?<\/script>\s*<script>__boot\.start\(\)<\/script>/.exec(html);
   const firstData = html.search(/<script\b[^>]*\bid="data-[^"]+"/);
   if (!app || (firstData >= 0 && app.index > firstData)) problems.push('앱 소스(#app-src)와 시작 신호(__boot.start())가 첫 데이터 블록보다 앞에 있어야 합니다');
-  const ranks = seen.map((id) => DATA_BLOCK_ORDER.indexOf(id)).filter((r) => r >= 0);
+  const ranks = seen.map((id) => DATA_BLOCK_ORDER.indexOf(blockKind(id))).filter((r) => r >= 0);
   if (ranks.some((r, i) => i > 0 && r < ranks[i - 1])) problems.push(`데이터 블록 순서가 ${DATA_BLOCK_ORDER.join(' → ')}가 아닙니다: ${seen.join(' → ')}`);
   return problems;
 }
@@ -96,7 +98,10 @@ export function verifyHtml(html, { env = process.env } = {}) {
   problems.push(...blockProblems(html));
 
   const sizes = { total, gzip: gzipSync(html).length };
-  for (const m of html.matchAll(/<script\b[^>]*\bid="(data-[^"]+)"[^>]*>([\s\S]*?)<\/script>/g)) sizes[m[1]] = Buffer.byteLength(m[2]);
+  for (const m of html.matchAll(/<script\b[^>]*\bid="(data-[^"]+)"[^>]*>([\s\S]*?)<\/script>/g)) {
+    const kind = blockKind(m[1]);
+    sizes[kind] = (sizes[kind] ?? 0) + Buffer.byteLength(m[2]);
+  }
   sizes['app-js'] = Buffer.byteLength(/<script\b[^>]*\bid="app-src"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '');
   return { problems, hosts, sizes };
 }

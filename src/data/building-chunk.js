@@ -1,0 +1,52 @@
+import { decodeBuildingGeometry } from './decode.js';
+import { buildExtrusion, buildingBounds, indexArrayFor, shadeColors } from '../layers/building-mesh.js';
+
+function chunkBox(bounds, heights, count) {
+  const box = [Infinity, 0, Infinity, -Infinity, 0, -Infinity];
+  for (let i = 0; i < count; i++) {
+    box[0] = Math.min(box[0], bounds[4 * i]);
+    box[2] = Math.min(box[2], bounds[4 * i + 1]);
+    box[3] = Math.max(box[3], bounds[4 * i + 2]);
+    box[5] = Math.max(box[5], bounds[4 * i + 3]);
+    box[4] = Math.max(box[4], heights[i]);
+  }
+  return box;
+}
+
+export function prepareChunk(payload, triangulate) {
+  const d = decodeBuildingGeometry(payload);
+  const g = buildExtrusion(d, triangulate);
+  const { bounds, heights } = buildingBounds(d);
+  const indices = indexArrayFor(g.positions.length / 3, g.indices.length);
+  indices.set(g.indices);
+  return {
+    count: d.count,
+    positions: g.positions,
+    colors: shadeColors(g.shade),
+    indices,
+    triStart: g.triStart,
+    triangleCount: g.triangleCount,
+    bounds,
+    heights,
+    box: chunkBox(bounds, heights, d.count),
+  };
+}
+
+export function mergeChunks(chunks) {
+  const sum = (key) => chunks.reduce((s, c) => s + c[key].length, 0);
+  const positions = new Float32Array(sum('positions'));
+  const colors = new Uint8Array(sum('colors'));
+  const indices = new Uint32Array(sum('indices'));
+  let vertexOffset = 0;
+  let floatOffset = 0;
+  let indexOffset = 0;
+  for (const c of chunks) {
+    positions.set(c.positions, floatOffset);
+    colors.set(c.colors, floatOffset);
+    for (let k = 0; k < c.indices.length; k++) indices[indexOffset + k] = c.indices[k] + vertexOffset;
+    floatOffset += c.positions.length;
+    indexOffset += c.indices.length;
+    vertexOffset += c.positions.length / 3;
+  }
+  return { positions, colors, indices, triangleCount: indices.length / 3 };
+}

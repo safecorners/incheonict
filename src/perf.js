@@ -108,3 +108,11 @@ export function gpuBufferBytes(objects) {
   }
   return bytes;
 }
+
+export const NEAR_VIEW_DISTANCE_M = 2000;
+
+export function perfRequest(hash) {
+  if (hash === '#perf') return { view: 'fit' };
+  if (hash === '#perf:near') return { view: 'near', distance_m: NEAR_VIEW_DISTANCE_M };
+  return null;
+}
