@@ -46,6 +46,8 @@
     position: fixed; background: var(--card); border-radius: 10px; box-shadow: var(--shadow);
     padding: 12px 14px; font-size: 13px; line-height: 1.5;
   }
+  /* 앱이 아직 채우지 않은 패널(로딩 중의 레이어·정보·출처)은 빈 띠로 보이거나 제목의 로딩 줄을 덮으므로 숨긴다. */
+  .card:empty { display: none; }
   #title { top: 16px; left: 16px; }
   #title h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
   #title p { margin: 2px 0 0; color: var(--muted); }
