@@ -2,7 +2,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
+import { readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
 import { readStandardItems } from './hydrants.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
@@ -48,18 +48,18 @@ export function buildSchoolzones(items, bbox) {
   return { zones, stats };
 }
 
-export async function processSchoolzones() {
+export async function processSchoolzones({ dir }) {
   const entry = await readManifestEntry('schoolzones');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 schoolzones 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs schoolzones를 실행하세요.');
-  const window = JSON.parse(await readFile(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8'));
+  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const items = await readStandardItems(entry);
   const { zones, stats } = buildSchoolzones(items, window.bbox);
   const referenceDates = [...new Set(zones.map((z) => z.referenceDate).filter(Boolean))].sort();
   const byInstitution = zones.reduce((m, z) => ((m[z.institution] = (m[z.institution] ?? 0) + 1), m), {});
 
   const meta = { source: 'schoolzones', sourceName: entry.source, referenceDate: referenceDates.at(-1), referenceDates, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count: zones.length, radiusNote: `반경은 표시용 기본값 ${DEFAULT_RADIUS_M} m (원본에 범위 없음)` };
-  await mkdir(join(ROOT, 'maps', 'processed'), { recursive: true });
-  await writeFile(join(ROOT, 'maps', 'processed', 'schoolzones.json'), `${JSON.stringify({ meta, zones })}\n`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'schoolzones.json'), `${JSON.stringify({ meta, zones })}\n`);
 
   entry.counts = { raw: stats.raw, inWindow: stats.inWindow, byKind: stats.byKind, byInstitution, swappedCoord: stats.swapped, idSuffixed: stats.suffixed, dropped: stats.dropped };
   entry.referenceDates = referenceDates;

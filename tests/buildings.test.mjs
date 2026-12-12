@@ -122,12 +122,12 @@ describe('checkShpSet', () => {
   });
 });
 
-const PROCESSED = join(ROOT, 'maps', 'processed', 'buildings.json');
+const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'buildings.json');
 const DBF = join(ROOT, 'maps', 'raw', 'manual', 'vworld-buildings', 'AL_D010_28_20261209.dbf');
 
 describe('processed/buildings.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
   const data = existsSync(PROCESSED) ? JSON.parse(readFileSync(PROCESSED, 'utf8')) : null;
-  const window = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8')).bbox;
+  const window = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
 
   test('건물이 있고 meta 건수와 같다', () => {
     assert.ok(data.buildings.length > 10000);

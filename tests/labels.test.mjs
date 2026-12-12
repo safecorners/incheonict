@@ -144,7 +144,7 @@ describe('declutter', () => {
 
 // 실제 데이터로: 첫 화면 → 중간 → 집중구역 확대의 세 단계에서 라벨이 겹치지 않고, 가까울수록 늘어난다.
 describe('실제 데이터 라벨 배치', () => {
-  const read = (f) => JSON.parse(readFileSync(new URL(`../maps/processed/${f}`, import.meta.url), 'utf8'));
+  const read = (f) => JSON.parse(readFileSync(new URL(`../maps/processed/namdong/${f}`, import.meta.url), 'utf8'));
   const roads = read('roads.json');
   const nodes = read('nodes.json');
   const stations = read('stations.json');

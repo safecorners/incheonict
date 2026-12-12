@@ -49,7 +49,7 @@ describe('경계', () => {
   });
 
   test('buildBoundary: 구멍을 가진 Polygon, 이름 보존, 남동구청 포함', () => {
-    const b = buildBoundary(fixture.boundary);
+    const b = buildBoundary(fixture.boundary, '남동구');
     assert.equal(b.name, '남동구');
     assert.equal(b.geometry.type, 'Polygon');
     assert.equal(b.geometry.coordinates.length, 2);
@@ -58,8 +58,12 @@ describe('경계', () => {
     assert.equal(pointInGeometry([126.725, 37.445], b.geometry), false, '구멍 안');
   });
 
+  test('buildBoundary: 경계 이름을 주지 않으면 실패한다 (지역 설정에서 받는다)', () => {
+    assert.throws(() => buildBoundary(fixture.boundary), /경계 이름/);
+  });
+
   test('computeWindow: AOI bbox + 2 km', () => {
-    const b = buildBoundary(fixture.boundary);
+    const b = buildBoundary(fixture.boundary, '남동구');
     const w = computeWindow(b.geometry, 2000);
     assert.deepEqual(w.aoiBbox, [126.70, 37.42, 126.76, 37.47]);
     assert.equal(w.buffer_m, 2000);
@@ -163,10 +167,10 @@ describe('클리핑 함수', () => {
 });
 
 // 실데이터 검증: 수집·정제를 실행한 뒤에만 돈다.
-const processed = (name) => join(ROOT, 'maps', 'processed', name);
+const processed = (name) => join(ROOT, 'maps', 'processed', 'namdong', name);
 const haveProcessed = existsSync(processed('boundary.json')) && existsSync(processed('roads.json'));
 
-describe('실데이터 (maps/processed)', { skip: !haveProcessed && '정제 결과 없음' }, () => {
+describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정제 결과 없음' }, () => {
   test('경계가 닫혀 있고 남동구청을 포함한다', () => {
     const b = JSON.parse(readFileSync(processed('boundary.json'), 'utf8'));
     const polys = b.geometry.type === 'Polygon' ? [b.geometry.coordinates] : b.geometry.coordinates;

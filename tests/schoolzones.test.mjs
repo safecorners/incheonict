@@ -50,11 +50,11 @@ describe('buildSchoolzones', () => {
   });
 });
 
-const PROCESSED = join(ROOT, 'maps', 'processed', 'schoolzones.json');
+const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'schoolzones.json');
 describe('processed/schoolzones.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
   test('meta·건수·필드·창 안 좌표·id 유일·manifest 일치', () => {
     const data = JSON.parse(readFileSync(PROCESSED, 'utf8'));
-    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8')).bbox;
+    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
     assert.equal(data.meta.source, 'schoolzones');
     assert.ok(data.zones.length > 0);
     assert.equal(data.meta.count, data.zones.length);

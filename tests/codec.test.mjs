@@ -120,7 +120,7 @@ describe('도로 인코딩 왕복', () => {
   });
 });
 
-const PROCESSED = join(ROOT, 'maps', 'processed');
+const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong');
 describe('실데이터 왕복', { skip: !existsSync(join(PROCESSED, 'buildings.json')) && '정제 결과 없음' }, () => {
   test('buildings.json 전체가 오차 0.05 m 이내, 속성 동일로 왕복한다', () => {
     const { buildings } = JSON.parse(readFileSync(join(PROCESSED, 'buildings.json'), 'utf8'));

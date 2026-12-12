@@ -90,7 +90,8 @@ function ringsToGeometry(outer, inner) {
   return polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys };
 }
 
-export function buildBoundary(json, name = '남동구') {
+export function buildBoundary(json, name) {
+  if (!name) throw new Error('경계 이름이 필요합니다 (지역 설정 aoi.include)');
   const rel = json.elements.find((e) => e.type === 'relation' && e.tags?.name === name);
   if (!rel) throw new Error(`경계 relation "${name}"이 응답에 없습니다`);
   const { outer, inner, open } = assembleRings(rel.members);
@@ -286,31 +287,29 @@ export function buildWater(json, bbox) {
 
 // ---- 파일 입출력 ----
 
-const PROCESSED = join(ROOT, 'maps', 'processed');
-
-async function writeJson(name, data) {
-  await mkdir(PROCESSED, { recursive: true });
-  await writeFile(join(PROCESSED, name), `${JSON.stringify(data)}\n`);
+async function writeJson(dir, name, data) {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, name), `${JSON.stringify(data)}\n`);
 }
 
 const readRaw = async (rel) => parseOverpass(await readFile(join(ROOT, rel), 'utf8'));
 
-export async function processOsm() {
+export async function processOsm({ dir, region }) {
   const entry = await readManifestEntry('osm');
   if (!entry?.queries) throw new Error('manifest에 osm 수집 기록이 없습니다. 먼저 node scripts/collect-osm.mjs를 실행하세요.');
   const q = entry.queries;
-  const window = JSON.parse(await readFile(join(PROCESSED, 'window.json'), 'utf8'));
+  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const meta = (count) => ({ source: 'osm', sourceName: 'OpenStreetMap (Overpass API), ODbL', osmBase: q.roads.osmBase, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count });
 
-  const boundary = buildBoundary(await readRaw(q.boundary.file));
+  const boundary = buildBoundary(await readRaw(q.boundary.file), region.aoi.include[0].name);
   const { roads, nodes, stats: roadStats } = buildRoads(await readRaw(q.roads.file), window.bbox);
   const waterRaw = mergeOverpass(await Promise.all(q.water.map((part) => readRaw(part.file))));
   const { features, stats: waterStats } = buildWater(waterRaw, window.bbox);
 
-  await writeJson('boundary.json', { meta: { ...meta(1), osmBase: q.boundary.osmBase }, ...boundary });
-  await writeJson('roads.json', { meta: meta(roads.length), roads });
-  await writeJson('nodes.json', { meta: meta(roadStats.nodes), nodes });
-  await writeJson('water.json', { meta: { ...meta(features.length), osmBase: waterRaw.osm3s.timestamp_osm_base }, features });
+  await writeJson(dir, 'boundary.json', { meta: { ...meta(1), osmBase: q.boundary.osmBase }, ...boundary });
+  await writeJson(dir, 'roads.json', { meta: meta(roads.length), roads });
+  await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes), nodes });
+  await writeJson(dir, 'water.json', { meta: { ...meta(features.length), osmBase: waterRaw.osm3s.timestamp_osm_base }, features });
 
   entry.counts = {
     roads: { raw: roadStats.rawWays, inWindow: roads.length, split: roadStats.split, reversedOneway: roadStats.reversed, dropped: roadStats.dropped },

@@ -19,5 +19,5 @@ maps/raw/vworld/
 # 빌드 결과물: node scripts/build.mjs로 다시 만든다
 dist/
 
-# 건물 정제 결과: 44 MiB. gitignore된 원본 SHP에서 node scripts/process.mjs buildings로 다시 만든다(약 3초)
-maps/processed/buildings.json
+# 건물 정제 결과(지역별): 남동구 44 MiB. gitignore된 원본 SHP에서 node scripts/process.mjs --region <지역> buildings로 다시 만든다
+maps/processed/*/buildings.json

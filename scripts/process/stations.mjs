@@ -197,11 +197,11 @@ async function readOdcloudItems(entry) {
   return parsed.flatMap((p) => p.data);
 }
 
-export async function processStations() {
+export async function processStations({ dir }) {
   const sEntry = await readManifestEntry('stations');
   const cEntry = await readManifestEntry('centers');
   if (!sEntry?.rawFiles?.length || !cEntry?.rawFiles?.length) throw new Error('manifest에 stations·centers 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs stations centers를 실행하세요.');
-  const window = JSON.parse(await readFile(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8'));
+  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const { stations, stats } = buildStations({ stations: await readOdcloudItems(sEntry), centers: await readOdcloudItems(cEntry) }, window.bbox);
 
   const meta = {
@@ -209,8 +209,8 @@ export async function processStations() {
     referenceDate: { stations: sEntry.referenceDate, centers: cEntry.referenceDate },
     fetchedAt: { stations: sEntry.fetchedAt, centers: cEntry.fetchedAt }, generatedAt: nowKst(), count: stations.length,
   };
-  await mkdir(join(ROOT, 'maps', 'processed'), { recursive: true });
-  await writeFile(join(ROOT, 'maps', 'processed', 'stations.json'), `${JSON.stringify({ meta, stations })}\n`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'stations.json'), `${JSON.stringify({ meta, stations })}\n`);
 
   const byKind = stations.reduce((m, s) => ((m[s.kind] = (m[s.kind] ?? 0) + 1), m), {});
   sEntry.counts = { raw: stats.raw.stations, incheon: stats.raw.stationsIncheon, inWindow: stations.length, byKind, swappedCoord: stats.swappedCoord, coordSource: stats.coordSource, matched: stats.matched, dropped: stats.dropped, nameFixes: stats.fixes.length };

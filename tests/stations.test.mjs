@@ -169,11 +169,11 @@ describe('buildStations', () => {
   });
 });
 
-const PROCESSED = join(ROOT, 'maps', 'processed', 'stations.json');
+const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'stations.json');
 describe('processed/stations.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
   const data = existsSync(PROCESSED) ? JSON.parse(readFileSync(PROCESSED, 'utf8')) : null;
   test('필드, 창 안 좌표, id 유일, manifest 일치', () => {
-    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8')).bbox;
+    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
     assert.equal(data.meta.source, 'stations');
     assert.equal(data.meta.count, data.stations.length);
     assert.equal(new Set(data.stations.map((s) => s.id)).size, data.stations.length);

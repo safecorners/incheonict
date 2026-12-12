@@ -98,14 +98,14 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   return { building: b, areaFromShape, sigungu: v.A23, referenceDate: v.A22 };
 }
 
-export async function processBuildings() {
+export async function processBuildings({ dir }) {
   const { missing } = checkShpSet(SHP_DIR, SHP_BASE);
   if (missing.length) throw new Error(`브이월드 SHP 파일이 없습니다: ${missing.join(', ')} (maps/raw/manual/README.md 참고)`);
   const entry = await readManifestEntry('buildings');
   if (!entry) throw new Error('manifest에 buildings 기록이 없습니다. 먼저 node scripts/collect-vworld.mjs buildings를 실행하세요.');
   const params = parsePrj(await readFile(join(SHP_DIR, `${SHP_BASE}.prj`), 'utf8'));
   if (params.epsg !== 5186) throw new Error(`.prj가 EPSG:5186이 아닙니다 (${params.epsg})`);
-  const win = JSON.parse(await readFile(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8'));
+  const win = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
 
   const filterBbox = tmFilterBbox(win.bbox, 100, params);
   const dbf = await openDbf(join(SHP_DIR, `${SHP_BASE}.dbf`));
@@ -145,8 +145,8 @@ export async function processBuildings() {
     heightRule: `A16 > 0이면 그대로, 아니면 지상층수 × ${FLOOR_HEIGHT_M} m, 그것도 없으면 ${DEFAULT_HEIGHT_M} m`,
     coverageNote: '인천 SHP만 쓴다. 데이터 창의 시흥시(경기) 구역에는 건물이 없다.',
   };
-  const outPath = join(ROOT, 'maps', 'processed', 'buildings.json');
-  await mkdir(join(ROOT, 'maps', 'processed'), { recursive: true });
+  const outPath = join(dir, 'buildings.json');
+  await mkdir(dir, { recursive: true });
   // 한 줄에 건물 하나: diff와 부분 읽기가 쉽다.
   await writeFile(outPath, `{"meta":${JSON.stringify(meta)},"buildings":[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]}\n`);
   const bytes = (await stat(outPath)).size;

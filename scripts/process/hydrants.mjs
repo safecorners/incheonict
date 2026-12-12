@@ -68,17 +68,17 @@ export async function readStandardItems(entry) {
   return pages.flatMap((p) => p.items);
 }
 
-export async function processHydrants() {
+export async function processHydrants({ dir }) {
   const entry = await readManifestEntry('hydrants');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 hydrants 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs hydrants를 실행하세요.');
-  const window = JSON.parse(await readFile(join(ROOT, 'maps', 'processed', 'window.json'), 'utf8'));
+  const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const items = await readStandardItems(entry);
   const { hydrants, stats } = buildHydrants(items, window.bbox);
   const referenceDates = [...new Set(items.map((i) => text(i.referenceDate)).filter(Boolean))].sort();
 
   const meta = { source: 'hydrants', sourceName: entry.source, referenceDate: referenceDates.at(-1), fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count: hydrants.length };
-  await mkdir(join(ROOT, 'maps', 'processed'), { recursive: true });
-  await writeFile(join(ROOT, 'maps', 'processed', 'hydrants.json'), `${JSON.stringify({ meta, hydrants })}\n`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'hydrants.json'), `${JSON.stringify({ meta, hydrants })}\n`);
 
   const byQuery = Object.fromEntries((entry.queries ?? []).map((q) => [q.label, q.totalCount]));
   entry.counts = { raw: stats.raw, byQuery, inWindow: stats.inWindow, byType: stats.byType, swappedCoord: stats.swapped, idSuffixed: stats.suffixed, dropped: stats.dropped };
