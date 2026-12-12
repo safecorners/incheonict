@@ -79,6 +79,21 @@ export function buildExtrusion(d, triangulate) {
   return { positions, shade, indices: indices.subarray(0, 3 * t), triStart, triangleCount: t };
 }
 
+const UINT16_LIMIT = 65536;
+
+export const indexArrayFor = (vertexCount, length) => (vertexCount < UINT16_LIMIT ? new Uint16Array(length) : new Uint32Array(length));
+
+export function buildingSlice(g, d, i) {
+  const { ringVert, polyRing, buildingPoly } = d;
+  const first = 2 * ringVert[polyRing[buildingPoly[i]]];
+  const count = 2 * ringVert[polyRing[buildingPoly[i + 1]]] - first;
+  const from = 3 * g.triStart[i];
+  const to = 3 * g.triStart[i + 1];
+  const indices = indexArrayFor(count, to - from);
+  for (let k = from; k < to; k++) indices[k - from] = g.indices[k] - first;
+  return { first, count, indices };
+}
+
 export function buildingAtTriangle(triStart, face) {
   let lo = 0;
   let hi = triStart.length - 2;

@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
 
 function decoded(buildings) {
   const xz = [];
@@ -131,5 +131,32 @@ describe('buildingCard', () => {
     assert.equal(d.title, '건물');
     assert.deepEqual(d.rows.find((r) => r[0] === '높이'), ['높이', '약 3 m (높이·층수 정보 없음, 기본값)']);
     assert.equal(d.rows.some((r) => r[0] === '층수'), false);
+  });
+});
+
+describe('buildingSlice (naive: 건물 하나의 정점·삼각형)', () => {
+  const d = decoded([
+    { polys: [[square(0, 0, 10)]], h: 12 },
+    { polys: [[square(100, 0, 10)], [square(200, 0, 5)]], h: 3 },
+    { polys: [[square(300, 0, 8)]], h: 6 },
+  ]);
+  const g = buildExtrusion(d, fan);
+  const slices = Array.from({ length: d.count }, (_, i) => buildingSlice(g, d, i));
+
+  test('건물마다 자기 정점 범위(바닥·지붕 쌍)를 준다', () => {
+    assert.deepEqual(slices.map((s) => [s.first, s.count]), [[0, 8], [8, 16], [24, 8]]);
+  });
+
+  test('지역 인덱스는 자기 정점 범위 안만 가리킨다', () => {
+    for (const s of slices) for (const i of s.indices) assert.ok(i >= 0 && i < s.count);
+  });
+
+  test('조각 삼각형을 전체 정점 번호로 되돌려 모으면 전체 인덱스와 같다', () => {
+    const joined = slices.flatMap((s) => [...s.indices].map((i) => i + s.first));
+    assert.deepEqual(joined, [...g.indices]);
+  });
+
+  test('정점이 65,536개 미만이면 16비트 인덱스를 쓴다', () => {
+    assert.ok(slices[0].indices instanceof Uint16Array);
   });
 });

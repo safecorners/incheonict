@@ -151,7 +151,7 @@ const layers = [
   createHydrantLayer(data.hydrants),
   createStationLayer(data.stations),
   createSchoolzoneLayer(data.schoolzones),
-  createBuildingLayer(buildingsPayload),
+  await createBuildingLayer(buildingsPayload, { mesh: techniques.mesh }),
 ];
 const buildingLayer = layers.find((l) => l.id === 'buildings');
 for (const layer of layers) if (layer.object3d.parent !== base.group) scene.add(layer.object3d);
@@ -303,6 +303,7 @@ if (window.location.hash === '#perf') {
       layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),
       labels: labels.placed().length,
       techniques: { ...techniques },
+      buildings: { mode: buildingLayer.mode, built: buildingLayer.built.built, total: buildingLayer.built.total, cutoff: buildingLayer.built.cutoff },
     };
     window.__incheonMap.perf = result;
     card.show({
@@ -324,7 +325,7 @@ window.__incheonMap = {
   scene, camera, controls, renderer, counts: base.counts,
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },
-  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes },
+  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   credits,
   techniques,
