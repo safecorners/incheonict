@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  readKey, maskUrl, redactSecrets, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst,
+  readKey, maskUrl, redactSecrets, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, regionView, writeRegionRecord, appendProcessLog, nowKst,
 } from '../scripts/lib/common.mjs';
 
 const tempDir = () => mkdtemp(join(tmpdir(), 'namdong-common-'));
@@ -181,6 +181,35 @@ describe('writeManifestEntry', () => {
     const path = join(dir, 'manifest.json');
     await assert.rejects(writeManifestEntry({ id: 'x', endpoint: 'https://a.test/?k=VW-123' }, { path, env: { VWORLD_API_KEY: 'VW-123' } }));
     assert.equal(existsSync(path), false);
+  });
+});
+
+describe('지역별 manifest 기록', () => {
+  test('regionView: 공유 필드 위에 그 지역 기록을 얹고, 다른 지역 기록은 보이지 않는다', () => {
+    const entry = { id: 'hydrants', source: 'S', counts: { raw: 10 }, regions: { namdong: { counts: { raw: 10, inWindow: 3 } }, incheon: { counts: { raw: 10, inWindow: 7 } } } };
+    assert.deepEqual(regionView(entry, 'namdong'), { id: 'hydrants', source: 'S', counts: { raw: 10, inWindow: 3 } });
+    assert.equal(regionView(entry, 'incheon').counts.inWindow, 7);
+  });
+
+  test('regionView: 그 지역 기록이 없으면 공유 필드만, 항목이 없으면 undefined', () => {
+    assert.deepEqual(regionView({ id: 'x', source: 'S' }, 'incheon'), { id: 'x', source: 'S' });
+    assert.equal(regionView(undefined, 'incheon'), undefined);
+  });
+
+  test('writeRegionRecord: 그 지역 기록만 바꾸고 다른 지역과 공유 필드는 보존한다', async () => {
+    const dir = await tempDir();
+    const path = join(dir, 'manifest.json');
+    await writeManifestEntry({ id: 'hydrants', source: 'S', regions: { namdong: { counts: { inWindow: 3 } } } }, { path, env: {} });
+    await writeRegionRecord('hydrants', 'incheon', { counts: { inWindow: 7 } }, { path, env: {} });
+    const e = await readManifestEntry('hydrants', { path });
+    assert.equal(e.source, 'S');
+    assert.deepEqual(e.regions, { namdong: { counts: { inWindow: 3 } }, incheon: { counts: { inWindow: 7 } } });
+  });
+
+  test('writeRegionRecord: 수집 기록이 없는 소스에는 쓰지 않는다', async () => {
+    const dir = await tempDir();
+    const path = join(dir, 'manifest.json');
+    await assert.rejects(writeRegionRecord('nope', 'incheon', {}, { path, env: {} }), /manifest에 nope 항목이 없습니다/);
   });
 });
 

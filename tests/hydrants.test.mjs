@@ -101,7 +101,7 @@ describe('processed/hydrants.json 계약', { skip: !existsSync(PROCESSED) && '�
       const [lon, lat] = h.coord;
       assert.ok(lon >= win[0] && lon <= win[2] && lat >= win[1] && lat <= win[3], h.id);
     }
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'hydrants');
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'hydrants').regions.namdong;
     assert.equal(manifest.counts.inWindow, data.hydrants.length);
   });
 });

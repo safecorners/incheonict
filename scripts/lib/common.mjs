@@ -135,6 +135,19 @@ export async function writeManifestEntry(entry, { path = join(ROOT, 'maps', 'man
   return manifest;
 }
 
+export function regionView(entry, regionId) {
+  if (!entry) return undefined;
+  const { regions, ...shared } = entry;
+  return { ...shared, ...regions?.[regionId] };
+}
+
+export async function writeRegionRecord(id, regionId, record, { path = join(ROOT, 'maps', 'manifest.json'), env = process.env } = {}) {
+  const entry = await readManifestEntry(id, { path });
+  if (!entry) throw new Error(`manifest에 ${id} 항목이 없습니다. 먼저 수집을 실행하세요.`);
+  entry.regions = { ...entry.regions, [regionId]: record };
+  return writeManifestEntry(entry, { path, env });
+}
+
 export async function appendProcessLog(section, lines, { path = join(ROOT, 'docs', 'process-log.md'), env = process.env } = {}) {
   const stamp = nowKst().slice(0, 16).replace('T', ' ');
   const body = lines.map((l) => `- ${l}`).join('\n');

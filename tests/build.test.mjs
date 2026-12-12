@@ -183,7 +183,7 @@ describe('스트리밍 HTML 조립', () => {
   test('prepareData는 블록을 가벼운 순서(DATA_BLOCK_ORDER)로 준다', () => {
     const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
     const d = { ...PROCESSED(), manifest };
-    assert.deepEqual(prepareData(d).blocks.map(([id]) => id), DATA_BLOCK_ORDER);
+    assert.deepEqual(prepareData(d, { region: { id: 'namdong' } }).blocks.map(([id]) => id), DATA_BLOCK_ORDER);
   });
 
   test('블록마다 바로 뒤에 도착 신호가 붙고 verify를 통과한다', () => {

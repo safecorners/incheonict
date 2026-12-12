@@ -92,6 +92,11 @@ export function focusBbox({ focus, origin }) {
   return [w, s, e, n].map((v) => Math.round(v * 1e6) / 1e6);
 }
 
+export function recordFetchedAt(results, previousRecord, now) {
+  const allCached = results.every((r) => r.cached);
+  return allCached && previousRecord?.fetchedAt ? previousRecord.fetchedAt : now;
+}
+
 async function main(args) {
   const { region: id, rest } = parseRegionArgs(args);
   const region = await loadRegion(id);
@@ -123,7 +128,8 @@ async function main(args) {
     throw e;
   }
 
-  const prevQuery = (r) => Object.values(previous?.queries ?? {}).flat().find((p) => p.file === r.file);
+  const previousRecord = previous?.regions?.[region.id];
+  const prevQuery = (r) => Object.values(previousRecord?.queries ?? {}).flat().find((p) => p.file === r.file);
   const describe = (r) => {
     const prev = r.cached ? prevQuery(r) : undefined;
     return {
@@ -134,15 +140,10 @@ async function main(args) {
     };
   };
   const all = Object.values(results);
-  const entry = {
-    id: 'osm',
-    region: region.id,
-    source: 'OpenStreetMap (Overpass API), ODbL',
+  const record = {
     endpoint: [...new Set(all.map((r) => describe(r).server).filter(Boolean))].join(', '),
-    mirrors: MIRRORS,
-    method: 'overpass',
     network: [...new Set(all.map((r) => describe(r).network).filter(Boolean))].join(', '),
-    fetchedAt,
+    fetchedAt: recordFetchedAt(all, previousRecord, fetchedAt),
     rawFiles: all.map((r) => r.file),
     queries: {
       boundary: describe(results.boundary),
@@ -150,7 +151,13 @@ async function main(args) {
       water: Object.keys(results).filter((k) => k.startsWith('water-')).map((k) => ({ part: k, ...describe(results[k]) })),
     },
   };
-  await writeManifestEntry(entry);
+  await writeManifestEntry({
+    id: 'osm',
+    source: 'OpenStreetMap (Overpass API), ODbL',
+    mirrors: MIRRORS,
+    method: 'overpass',
+    regions: { ...previous?.regions, [region.id]: record },
+  });
 
   const lines = [`네트워크: ${network}`];
   for (const [k, r] of Object.entries(results)) {

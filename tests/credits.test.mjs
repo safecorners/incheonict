@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 
 import { buildCredits, SOURCE_ORDER } from '../scripts/lib/credits.mjs';
 import { prepareData } from '../scripts/build.mjs';
+import { regionView } from '../scripts/lib/common.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
-const entry = (id) => manifest.sources.find((s) => s.id === id);
+const NAMDONG = JSON.parse(readFileSync(new URL('../regions/namdong.json', import.meta.url), 'utf8'));
+const entry = (id) => regionView(manifest.sources.find((s) => s.id === id), 'namdong');
 
-describe('buildCredits (실제 manifest)', () => {
-  const credits = buildCredits(manifest);
+describe('buildCredits (실제 manifest, 남동구)', () => {
+  const credits = buildCredits(manifest, NAMDONG);
   const byId = Object.fromEntries(credits.sources.map((s) => [s.id, s]));
 
   test('7개 소스가 정해진 순서로 모두 있다', () => {
@@ -60,7 +62,29 @@ describe('buildCredits (실제 manifest)', () => {
 describe('buildCredits (잘못된 manifest)', () => {
   test('소스가 빠지면 조용히 넘어가지 않고 실패한다', () => {
     const broken = { sources: manifest.sources.filter((s) => s.id !== 'centers') };
-    assert.throws(() => buildCredits(broken), /centers/);
+    assert.throws(() => buildCredits(broken, NAMDONG), /centers/);
+  });
+
+  test('그 지역 정제 기록이 없어 기준일을 못 정하면 실패한다', () => {
+    assert.throws(() => buildCredits(manifest, { id: 'nowhere' }), /기준일/);
+  });
+});
+
+describe('buildCredits (지역별 기록)', () => {
+  test('지역마다 그 지역 정제 기록의 기준일을 쓴다', () => {
+    const copyNamdongAs = (id, patchBuildings) => ({
+      sources: manifest.sources.map((s) => (s.regions ? { ...s, regions: { ...s.regions, [id]: { ...s.regions.namdong, ...(s.id === 'buildings' ? patchBuildings : {}) } } } : s)),
+    });
+    const both = copyNamdongAs('other', { referenceDate: '2020-01-02' });
+    assert.equal(buildCredits(both, { id: 'other' }).sources.find((s) => s.id === 'buildings').referenceDate, '2020-01-02');
+    assert.equal(buildCredits(both, NAMDONG).sources.find((s) => s.id === 'buildings').referenceDate, entry('buildings').referenceDate);
+  });
+
+  test('지역 설정의 creditNotes가 소스 주석이 된다 (없으면 주석 없음)', () => {
+    const withNote = buildCredits(manifest, { id: 'namdong', creditNotes: { buildings: '메모' } });
+    assert.equal(withNote.sources.find((s) => s.id === 'buildings').note, '메모');
+    const without = buildCredits(manifest, { id: 'namdong' });
+    assert.equal(without.sources.find((s) => s.id === 'buildings').note, undefined);
   });
 });
 
@@ -72,9 +96,9 @@ describe('prepareData + manifest', () => {
       schoolzones: { meta: {}, zones: [] }, stations: { meta: {}, stations: [] }, buildings: { meta: {}, buildings: [] },
       manifest,
     };
-    const block = prepareData(d).blocks.find(([id]) => id === 'data-credits');
+    const block = prepareData(d, { region: NAMDONG }).blocks.find(([id]) => id === 'data-credits');
     assert.ok(block);
-    assert.deepEqual(block[1], buildCredits(manifest));
+    assert.deepEqual(block[1], buildCredits(manifest, NAMDONG));
   });
 });
 
@@ -105,6 +129,6 @@ describe('creditDateSpan (접힌 줄의 기준일 범위)', () => {
   });
 
   test('실제 manifest로 만든 출처에서도 계산된다', () => {
-    assert.match(creditDateSpan(buildCredits(manifest).sources), /^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/);
+    assert.match(creditDateSpan(buildCredits(manifest, NAMDONG).sources), /^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/);
   });
 });

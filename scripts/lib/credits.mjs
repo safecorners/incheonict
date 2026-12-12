@@ -1,7 +1,10 @@
+import { regionView } from './common.mjs';
+
 export const SOURCE_ORDER = ['osm', 'buildings', 'hydrants', 'stations', 'centers', 'schoolzones', 'satellite'];
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : null);
 const range = (dates) => {
+  if (!dates?.length) return null;
   const d = [...dates].sort();
   return d.length === 1 ? d[0] : `${d[0]}~${d.at(-1)}`;
 };
@@ -20,7 +23,6 @@ const TEXT = {
     data: '3D 건물',
     source: '국토교통부 GIS건물통합정보 (ⓒ 브이월드), 인천 SHP',
     referenceDate: (e) => e.referenceDate,
-    note: '시흥시(경기) 구역은 건물 없음',
   },
   hydrants: {
     data: '소화전·급수탑',
@@ -52,8 +54,9 @@ const TEXT = {
   },
 };
 
-export function buildCredits(manifest) {
-  const byId = new Map((manifest.sources ?? []).map((s) => [s.id, s]));
+export function buildCredits(manifest, region) {
+  const byId = new Map((manifest.sources ?? []).map((s) => [s.id, regionView(s, region.id)]));
+  const notes = Object.fromEntries(SOURCE_ORDER.map((id) => [id, region.creditNotes?.[id] ?? TEXT[id].note]));
   const missing = SOURCE_ORDER.filter((id) => !byId.has(id));
   if (missing.length) throw new Error(`manifest에 출처 소스가 없습니다: ${missing.join(', ')}`);
 
@@ -69,11 +72,11 @@ export function buildCredits(manifest) {
       referenceDate: t.referenceDate(e),
       fetchedAt: day(e.fetchedAt),
       ...(id === 'satellite' ? { decidedAt: e.decision?.decidedAt ?? null } : {}),
-      ...(t.note ? { note: t.note } : {}),
+      ...(notes[id] ? { note: notes[id] } : {}),
     };
   });
   for (const s of sources) {
-    if (s.included && !s.referenceDate) throw new Error(`manifest의 ${s.id} 항목에 기준일이 없습니다`);
+    if (s.included && !s.referenceDate) throw new Error(`manifest의 ${s.id} 항목에 ${region.id} 지역 기준일이 없습니다 (정제를 먼저 실행)`);
   }
   return { sources };
 }

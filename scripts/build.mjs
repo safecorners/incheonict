@@ -8,7 +8,7 @@ import { MAX_BYTES, DATA_BLOCK_ORDER, feedSignal } from './verify.mjs';
 import { encodeBuildings, encodeRoads } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
-import { checkOsmRegion } from './process/osm.mjs';
+import { osmRecordFor } from './process/osm.mjs';
 
 const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
@@ -102,7 +102,7 @@ function expandBbox([w, s, e, n], buffer_m) {
 }
 const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
 
-export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
+export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {}) {
   const steps = ['1. 인코딩 압축'];
   let win = d.window;
   const { origin } = win;
@@ -136,7 +136,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
 
   const byId = {
     'data-window': win,
-    'data-credits': d.manifest ? buildCredits(d.manifest) : undefined,
+    'data-credits': d.manifest ? buildCredits(d.manifest, region) : undefined,
     'data-boundary': d.boundary,
     'data-water': d.water,
     'data-roads': { meta: { ...d.roads.meta, count: roads.length }, ...encodeRoads(roads, d.nodes.nodes, origin) },
@@ -214,8 +214,8 @@ async function build(args) {
     processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
   processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
-  checkOsmRegion(processed.manifest.sources.find((src) => src.id === 'osm'), region);
-  const { blocks, report } = prepareData(processed, opts);
+  osmRecordFor(processed.manifest.sources.find((src) => src.id === 'osm'), region);
+  const { blocks, report } = prepareData(processed, { ...opts, region });
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));
   const broken = blocks.map(([id, value]) => [id, markBrokenText(JSON.stringify(value)).count]).filter(([, n]) => n > 0);
   const expect = Object.fromEntries(blocks.map(([id], i) => [id, Buffer.byteLength(scripts[i])]));

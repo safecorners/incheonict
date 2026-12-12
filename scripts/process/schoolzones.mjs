@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
+import { readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
 import { readStandardItems } from './hydrants.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
@@ -46,7 +46,7 @@ export function buildSchoolzones(items, bbox) {
   return { zones, stats };
 }
 
-export async function processSchoolzones({ dir }) {
+export async function processSchoolzones({ dir, region }) {
   const entry = await readManifestEntry('schoolzones');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 schoolzones 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs schoolzones를 실행하세요.');
   const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
@@ -59,10 +59,11 @@ export async function processSchoolzones({ dir }) {
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'schoolzones.json'), `${JSON.stringify({ meta, zones })}\n`);
 
-  entry.counts = { raw: stats.raw, inWindow: stats.inWindow, byKind: stats.byKind, byInstitution, swappedCoord: stats.swapped, idSuffixed: stats.suffixed, dropped: stats.dropped };
-  entry.referenceDates = referenceDates;
-  entry.processedAt = nowKst();
-  await writeManifestEntry(entry);
+  await writeRegionRecord('schoolzones', region.id, {
+    counts: { raw: stats.raw, inWindow: stats.inWindow, byKind: stats.byKind, byInstitution, swappedCoord: stats.swapped, idSuffixed: stats.suffixed, dropped: stats.dropped },
+    referenceDates,
+    processedAt: nowKst(),
+  });
 
   const summary = [
     `원본 전국 ${stats.raw}건 → 데이터 창 안 ${stats.inWindow}건`,

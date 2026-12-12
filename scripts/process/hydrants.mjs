@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
+import { ROOT, readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { parseStandardPage } from '../lib/datago-standard.mjs';
 import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
@@ -63,7 +63,7 @@ export async function readStandardItems(entry) {
   return pages.flatMap((p) => p.items);
 }
 
-export async function processHydrants({ dir }) {
+export async function processHydrants({ dir, region }) {
   const entry = await readManifestEntry('hydrants');
   if (!entry?.rawFiles?.length) throw new Error('manifest에 hydrants 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs hydrants를 실행하세요.');
   const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
@@ -76,10 +76,11 @@ export async function processHydrants({ dir }) {
   await writeFile(join(dir, 'hydrants.json'), `${JSON.stringify({ meta, hydrants })}\n`);
 
   const byQuery = Object.fromEntries((entry.queries ?? []).map((q) => [q.label, q.totalCount]));
-  entry.counts = { raw: stats.raw, byQuery, inWindow: stats.inWindow, byType: stats.byType, swappedCoord: stats.swapped, idSuffixed: stats.suffixed, dropped: stats.dropped };
-  entry.referenceDates = referenceDates;
-  entry.processedAt = nowKst();
-  await writeManifestEntry(entry);
+  await writeRegionRecord('hydrants', region.id, {
+    counts: { raw: stats.raw, byQuery, inWindow: stats.inWindow, byType: stats.byType, swappedCoord: stats.swapped, idSuffixed: stats.suffixed, dropped: stats.dropped },
+    referenceDates,
+    processedAt: nowKst(),
+  });
 
   const summary = [
     `원본 ${stats.raw}건 (${Object.entries(byQuery).map(([k, v]) => `${k} ${v}`).join(', ')}) → 데이터 창 안 ${stats.inWindow}건`,

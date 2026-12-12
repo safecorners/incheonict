@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { bboxOf, bufferBbox, pointInRing } from '../../src/geo/polygon.js';
-import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst, summarizeBody } from '../lib/common.mjs';
+import { ROOT, readManifestEntry, writeRegionRecord, regionView, appendProcessLog, nowKst, summarizeBody } from '../lib/common.mjs';
 
 export const VEHICLE_HIGHWAY = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road)(_link)?$/;
 
@@ -279,17 +279,16 @@ async function writeJson(dir, name, data) {
 
 const readRaw = async (rel) => parseOverpass(await readFile(join(ROOT, rel), 'utf8'));
 
-export function checkOsmRegion(entry, region) {
-  if (!entry?.region) throw new Error(`manifest의 osm 수집 기록에 지역이 없습니다. node scripts/collect-osm.mjs --region ${region.id}로 다시 수집하세요`);
-  if (entry.region !== region.id) {
-    throw new Error(`manifest의 osm 수집 기록은 ${entry.region} 지역 것입니다(지금 지역: ${region.id}). node scripts/collect-osm.mjs --region ${region.id}를 먼저 실행하세요`);
+export function osmRecordFor(entry, region) {
+  if (!entry?.regions?.[region.id]?.queries) {
+    throw new Error(`manifest에 ${region.id} 지역의 osm 수집 기록이 없습니다. node scripts/collect-osm.mjs --region ${region.id}를 먼저 실행하세요`);
   }
+  return regionView(entry, region.id);
 }
 
 export async function processOsm({ dir, region }) {
-  const entry = await readManifestEntry('osm');
-  if (!entry?.queries) throw new Error('manifest에 osm 수집 기록이 없습니다. 먼저 node scripts/collect-osm.mjs를 실행하세요.');
-  checkOsmRegion(entry, region);
+  const manifestEntry = await readManifestEntry('osm');
+  const entry = osmRecordFor(manifestEntry, region);
   const q = entry.queries;
   const window = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const meta = (count) => ({ source: 'osm', sourceName: 'OpenStreetMap (Overpass API), ODbL', osmBase: q.roads.osmBase, fetchedAt: entry.fetchedAt, generatedAt: nowKst(), count });
@@ -304,13 +303,15 @@ export async function processOsm({ dir, region }) {
   await writeJson(dir, 'nodes.json', { meta: meta(roadStats.nodes), nodes });
   await writeJson(dir, 'water.json', { meta: { ...meta(features.length), osmBase: waterRaw.osm3s.timestamp_osm_base }, features });
 
-  entry.counts = {
-    roads: { raw: roadStats.rawWays, inWindow: roads.length, split: roadStats.split, reversedOneway: roadStats.reversed, dropped: roadStats.dropped },
-    nodes: roadStats.nodes,
-    water: { raw: waterStats.rawElements, features: features.length, byKind: waterStats.byKind, dropped: waterStats.dropped },
-  };
-  entry.processedAt = nowKst();
-  await writeManifestEntry(entry);
+  await writeRegionRecord('osm', region.id, {
+    ...manifestEntry.regions[region.id],
+    counts: {
+      roads: { raw: roadStats.rawWays, inWindow: roads.length, split: roadStats.split, reversedOneway: roadStats.reversed, dropped: roadStats.dropped },
+      nodes: roadStats.nodes,
+      water: { raw: waterStats.rawElements, features: features.length, byKind: waterStats.byKind, dropped: waterStats.dropped },
+    },
+    processedAt: nowKst(),
+  });
 
   const summary = [
     `경계: ${boundary.name} (relation ${boundary.osmId}), ${boundary.geometry.type}`,

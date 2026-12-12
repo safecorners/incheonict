@@ -183,7 +183,7 @@ describe('processed/stations.json 계약', { skip: !existsSync(PROCESSED) && '�
       const [lon, lat] = s.coord;
       assert.ok(lon >= win[0] && lon <= win[2] && lat >= win[1] && lat <= win[3], s.id);
     }
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'stations');
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'stations').regions.namdong;
     assert.equal(manifest.counts.inWindow, data.stations.length);
     assert.ok(manifest.counts.swappedCoord);
     assert.ok(manifest.counts.coordSource);

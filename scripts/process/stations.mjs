@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
+import { ROOT, readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { parseOdcloudPage } from '../lib/datago-odcloud.mjs';
 import { text, inBbox } from '../lib/points.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
@@ -187,7 +187,7 @@ async function readOdcloudItems(entry) {
   return parsed.flatMap((p) => p.data);
 }
 
-export async function processStations({ dir }) {
+export async function processStations({ dir, region }) {
   const sEntry = await readManifestEntry('stations');
   const cEntry = await readManifestEntry('centers');
   if (!sEntry?.rawFiles?.length || !cEntry?.rawFiles?.length) throw new Error('manifest에 stations·centers 수집 기록이 없습니다. 먼저 node scripts/collect-datago.mjs stations centers를 실행하세요.');
@@ -203,12 +203,14 @@ export async function processStations({ dir }) {
   await writeFile(join(dir, 'stations.json'), `${JSON.stringify({ meta, stations })}\n`);
 
   const byKind = stations.reduce((m, s) => ((m[s.kind] = (m[s.kind] ?? 0) + 1), m), {});
-  sEntry.counts = { raw: stats.raw.stations, incheon: stats.raw.stationsIncheon, inWindow: stations.length, byKind, swappedCoord: stats.swappedCoord, coordSource: stats.coordSource, matched: stats.matched, dropped: stats.dropped, nameFixes: stats.fixes.length };
-  sEntry.processedAt = nowKst();
-  await writeManifestEntry(sEntry);
-  cEntry.counts = { raw: stats.raw.centers, swappedCoord: stats.swappedCoord.centers, noCoord: (await readOdcloudItems(cEntry)).filter((c) => !normalizeLonLat(c['경도'], c['위도'])).length, otherUnits: stats.otherUnits.filter((l) => !l.includes('(stations,')).length, unmatched: stats.unmatched.centers.length };
-  cEntry.processedAt = nowKst();
-  await writeManifestEntry(cEntry);
+  await writeRegionRecord('stations', region.id, {
+    counts: { raw: stats.raw.stations, incheon: stats.raw.stationsIncheon, inWindow: stations.length, byKind, swappedCoord: stats.swappedCoord, coordSource: stats.coordSource, matched: stats.matched, dropped: stats.dropped, nameFixes: stats.fixes.length },
+    processedAt: nowKst(),
+  });
+  await writeRegionRecord('centers', region.id, {
+    counts: { raw: stats.raw.centers, swappedCoord: stats.swappedCoord.centers, noCoord: (await readOdcloudItems(cEntry)).filter((c) => !normalizeLonLat(c['경도'], c['위도'])).length, otherUnits: stats.otherUnits.filter((l) => !l.includes('(stations,')).length, unmatched: stats.unmatched.centers.length },
+    processedAt: nowKst(),
+  });
 
   const summary = [
     `stations 전국 ${stats.raw.stations}건 중 인천소방본부 ${stats.raw.stationsIncheon}건, centers ${stats.raw.centers}건 → 데이터 창 안 ${stations.length}곳 (${Object.entries(byKind).map(([k, v]) => `${k} ${v}`).join(', ')})`,

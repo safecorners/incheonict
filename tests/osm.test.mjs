@@ -196,7 +196,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -212,23 +212,41 @@ describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
   });
 });
 
-import { checkOsmRegion } from '../scripts/process/osm.mjs';
-
-describe('checkOsmRegion (manifest의 OSM 수집 기록이 이 지역 것인지)', () => {
-  test('같은 지역이면 통과한다', () => {
-    assert.doesNotThrow(() => checkOsmRegion({ id: 'osm', region: 'namdong' }, { id: 'namdong' }));
+describe('recordFetchedAt (지역 수집 기록의 수집 시각)', () => {
+  test('모든 조각을 캐시에서 읽었으면 이전 기록의 수집 시각을 그대로 둔다', () => {
+    assert.equal(recordFetchedAt([{ cached: true }, { cached: true }], { fetchedAt: 'T0' }, 'NOW'), 'T0');
   });
 
-  test('다른 지역의 기록이면 멈춘다 (다른 지역 원본으로 정제·빌드하지 않게)', () => {
-    assert.throws(() => checkOsmRegion({ id: 'osm', region: 'incheon' }, { id: 'namdong' }), /incheon.*namdong|namdong.*incheon/);
+  test('한 조각이라도 새로 받았으면 지금 시각이다', () => {
+    assert.equal(recordFetchedAt([{ cached: true }, { cached: false }], { fetchedAt: 'T0' }, 'NOW'), 'NOW');
   });
 
-  test('지역이 적히지 않은 기록이면 멈춘다', () => {
-    assert.throws(() => checkOsmRegion({ id: 'osm' }, { id: 'namdong' }), /지역/);
+  test('이전 기록이 없으면 지금 시각이다', () => {
+    assert.equal(recordFetchedAt([{ cached: true }], undefined, 'NOW'), 'NOW');
+  });
+});
+
+import { osmRecordFor } from '../scripts/process/osm.mjs';
+
+describe('osmRecordFor (manifest에서 이 지역의 OSM 수집 기록을 꺼낸다)', () => {
+  const entry = { id: 'osm', source: 'OSM', regions: { namdong: { queries: { boundary: { file: 'a' } }, fetchedAt: 'T' } } };
+
+  test('그 지역 기록에 공유 필드를 얹어 돌려준다', () => {
+    const r = osmRecordFor(entry, { id: 'namdong' });
+    assert.equal(r.source, 'OSM');
+    assert.equal(r.queries.boundary.file, 'a');
   });
 
-  test('저장소 manifest의 OSM 기록은 남동구 것이다', () => {
+  test('그 지역 기록이 없으면 수집 명령과 함께 멈춘다 (다른 지역 원본으로 정제·빌드하지 않게)', () => {
+    assert.throws(() => osmRecordFor(entry, { id: 'incheon' }), /collect-osm\.mjs --region incheon/);
+  });
+
+  test('osm 항목 자체가 없어도 멈춘다', () => {
+    assert.throws(() => osmRecordFor(undefined, { id: 'namdong' }), /collect-osm/);
+  });
+
+  test('저장소 manifest에 남동구 OSM 기록이 있다', () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
-    assert.doesNotThrow(() => checkOsmRegion(manifest.sources.find((s) => s.id === 'osm'), { id: 'namdong' }));
+    assert.ok(osmRecordFor(manifest.sources.find((s) => s.id === 'osm'), { id: 'namdong' }).queries.roads);
   });
 });

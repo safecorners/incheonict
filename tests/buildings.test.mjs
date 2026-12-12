@@ -158,7 +158,7 @@ describe('processed/buildings.json 계약', { skip: !existsSync(PROCESSED) && '�
   });
 
   test('manifest의 heightSource 분포와 건수가 정제 결과와 같다', () => {
-    const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings');
+    const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings').regions.namdong;
     const dist = {};
     for (const b of data.buildings) dist[b.heightSource] = (dist[b.heightSource] ?? 0) + 1;
     assert.deepEqual(entry.counts.heightSource, dist);

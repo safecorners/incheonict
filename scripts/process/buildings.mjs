@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst } from '../lib/common.mjs';
+import { ROOT, readManifestEntry, writeRegionRecord, appendProcessLog, nowKst } from '../lib/common.mjs';
 import { readShpRecords, groupRings, parsePrj, signedArea } from '../lib/shp.mjs';
 import { openDbf } from '../lib/dbf.mjs';
 import { createIdAssigner } from '../lib/points.mjs';
@@ -91,7 +91,7 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   return { building: b, areaFromShape, sigungu: v.A23, referenceDate: v.A22 };
 }
 
-export async function processBuildings({ dir }) {
+export async function processBuildings({ dir, region }) {
   const { missing } = checkShpSet(SHP_DIR, SHP_BASE);
   if (missing.length) throw new Error(`브이월드 SHP 파일이 없습니다: ${missing.join(', ')} (maps/raw/manual/README.md 참고)`);
   const entry = await readManifestEntry('buildings');
@@ -143,10 +143,7 @@ export async function processBuildings({ dir }) {
   await writeFile(outPath, `{"meta":${JSON.stringify(meta)},"buildings":[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]}\n`);
   const bytes = (await stat(outPath)).size;
 
-  entry.counts = stats;
-  entry.referenceDate = referenceDate;
-  entry.processedAt = nowKst();
-  await writeManifestEntry(entry);
+  await writeRegionRecord('buildings', region.id, { counts: stats, referenceDate, processedAt: nowKst() });
 
   const pct = (k) => `${k} ${stats.heightSource[k] ?? 0} (${(((stats.heightSource[k] ?? 0) / stats.kept) * 100).toFixed(1)}%)`;
   const summary = [

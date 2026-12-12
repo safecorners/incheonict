@@ -63,7 +63,7 @@ describe('processed/schoolzones.json 계약', { skip: !existsSync(PROCESSED) && 
       const [lon, lat] = z.coord;
       assert.ok(lon >= win[0] && lon <= win[2] && lat >= win[1] && lat <= win[3], z.id);
     }
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'schoolzones');
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'schoolzones').regions.namdong;
     assert.equal(manifest.counts.inWindow, data.zones.length);
   });
 });
