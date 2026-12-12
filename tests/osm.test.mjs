@@ -314,7 +314,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache, mirrorsFor, MIRRORS, describePart } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts, fetchWithSplit, hasSplitCache, mirrorsFor, MIRRORS, describePart, readSavedSource, retryAdvice } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -555,5 +555,24 @@ describe('describePart (조각마다 어디서·언제 받았는지)', () => {
 
   test('어디에도 기록이 없으면 null로 둔다', () => {
     assert.deepEqual(describePart({ ...base, cached: true, server: null }, undefined, now), { ...base, server: null, network: null, fetchedAt: null });
+  });
+});
+
+describe('readSavedSource (원본 옆 출처 파일 읽기)', () => {
+  test('있으면 읽고, 없거나 잘린 파일이면 undefined로 둔다(수집을 멈추지 않는다)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'osm-source-'));
+    const ok = join(dir, 'a.source.json');
+    const broken = join(dir, 'b.source.json');
+    await writeFile(ok, '{"server":"https://overpass-api.de/api/interpreter","network":"VPN","fetchedAt":"2026-12-13T06:00:00+09:00"}');
+    await writeFile(broken, '{"server":"https://overpass');
+    assert.equal((await readSavedSource(ok)).network, 'VPN');
+    assert.equal(await readSavedSource(broken), undefined);
+    assert.equal(await readSavedSource(join(dir, 'none.source.json')), undefined);
+  });
+});
+
+describe('retryAdvice (모든 서버가 실패했을 때 다시 실행 안내)', () => {
+  test('지역을 적어 기본 지역이 아닌 수집도 같은 지역으로 다시 실행하게 한다', () => {
+    assert.match(retryAdvice('namdong'), /node scripts\/collect-osm\.mjs --region namdong --via-vpn/);
   });
 });

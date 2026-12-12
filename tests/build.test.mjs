@@ -135,6 +135,11 @@ describe('prepareData (인라인 데이터 준비)', () => {
     assert.equal(decodeRoads(blocks.find(([id]) => id === 'data-roads')[1]).roads.length, 1);
     assert.match(report.steps.at(-1), /^3\. 데이터 창 축소/);
   });
+
+  test('--buffer 기록은 지역 제목을 쓴다', () => {
+    const { report } = prepareData(PROCESSED(), { buffer_m: 500, region: { id: 'incheon', title: '인천 내륙' } });
+    assert.match(report.steps.at(-1), /^3\. 데이터 창 축소: 인천 내륙 \+ 500 m/);
+  });
 });
 
 describe('layerByteLines (용량은 상한이 아니라 측정 대상)', () => {
@@ -339,6 +344,10 @@ describe('withRegionTitle (템플릿 제목을 지역 제목으로)', () => {
   test('목적격 조사를 지역 제목의 받침에 맞춘다', () => {
     assert.match(withRegionTitle(template, '인천 내륙'), /인천 내륙을 three\.js로/);
     assert.match(withRegionTitle(template, '인천 연수구'), /인천 연수구를 three\.js로/);
+  });
+
+  test('지역 제목에 $ 치환 패턴 글자가 있어도 그대로 넣는다', () => {
+    assert.match(withRegionTitle(template, "인천 $& 구"), /<title>인천 \$& 구 소방 3D 지도<\/title>/);
   });
 
   test('남동구 빌드는 템플릿 그대로다', () => {

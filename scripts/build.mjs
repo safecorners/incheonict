@@ -132,7 +132,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region } = {})
     zones = zones.filter((z) => inBox(z.coord, bbox));
     stations = stations.filter((s) => inBox(s.coord, bbox));
     roads = roads.filter((r) => r.nodes.every((id) => inBox(d.nodes.nodes[id], bbox)));
-    steps.push(`3. 데이터 창 축소: 남동구 + ${buffer_m} m (건물 ${before.buildings}→${buildings.length}, 도로 ${before.roads}→${roads.length}, 소방용수 ${before.hydrants}→${hydrants.length})`);
+    steps.push(`3. 데이터 창 축소: ${region?.title ?? '경계'} + ${buffer_m} m (건물 ${before.buildings}→${buildings.length}, 도로 ${before.roads}→${roads.length}, 소방용수 ${before.hydrants}→${hydrants.length})`);
   }
   bMeta.count = buildings.length;
 
@@ -182,8 +182,8 @@ const objectParticle = (word) => (endsWithBatchim(word) ? '을' : '를');
 
 export function withRegionTitle(template, title) {
   return template
-    .replaceAll(`${TEMPLATE_REGION_TITLE}${objectParticle(TEMPLATE_REGION_TITLE)}`, `${title}${objectParticle(title)}`)
-    .replaceAll(TEMPLATE_REGION_TITLE, title);
+    .replaceAll(`${TEMPLATE_REGION_TITLE}${objectParticle(TEMPLATE_REGION_TITLE)}`, () => `${title}${objectParticle(title)}`)
+    .replaceAll(TEMPLATE_REGION_TITLE, () => title);
 }
 
 export function assembleHtml(template, { boot, app, blocks, build = null }) {

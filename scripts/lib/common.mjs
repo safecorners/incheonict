@@ -100,7 +100,7 @@ export async function fetchWithRetry(urls, {
   throw err;
 }
 
-async function writeAtomic(path, text) {
+export async function writeAtomic(path, text) {
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.tmp-${process.pid}`;
   await writeFile(tmp, text);

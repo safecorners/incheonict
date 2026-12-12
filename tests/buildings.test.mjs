@@ -145,6 +145,17 @@ describe('createBuildingsWriter (결과를 모아 두지 않고 흘려 쓴다)',
     assert.equal(await readFile(outPath, 'utf8'), 'previous');
   });
 
+  test('finish가 실패해도 임시 파일을 남기지 않고 이전 결과를 지킨다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
+    const outPath = join(dir, 'out.json');
+    await writeFile(outPath, 'previous');
+    const writer = await createBuildingsWriter(outPath);
+    await writer.add({ id: 'x' });
+    await assert.rejects(writer.finish({ count: 1n }), TypeError);
+    assert.deepEqual(await readdir(dir), ['out.json']);
+    assert.equal(await readFile(outPath, 'utf8'), 'previous');
+  });
+
   test('finish 전까지는 이전 결과 파일을 그대로 두고 마지막에 한 번에 바꾼다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'buildings-writer-'));
     const outPath = join(dir, 'out.json');

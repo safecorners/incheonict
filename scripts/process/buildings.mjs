@@ -118,20 +118,23 @@ export async function createBuildingsWriter(outPath) {
       if (pendingBytes >= FLUSH_BYTES) await flush();
     },
     async finish(meta) {
-      await flush();
-      await body.close();
       const tmpPath = `${outPath}.tmp-${process.pid}`;
-      const out = await open(tmpPath, 'w');
+      let out = null;
       let bytes = 0;
       const write = async (chunk) => { bytes += (await out.write(chunk)).bytesWritten; };
       try {
+        await flush();
+        await body.close();
+        out = await open(tmpPath, 'w');
         await write(`{"meta":${JSON.stringify(meta)},"buildings":[\n`);
         for await (const chunk of createReadStream(bodyPath)) await write(chunk);
         await write('\n]}\n');
         await out.close();
+        out = null;
         await rename(tmpPath, outPath);
       } catch (err) {
-        await out.close().catch(() => {});
+        await body.close().catch(() => {});
+        await out?.close().catch(() => {});
         await rm(tmpPath, { force: true });
         throw err;
       } finally {
@@ -159,7 +162,7 @@ export async function processBuildings({ dir, region }) {
   const area = await regionArea(region);
   const outPath = join(dir, 'buildings.json');
   const dbf = await openDbf(join(SHP_DIR, `${SHP_BASE}.dbf`));
-  const writer = await createBuildingsWriter(outPath);
+  const writer = await createBuildingsWriter(outPath).catch(async (err) => { await dbf.close(); throw err; });
   const ids = createIdAssigner();
   const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, bySigungu: {}, byAddressDistrict: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
   const refDates = new Set();

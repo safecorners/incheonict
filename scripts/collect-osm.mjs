@@ -3,7 +3,7 @@ import { writeFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { ROOT, runMain, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
+import { ROOT, runMain, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst, writeAtomic } from './lib/common.mjs';
 import { parseOverpass, buildAoiBoundary, computeWindow, VEHICLE_HIGHWAY } from './process/osm.mjs';
 import { loadRegion, parseRegionArgs, processedDir } from './lib/region.mjs';
 import { toLocal, fromLocal } from '../src/geo/project.js';
@@ -64,6 +64,16 @@ out geom;`,
 
 export const sourcePathOf = (rawFile) => rawFile.replace(/\.json$/, '.source.json');
 
+export const retryAdvice = (regionId) => `Overpass 서버가 모두 실패했습니다. VPN을 켠 뒤 다시 실행하세요: node scripts/collect-osm.mjs --region ${regionId} --via-vpn`;
+
+export async function readSavedSource(path) {
+  try {
+    return JSON.parse(await readFile(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
 export function describePart(r, prev, current) {
   const known = r.cached ? (prev?.server ? prev : (r.saved ?? prev)) : { server: r.server, ...current };
   return {
@@ -98,8 +108,8 @@ async function runQuery(name, query, { mirrors, network }) {
     return r.body;
   });
   const sourcePath = sourcePathOf(file);
-  if (!cached) await writeFile(sourcePath, `${JSON.stringify({ server, network, fetchedAt: nowKst() }, null, 2)}\n`);
-  const saved = cached && existsSync(sourcePath) ? JSON.parse(await readFile(sourcePath, 'utf8')) : undefined;
+  if (!cached) await writeAtomic(sourcePath, `${JSON.stringify({ server, network, fetchedAt: nowKst() }, null, 2)}\n`);
+  const saved = cached ? await readSavedSource(sourcePath) : undefined;
   const json = parseOverpass(body);
   console.log(`✓ ${name}: ${json.elements.length}개 요소${cached ? ' (캐시)' : ` ← ${new URL(server).host}`}`);
   return { json, record: { file: relative(ROOT, file), hash, cached, server, saved, osmBase: json.osm3s?.timestamp_osm_base, elements: json.elements.length, tries } };
@@ -217,7 +227,7 @@ async function main(args) {
   } catch (e) {
     if (e.attempts) {
       const done = Object.keys(results);
-      throw new Error(`${e.message}\n받아 둔 조각: ${done.join(', ') || '없음'} (다시 실행하면 캐시에서 건너뜀)\nOverpass 미러가 모두 실패했습니다. VPN을 켠 뒤 다시 실행하세요: node scripts/collect-osm.mjs --via-vpn`);
+      throw new Error(`${e.message}\n받아 둔 조각: ${done.join(', ') || '없음'} (다시 실행하면 캐시에서 건너뜀)\n${retryAdvice(region.id)}`);
     }
     throw e;
   }
