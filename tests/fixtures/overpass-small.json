@@ -1,0 +1,63 @@
+{
+  "_comment": "손으로 만든 작은 Overpass 응답. 창(bbox)은 [126.69, 37.41, 126.77, 37.48]로 가정한다.",
+  "boundary": {
+    "version": 0.6,
+    "osm3s": { "timestamp_osm_base": "2026-12-12T00:00:00Z" },
+    "elements": [
+      {
+        "type": "relation", "id": 2,
+        "tags": { "boundary": "administrative", "admin_level": "6", "name": "남동구", "name:en": "Namdong-gu" },
+        "members": [
+          { "type": "way", "ref": 10, "role": "outer", "geometry": [
+            { "lon": 126.70, "lat": 37.42 }, { "lon": 126.76, "lat": 37.42 }, { "lon": 126.76, "lat": 37.47 } ] },
+          { "type": "way", "ref": 11, "role": "outer", "geometry": [
+            { "lon": 126.70, "lat": 37.42 }, { "lon": 126.70, "lat": 37.47 }, { "lon": 126.76, "lat": 37.47 } ] },
+          { "type": "way", "ref": 12, "role": "inner", "geometry": [
+            { "lon": 126.72, "lat": 37.44 }, { "lon": 126.73, "lat": 37.44 }, { "lon": 126.73, "lat": 37.45 },
+            { "lon": 126.72, "lat": 37.45 }, { "lon": 126.72, "lat": 37.44 } ] },
+          { "type": "node", "ref": 99, "role": "admin_centre", "lon": 126.732, "lat": 37.4463 }
+        ]
+      }
+    ]
+  },
+  "roads": {
+    "version": 0.6,
+    "osm3s": { "timestamp_osm_base": "2026-12-12T00:00:00Z" },
+    "elements": [
+      { "type": "way", "id": 100, "nodes": [1, 2, 3], "tags": { "highway": "primary", "name": "남동대로", "oneway": "yes", "lanes": "6" } },
+      { "type": "way", "id": 101, "nodes": [3, 4], "tags": { "highway": "residential" } },
+      { "type": "way", "id": 102, "nodes": [2, 5], "tags": { "highway": "secondary", "oneway": "-1" } },
+      { "type": "way", "id": 103, "nodes": [3, 6], "tags": { "highway": "motorway" } },
+      { "type": "way", "id": 104, "nodes": [5, 1], "tags": { "highway": "tertiary", "junction": "roundabout" } },
+      { "type": "way", "id": 105, "nodes": [2, 1, 4, 6, 3], "tags": { "highway": "tertiary", "name": "끊기는길", "oneway": "no" } },
+      { "type": "way", "id": 106, "nodes": [6, 7], "tags": { "highway": "motorway_link", "oneway": "no" } },
+      { "type": "node", "id": 1, "lon": 126.70, "lat": 37.43 },
+      { "type": "node", "id": 2, "lon": 126.71, "lat": 37.43 },
+      { "type": "node", "id": 3, "lon": 126.72, "lat": 37.43 },
+      { "type": "node", "id": 4, "lon": 126.80, "lat": 37.43 },
+      { "type": "node", "id": 5, "lon": 126.71, "lat": 37.44 },
+      { "type": "node", "id": 6, "lon": 126.73, "lat": 37.43 },
+      { "type": "node", "id": 7, "lon": 126.73, "lat": 37.50 }
+    ]
+  },
+  "water": {
+    "version": 0.6,
+    "osm3s": { "timestamp_osm_base": "2026-12-12T00:00:00Z" },
+    "elements": [
+      { "type": "way", "id": 200, "tags": { "natural": "coastline" }, "geometry": [
+        { "lon": 126.68, "lat": 37.42 }, { "lon": 126.72, "lat": 37.42 }, { "lon": 126.75, "lat": 37.43 } ] },
+      { "type": "way", "id": 201, "tags": { "natural": "water", "water": "pond", "name": "남동유수지" }, "geometry": [
+        { "lon": 126.74, "lat": 37.45 }, { "lon": 126.75, "lat": 37.45 }, { "lon": 126.75, "lat": 37.46 }, { "lon": 126.74, "lat": 37.45 } ] },
+      { "type": "way", "id": 202, "tags": { "waterway": "stream", "name": "장수천" }, "geometry": [
+        { "lon": 126.73, "lat": 37.46 }, { "lon": 126.74, "lat": 37.47 } ] },
+      { "type": "relation", "id": 203, "tags": { "type": "multipolygon", "natural": "water", "water": "river" }, "members": [
+        { "type": "way", "ref": 30, "role": "outer", "geometry": [
+          { "lon": 126.70, "lat": 37.46 }, { "lon": 126.80, "lat": 37.46 }, { "lon": 126.80, "lat": 37.465 } ] },
+        { "type": "way", "ref": 31, "role": "outer", "geometry": [
+          { "lon": 126.80, "lat": 37.465 }, { "lon": 126.70, "lat": 37.465 }, { "lon": 126.70, "lat": 37.46 } ] }
+      ] },
+      { "type": "way", "id": 204, "tags": { "natural": "water" }, "geometry": [
+        { "lon": 127.00, "lat": 37.00 }, { "lon": 127.01, "lat": 37.00 }, { "lon": 127.01, "lat": 37.01 }, { "lon": 127.00, "lat": 37.00 } ] }
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { verifyHtml } from '../scripts/verify.mjs';
+
+const VERIFY = fileURLToPath(new URL('../scripts/verify.mjs', import.meta.url));
+
+const page = ({ head = '', body = '' } = {}) => `<!DOCTYPE html><html><head>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+${head}</head><body>
+<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+<script type="application/json" id="data-roads">{"roads":[1,2,3]}</script>
+<script type="application/json" id="data-water">{"w":[]}</script>
+<script type="module">import * as THREE from 'three';</script>
+${body}</body></html>`;
+
+describe('verifyHtml', () => {
+  test('깨끗한 페이지는 통과한다 (링크 href는 요청이 아니다)', () => {
+    const r = verifyHtml(page(), { env: {} });
+    assert.deepEqual(r.problems, []);
+    assert.deepEqual(r.hosts, ['cdn.jsdelivr.net']);
+  });
+
+  test('크기 한도를 넘으면 실패한다', () => {
+    const r = verifyHtml(page(), { env: {}, maxBytes: 100 });
+    assert.ok(r.problems.some((p) => p.includes('크기')));
+  });
+
+  test('jsdelivr 밖의 스크립트·스타일·import는 실패한다', () => {
+    for (const extra of [
+      { head: '<script src="https://unpkg.com/three"></script>' },
+      { head: '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=X">' },
+      { body: '<script type="module">import x from "https://esm.sh/x";</script>' },
+      { head: '<style>@import url("https://evil.test/a.css"); body{background:url(https://tiles.test/1.png)}</style>' },
+      { body: '<img src="https://xdworld.vworld.kr/2d/Satellite/1.jpeg">' },
+    ]) {
+      const r = verifyHtml(page(extra), { env: {} });
+      assert.ok(r.problems.some((p) => p.includes('외부 호스트')), JSON.stringify(extra));
+    }
+  });
+
+  test('jsdelivr라도 /npm/ 밖의 경로(/gh/ 등)는 아티팩트 CSP에서 막히므로 실패한다', () => {
+    const r = verifyHtml(page({ head: '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/x.css">' }), { env: {} });
+    assert.ok(r.problems.some((p) => p.includes('/npm/')), r.problems.join('; '));
+  });
+
+  test('외부 fetch( 호출은 실패한다', () => {
+    const r = verifyHtml(page({ body: '<script>fetch("https://api.vworld.kr/req")</script>' }), { env: {} });
+    assert.ok(r.problems.some((p) => p.includes('fetch')));
+  });
+
+  test('두 인증키 문자열을 원문·디코딩 형태 모두 찾아낸다', () => {
+    const env = { DATA_GO_KR_SERVICE_KEY: 'abcDEF123%2B%2F%3D%3D', VWORLD_API_KEY: 'VW-KEY-1234' };
+    const decoded = verifyHtml(page({ body: '<p>abcDEF123+/==</p>' }), { env });
+    const vworld = verifyHtml(page({ body: '<p>VW-KEY-1234</p>' }), { env });
+    assert.ok(decoded.problems.some((p) => p.includes('DATA_GO_KR_SERVICE_KEY')));
+    assert.ok(vworld.problems.some((p) => p.includes('VWORLD_API_KEY')));
+    assert.ok(!decoded.problems.join(' ').includes('abcDEF123'), '보고서에 키를 쓰지 않는다');
+  });
+
+  test('레이어별 바이트를 data-* 블록 id로 센다', () => {
+    const r = verifyHtml(page(), { env: {} });
+    assert.equal(r.sizes['data-roads'], '{"roads":[1,2,3]}'.length);
+    assert.equal(r.sizes['data-water'], '{"w":[]}'.length);
+    assert.ok(r.sizes.total > r.sizes['data-roads']);
+  });
+});
+
+describe('verify.mjs CLI', () => {
+  test('키 문자열을 넣은 파일에는 0이 아닌 코드로 실패하고 키를 출력하지 않는다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'namdong-verify-'));
+    const file = join(dir, 'bad.html');
+    await writeFile(file, page({ body: '<p>VW-KEY-1234</p>' }));
+    const r = spawnSync(process.execPath, [VERIFY, file], { env: { ...process.env, VWORLD_API_KEY: 'VW-KEY-1234' }, encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.ok(!(r.stdout + r.stderr).includes('VW-KEY-1234'));
+  });
+
+  test('깨끗한 파일은 0으로 끝난다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'namdong-verify-'));
+    const file = join(dir, 'ok.html');
+    await writeFile(file, page());
+    const r = spawnSync(process.execPath, [VERIFY, file, '--no-repo-files'], { env: { ...process.env, VWORLD_API_KEY: 'VW-KEY-1234' }, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+});

@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dist",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/serve.mjs", "8765"],
+      "port": 8765,
+      "url": "http://localhost:8765"
+    },
+    {
+      "name": "dist-artifact-csp",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/serve.mjs", "8766", "--artifact-csp"],
+      "port": 8766,
+      "url": "http://localhost:8766"
+    }
+  ]
+}

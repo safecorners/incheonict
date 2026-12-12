@@ -1,0 +1,104 @@
+{
+  "sources": [
+    {
+      "id": "osm",
+      "source": "OpenStreetMap (Overpass API), ODbL",
+      "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+      "mirrors": [
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter"
+      ],
+      "method": "overpass",
+      "network": "직접 연결 (VPN 없음)",
+      "fetchedAt": "2026-12-12T11:41:25+09:00",
+      "rawFiles": [
+        "maps/raw/osm/boundary-7f7ace4da8.json",
+        "maps/raw/osm/roads-ed69054829.json",
+        "maps/raw/osm/water-lines-a59d38de08.json",
+        "maps/raw/osm/water-areas-54f3bccece.json",
+        "maps/raw/osm/water-landuse-316f2103e1.json"
+      ],
+      "queries": {
+        "boundary": {
+          "file": "maps/raw/osm/boundary-7f7ace4da8.json",
+          "hash": "7f7ace4da8",
+          "osmBase": "2026-12-12T02:31:28Z",
+          "elements": 1,
+          "server": null,
+          "network": null,
+          "fetchedAt": null
+        },
+        "roads": {
+          "file": "maps/raw/osm/roads-ed69054829.json",
+          "hash": "ed69054829",
+          "osmBase": "2026-12-12T02:33:34Z",
+          "elements": 75880,
+          "server": null,
+          "network": null,
+          "fetchedAt": null
+        },
+        "water": [
+          {
+            "part": "water-lines",
+            "file": "maps/raw/osm/water-lines-a59d38de08.json",
+            "hash": "a59d38de08",
+            "osmBase": "2026-12-12T02:39:34Z",
+            "elements": 61,
+            "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "network": "직접 연결 (VPN 없음)",
+            "fetchedAt": "2026-12-12T11:41:25+09:00"
+          },
+          {
+            "part": "water-areas",
+            "file": "maps/raw/osm/water-areas-54f3bccece.json",
+            "hash": "54f3bccece",
+            "osmBase": "2026-12-12T02:39:34Z",
+            "elements": 116,
+            "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "network": "직접 연결 (VPN 없음)",
+            "fetchedAt": "2026-12-12T11:41:25+09:00"
+          },
+          {
+            "part": "water-landuse",
+            "file": "maps/raw/osm/water-landuse-316f2103e1.json",
+            "hash": "316f2103e1",
+            "osmBase": "2026-12-12T02:39:34Z",
+            "elements": 0,
+            "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "network": "직접 연결 (VPN 없음)",
+            "fetchedAt": "2026-12-12T11:41:25+09:00"
+          }
+        ]
+      },
+      "counts": {
+        "roads": {
+          "raw": 15225,
+          "inWindow": 15117,
+          "split": 3,
+          "reversedOneway": 11,
+          "dropped": {
+            "outOfWindow": 111,
+            "missingNode": 0
+          }
+        },
+        "nodes": 58869,
+        "water": {
+          "raw": 177,
+          "features": 178,
+          "byKind": {
+            "coast": 4,
+            "river": 66,
+            "lake": 108
+          },
+          "dropped": {
+            "outOfWindow": 0,
+            "openRing": 0
+          }
+        }
+      },
+      "processedAt": "2026-12-12T11:41:52+09:00"
+    }
+  ],
+  "updatedAt": "2026-12-12T11:41:52+09:00"
+}
