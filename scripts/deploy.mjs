@@ -52,8 +52,9 @@ export async function deploy({ region, push, steps }) {
 
 // ---- 실제 단계 ----
 
-const git = (args, opts = {}) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', ...opts }).trim();
-const gitOk = (args) => {
+// stdio를 'ignore'나 'inherit'로 주면 출력이 null이다.
+const git = (args, opts = {}) => (execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', ...opts }) ?? '').trim();
+export const gitOk = (args) => {
   try { git(args, { stdio: 'ignore' }); return true; } catch { return false; }
 };
 

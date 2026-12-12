@@ -78,3 +78,15 @@ describe('deployMessage', () => {
     assert.equal(deployMessage(BUILD), `deploy: namdong 빌드 (소스 ${BUILD.commit})`);
   });
 });
+
+import { gitOk } from '../scripts/deploy.mjs';
+
+describe('gitOk', () => {
+  test('성공한 git 명령은 true (출력을 버려도)', () => {
+    assert.equal(gitOk(['rev-parse', '--verify', '--quiet', 'HEAD']), true);
+  });
+
+  test('실패한 git 명령은 false', () => {
+    assert.equal(gitOk(['rev-parse', '--verify', '--quiet', 'refs/heads/no-such-branch-xyz']), false);
+  });
+});
