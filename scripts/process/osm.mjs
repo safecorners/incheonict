@@ -1,12 +1,9 @@
-// OSM Overpass 원본 → maps/processed/<지역>/{boundary,roads,nodes,water,window}.json
-// 순수 변환 함수(build*)와 파일 입출력(processOsm)을 나눈다. 변환 함수는 픽스처로 테스트한다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { bboxOf, bufferBbox, pointInRing } from '../../src/geo/polygon.js';
 import { ROOT, readManifestEntry, writeManifestEntry, appendProcessLog, nowKst, summarizeBody } from '../lib/common.mjs';
 
-// 차량이 다니는 도로 등급. Overpass 쿼리와 렌더링이 같은 목록을 쓴다.
 export const VEHICLE_HIGHWAY = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road)(_link)?$/;
 
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
@@ -14,7 +11,6 @@ const roundPt = ([lon, lat]) => [round7(lon), round7(lat)];
 const samePt = (a, b) => a[0] === b[0] && a[1] === b[1];
 const inBbox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
 
-// Overpass는 오류도 HTTP 200 HTML이나 remark로 돌려준다. 정상 JSON일 때만 통과시킨다.
 export function parseOverpass(text) {
   let json;
   try {
@@ -27,7 +23,6 @@ export function parseOverpass(text) {
   return json;
 }
 
-// 여러 조각 쿼리의 응답을 하나로 합친다. 같은 (type, id)는 처음 것만 남기고, 기준 시각은 가장 이른 것을 쓴다.
 export function mergeOverpass(jsons) {
   const seen = new Set();
   const elements = [];
@@ -43,7 +38,6 @@ export function mergeOverpass(jsons) {
   return { osm3s: { timestamp_osm_base: bases[0] }, elements };
 }
 
-// 조각난 way들을 끝점끼리 이어 닫힌 링으로 만든다. 닫히지 않는 조각은 open으로 돌려준다.
 function stitch(lines) {
   const pool = lines.map((l) => l.slice());
   const rings = [];
@@ -56,7 +50,7 @@ function stitch(lines) {
       const i = pool.findIndex((l) => samePt(l[0], end) || samePt(l.at(-1), end));
       if (i < 0) {
         if (flipped) { open.push(cur); cur = null; break; }
-        cur.reverse(); // 반대쪽 끝에서 이어 본다
+        cur.reverse();
         flipped = true;
         continue;
       }
@@ -69,7 +63,6 @@ function stitch(lines) {
   return { rings, open };
 }
 
-// relation 멤버(out geom)에서 외곽·구멍 링을 만든다.
 export function assembleRings(members) {
   const ways = members.filter((m) => m.type === 'way' && Array.isArray(m.geometry) && m.geometry.length >= 2);
   const lines = (role) => ways.filter((m) => (role === 'inner' ? m.role === 'inner' : m.role !== 'inner'))
@@ -79,7 +72,6 @@ export function assembleRings(members) {
   return { outer: o.rings, inner: i.rings, open: [...o.open, ...i.open] };
 }
 
-// 외곽 링마다 그 안에 든 구멍을 붙여 Polygon / MultiPolygon을 만든다.
 function ringsToGeometry(outer, inner) {
   const polys = outer.map((ring) => [ring]);
   for (const hole of inner) {
@@ -105,7 +97,6 @@ export function buildBoundary(json, name) {
   };
 }
 
-// AOI bbox와 데이터 창(AOI bbox + 버퍼). 창은 소수 6자리에서 바깥쪽으로 반올림한다.
 export function computeWindow(geometry, buffer_m = 2000) {
   const aoiBbox = bboxOf(geometry);
   const [w, s, e, n] = bufferBbox(aoiBbox, buffer_m);
@@ -118,14 +109,12 @@ function parseOneway(tags) {
   if (v === 'yes' || v === 'true' || v === '1') return { oneway: true, reverse: false };
   if (v === '-1' || v === 'reverse') return { oneway: true, reverse: true };
   if (v === 'no' || v === 'false' || v === '0') return { oneway: false, reverse: false };
-  // 태그가 없을 때의 암묵 일방: 고속도로 본선, 회전교차로
   const implied = tags.highway === 'motorway' || tags.junction === 'roundabout' || tags.junction === 'circular';
   return { oneway: implied, reverse: false };
 }
 
 const intOrUndef = (v) => (v != null && /^\d+$/.test(v) ? Number(v) : undefined);
 
-// way를 창 안의 노드로만 잘라 조각으로 나누고, 실제로 쓰인 노드만 nodes에 담는다.
 export function buildRoads(json, bbox) {
   const coords = new Map();
   for (const e of json.elements) if (e.type === 'node') coords.set(e.id, roundPt([e.lon, e.lat]));
@@ -175,7 +164,6 @@ export function buildRoads(json, bbox) {
   return { roads, nodes, stats };
 }
 
-// Liang–Barsky. 경계에서 잘린 점은 그 경계 값으로 정확히 맞춘다.
 function clipSegment(a, b, [w, s, e, n]) {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const p = [-dx, dx, -dy, dy];
@@ -209,7 +197,6 @@ export function clipLineToBbox(line, bbox) {
   return parts.filter((p) => p.length >= 2 && !(p.length === 2 && samePt(p[0], p[1])));
 }
 
-// Sutherland–Hodgman. 닫힌 링을 돌려주고, 남는 것이 없으면 null.
 export function clipRingToBbox(ring, [w, s, e, n]) {
   let pts = samePt(ring[0], ring.at(-1)) ? ring.slice(0, -1) : ring.slice();
   const edges = [
@@ -285,8 +272,6 @@ export function buildWater(json, bbox) {
   return { features, stats };
 }
 
-// ---- 파일 입출력 ----
-
 async function writeJson(dir, name, data) {
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, name), `${JSON.stringify(data)}\n`);
@@ -294,8 +279,6 @@ async function writeJson(dir, name, data) {
 
 const readRaw = async (rel) => parseOverpass(await readFile(join(ROOT, rel), 'utf8'));
 
-// manifest의 osm 기록은 하나뿐이고, 마지막으로 수집한 지역의 원본을 가리킨다.
-// 다른 지역 원본으로 정제·빌드하면 창 밖 데이터가 빠진 채 조용히 결과가 나오므로 지역이 다르면 멈춘다.
 export function checkOsmRegion(entry, region) {
   if (!entry?.region) throw new Error(`manifest의 osm 수집 기록에 지역이 없습니다. node scripts/collect-osm.mjs --region ${region.id}로 다시 수집하세요`);
   if (entry.region !== region.id) {

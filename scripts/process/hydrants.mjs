@@ -1,4 +1,3 @@
-// 소방용수시설(소화전·급수탑·저수조·비상소화장치) 정제: 표준데이터 원본 → maps/processed/<지역>/hydrants.json
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -7,9 +6,6 @@ import { parseStandardPage } from '../lib/datago-standard.mjs';
 import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
-// 시설유형코드(fcltySeCode). 공식 페이지에 코드표가 없어 원본의 fcltyNo 표기로 확인했다(2026-12-12, process-log Task 6):
-// fcltyNo에 '소화전'이 든 153건은 모두 1, '지하식' 35건은 2, '급수탑' 20건은 3, '저수조' 11건은 4,
-// '승하강' 6건은 5, '비소함'(비상소화장치함) 50건은 6이었다. 다른 코드에 섞인 경우는 없다.
 export const HYDRANT_TYPES = {
   1: { type: '소화전', subtype: '지상식' },
   2: { type: '소화전', subtype: '지하식' },
@@ -32,7 +28,6 @@ export function buildHydrants(items, bbox) {
     if (coord[0] !== Number(it.longitude)) stats.swapped++;
     if (!inBbox(coord, bbox)) { stats.dropped.outOfWindow++; continue; }
 
-    // 시설번호는 유일하지 않다: 같은 번호에 유형이 다른 시설(소화전과 급수탑 등)이 있고, 유형까지 같은데 위치가 다른 경우도 있다.
     const id = ids.assign(`${code}:${text(it.fcltyNo)}`, coord);
     if (!id) { stats.dropped.duplicate++; continue; }
 

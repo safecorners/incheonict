@@ -1,7 +1,3 @@
-// 단일 HTML 빌드: src/index.html 템플릿에 앱 JS(로컬 모듈을 하나로 묶음)와 데이터를 인라인으로 넣는다.
-//   node scripts/build.mjs [--region namdong]  →  dist/<지역 설정 output> (남동구: dist/namdong-map.html)
-// 건물과 도로·노드는 압축 형식(src/geo/codec.js)으로, 나머지는 정제 JSON 그대로 넣는다. 레이어별 예산 표를 출력한다.
-//   node scripts/build.mjs [--min-area 20] [--buffer 500]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -18,7 +14,6 @@ const IMPORT_RE = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+(?:async\s+)?(function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
 const EXPORT_LIST_RE = /^export\s*\{([^}]*)\};?[ \t]*$/gm;
 
-// `{ a, b as c }` → `{ a, b: c }`, `* as X`는 모듈 객체 전체
 function toDestructure(clause) {
   const c = clause.trim();
   const star = /^\*\s+as\s+([\w$]+)$/.exec(c);
@@ -29,14 +24,12 @@ function toDestructure(clause) {
   return { named: `{ ${parts.join(', ')} }` };
 }
 
-// ES 모듈 그래프를 모듈 하나로 묶는다. 로컬 모듈은 블록 스코프로 감싸 최상위 이름 충돌을 막고,
-// bare import(three, three/addons/…)는 맨 위로 올려 중복을 없앤다. 순환 import는 지원하지 않는다.
 export async function bundleModules(entryPath) {
   const entry = resolve(entryPath);
   const base = dirname(entry);
   const order = [];
   const parsed = new Map();
-  const bare = new Map(); // 문장 → true
+  const bare = new Map();
   const visiting = new Set();
 
   async function visit(file) {
@@ -86,20 +79,16 @@ export async function bundleModules(entryPath) {
   return `${out.join('\n')}\n`;
 }
 
-// 원본 응답에서 이미 깨져 온 글자(U+FFFD)를 «(글자 깨짐)»으로 바꾼다. 원래 글자는 알 수 없으므로 지어내지 않고,
-// 카드에서 깨졌다는 사실이 보이게 한다. 아티팩트 게시는 U+FFFD가 든 HTML을 받지 않는다. 정제 데이터는 원본대로 둔다.
 export function markBrokenText(json) {
   let count = 0;
   const text = json.replace(/\uFFFD+/g, () => { count++; return '(글자 깨짐)'; });
   return { text, count };
 }
 
-// JSON을 <script type="application/json">에 넣는다. '<'를 \u003c로 바꿔 </script>로 블록이 닫히지 않게 한다.
 export function jsonScript(id, data) {
   return `<script type="application/json" id="${id}">${markBrokenText(JSON.stringify(data)).text.replace(/</g, '\\u003c')}</script>`;
 }
 
-// 빌드에 읽어 들이는 정제 데이터: 이름 → 파일
 const PROCESSED_FILES = {
   window: 'window.json', boundary: 'boundary.json', water: 'water.json', roads: 'roads.json', nodes: 'nodes.json',
   hydrants: 'hydrants.json', schoolzones: 'schoolzones.json', stations: 'stations.json', buildings: 'buildings.json',
@@ -113,8 +102,6 @@ function expandBbox([w, s, e, n], buffer_m) {
 }
 const inBox = ([lon, lat], [w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
 
-// 정제 데이터 → [블록 id, 넣을 값] 목록. 건물과 도로·노드는 압축 형식(src/geo/codec.js)으로 바꾼다.
-// 용량이 넘칠 때의 축소(SPEC 순서): minArea_m2(소형 부속 건물 제외), buffer_m(데이터 창을 남동구 + buffer로 축소).
 export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
   const steps = ['1. 인코딩 압축'];
   let win = d.window;
@@ -158,14 +145,12 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null } = {}) {
     'data-stations': { ...d.stations, stations },
     'data-buildings': { meta: bMeta, ...encodeBuildings(buildings, origin) },
   };
-  // 스트리밍 HTML: 가벼운 블록부터 문서 앞쪽에 놓는다(verify.mjs DATA_BLOCK_ORDER).
   const blocks = DATA_BLOCK_ORDER.filter((id) => byId[id] !== undefined).map((id) => [id, byId[id]]);
   return { blocks, report: { steps } };
 }
 
 const LOADER_DIR = join(ROOT, 'src', 'loader');
 
-// classic 부트스트랩: feed.js(export를 뗌) + bootstrap.js + __boot.init(블록 바이트 표)
 export function bootScript(expect) {
   const feed = readFileSync(join(LOADER_DIR, 'feed.js'), 'utf8').replace(/^export function /m, 'function ');
   if (/^export\s/m.test(feed)) throw new Error('src/loader/feed.js: 부트스트랩에 넣을 수 없는 export가 있습니다');
@@ -173,9 +158,6 @@ export function bootScript(expect) {
   return `${feed}\n${boot}\n__boot.init(${JSON.stringify(expect)});\n`;
 }
 
-// 템플릿에 부트스트랩(<head>), 앱 소스(실행되지 않는 블록 + 시작 신호), 데이터 블록(블록마다 도착 신호)을 넣는다.
-// blocks: [[id, jsonScript 결과]] — 순서 그대로 놓는다.
-// 이 빌드에 쓴 소스 커밋. 커밋하지 않은 변경이 있으면 dirty. 공개 버전에서 소스를 찾아가고 측정 줄에 남기기 위함이다.
 function sourceCommit() {
   const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
   return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain').length > 0 };
@@ -197,7 +179,6 @@ export function assembleHtml(template, { boot, app, blocks, build = null }) {
 
 const fmtBytes = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(2)} MiB` : `${(b / 1024).toFixed(1)} KiB`);
 
-// 레이어별 바이트 예산 표 (큰 순서, 한도 대비 %)
 export function budgetLines(sizes, max) {
   const rows = Object.entries(sizes).sort((a, b) => b[1] - a[1]);
   const total = rows.reduce((s, [, v]) => s + v, 0);
@@ -233,7 +214,6 @@ async function build(args) {
     processed[key] = JSON.parse(await readFile(path, 'utf8'));
   }
   processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
-  // 출처 패널의 OSM 기준일이 다른 지역 수집 기록에서 오지 않게 한다.
   checkOsmRegion(processed.manifest.sources.find((src) => src.id === 'osm'), region);
   const { blocks, report } = prepareData(processed, opts);
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));

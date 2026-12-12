@@ -1,5 +1,3 @@
-// 무의존성 ESRI Shapefile(.shp) Polygon 스트리밍 파서와 .prj(WKT) TM 파라미터 추출.
-// 파일 전체를 메모리에 올리지 않는다. 고정 크기 청크로 읽으며 레코드 경계를 넘는 부분만 이어 붙인다.
 import { open } from 'node:fs/promises';
 
 const HEADER_BYTES = 100;
@@ -8,7 +6,6 @@ const SHAPE_POLYGON = 5;
 
 const overlaps = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
-// 레코드 내용(record header 8바이트 뒤)에서 bbox와 링을 읽는다.
 function parsePolygon(buf, p) {
   const bbox = [buf.readDoubleLE(p + 4), buf.readDoubleLE(p + 12), buf.readDoubleLE(p + 20), buf.readDoubleLE(p + 28)];
   const nParts = buf.readInt32LE(p + 36);
@@ -26,8 +23,6 @@ function parsePolygon(buf, p) {
   return { bbox, rings };
 }
 
-// { index(0부터, 원본 순서 = DBF 레코드 순서), bbox, rings: [[[x, y]…]…] }를 차례로 낸다.
-// filterBbox를 주면 레코드 bbox가 겹치지 않는 것은 좌표를 풀지 않고 건너뛴다.
 export async function* readShpRecords(path, { chunkBytes = 1 << 20, filterBbox = null } = {}) {
   const fh = await open(path, 'r');
   try {
@@ -43,7 +38,6 @@ export async function* readShpRecords(path, { chunkBytes = 1 << 20, filterBbox =
     let index = 0;
     const chunk = Buffer.alloc(chunkBytes);
     for (;;) {
-      // 레코드 헤더(8바이트)와 내용이 다 들어올 때까지 채운다.
       let need = 8;
       if (buf.length >= 8) need = 8 + buf.readInt32BE(4) * 2;
       if (buf.length < need) {
@@ -69,7 +63,6 @@ export async function* readShpRecords(path, { chunkBytes = 1 << 20, filterBbox =
   }
 }
 
-// 링의 부호 있는 면적(신발끈). y가 위(북)인 좌표계에서 반시계 방향이 양수다.
 export function signedArea(ring) {
   let s = 0;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]);
@@ -86,13 +79,11 @@ function containsPoint(ring, [x, y]) {
   return inside;
 }
 
-// ESRI 규칙: 바깥 링은 시계 방향, 구멍은 반시계 방향. [[바깥, 구멍…]…]으로 묶는다.
-// 구멍은 그 첫 점을 품는 바깥 링에 붙이고, 품는 것이 없으면 마지막 바깥 링에 붙인다.
 export function groupRings(rings) {
   const polys = [];
   const holes = [];
   for (const ring of rings) (signedArea(ring) < 0 ? polys.push([ring]) : holes.push(ring));
-  if (!polys.length) return holes.map((h) => [h.slice().reverse()]); // 방향이 뒤집힌 데이터: 모두 바깥으로 본다
+  if (!polys.length) return holes.map((h) => [h.slice().reverse()]);
   for (const hole of holes) {
     const owner = polys.find((p) => containsPoint(p[0], hole[0])) ?? polys.at(-1);
     owner.push(hole);
@@ -100,7 +91,6 @@ export function groupRings(rings) {
   return polys;
 }
 
-// .prj WKT에서 횡메르카토르 파라미터를 뽑는다. 결과는 src/geo/tm.js의 매개변수 형태와 같다.
 export function parsePrj(wkt) {
   const projection = /PROJECTION\["([^"]+)"\]/.exec(wkt)?.[1];
   if (projection !== 'Transverse_Mercator') throw new Error(`Transverse_Mercator 투영만 지원합니다 (받은 값: ${projection ?? '없음'})`);

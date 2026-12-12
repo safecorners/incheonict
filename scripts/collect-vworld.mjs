@@ -1,7 +1,3 @@
-// 브이월드 수집 진입점.
-//   node scripts/collect-vworld.mjs buildings   # 사람이 받은 SHP 세트가 있는지 확인하고 manifest에 기록
-//   node scripts/collect-vworld.mjs satellite   # 위성 타일 1장 접근 확인(저장하지 않음)과 약관 판단을 manifest에 기록
-//   node scripts/collect-vworld.mjs             # 전체
 import { stat, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
@@ -41,9 +37,6 @@ async function collectBuildings() {
   return lines;
 }
 
-// ── 위성 (Satellite WMTS) ─────────────────────────────────────────────
-// 2026-12-12 약관 확인 결과: 브이월드 이용약관 제19조가 오픈플랫폼 데이터의 무단 저장과, 사전 승낙 없는 복제·타인 제공을 금지한다.
-// 위성 타일을 받아 HTML에 넣는 것은 저장이자 재배포이므로 위성 레이어를 뺀다(SPEC «브이월드 이용약관», Task 15).
 export const SATELLITE_DECISION = Object.freeze({
   included: false,
   decidedAt: '2026-12-12',
@@ -76,7 +69,6 @@ async function checkSatellite({ dir }) {
   const key = readKey('VWORLD_API_KEY');
   const win = JSON.parse(await readFile(join(dir, 'window.json'), 'utf8'));
   const tile = tileOf(win.focus.center, 17);
-  // 접근 확인용 1장: 응답 형식과 크기만 보고 파일로 저장하지 않는다.
   const res = await fetch(satelliteTileUrl(tile, key), { headers: { Referer: 'http://localhost/' }, signal: AbortSignal.timeout(30_000) });
   const body = Buffer.from(await res.arrayBuffer());
   const access = { tile, url: satelliteTileUrl(tile), status: res.status, contentType: res.headers.get('content-type'), bytes: body.length, jpeg: body[0] === 0xff && body[1] === 0xd8, saved: false, checkedAt: nowKst() };

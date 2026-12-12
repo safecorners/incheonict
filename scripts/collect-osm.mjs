@@ -1,7 +1,3 @@
-// OSM Overpass 수집: 지역 경계 → 데이터 창 → 창 안의 도로·수계. 지역 값은 regions/<지역>.json에서 온다.
-// 원본은 maps/raw/osm/에 쿼리 해시를 붙여 보관하고, 같은 쿼리는 다시 보내지 않는다.
-//   node scripts/collect-osm.mjs [--region namdong]            # 직접 연결
-//   node scripts/collect-osm.mjs [--region namdong] --via-vpn  # VPN으로 받았음을 기록
 import { createHash } from 'node:crypto';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -11,8 +7,6 @@ import { parseOverpass, buildBoundary, computeWindow, VEHICLE_HIGHWAY } from './
 import { loadRegion, parseRegionArgs, processedDir } from './lib/region.mjs';
 import { toLocal, fromLocal } from '../src/geo/project.js';
 
-// overpass-api.de(주 서버)는 2026-12-12 이 IP를 영구 차단했다고 응답해 목록에서 뺀다.
-// 2026-12-12 점검: mail.ru 정상, private.coffee·kumi는 같은 백엔드가 깨져 200 HTML 오류를 돌려줌.
 export const MIRRORS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
@@ -23,7 +17,6 @@ const RAW_DIR = join(ROOT, 'maps', 'raw', 'osm');
 
 const bboxFilter = ([w, s, e, n]) => `(${s},${w},${n},${e})`;
 
-// 지역 경계 relation 쿼리. 남동구 쿼리는 V1과 글자까지 같아 원본 캐시(쿼리 해시)를 그대로 쓴다.
 export function boundaryQuery({ aoi }) {
   if (aoi.include.length !== 1) throw new Error('경계 쿼리는 아직 포함 경계 하나만 지원합니다 (인천 내륙은 Task 5)');
   const [inc] = aoi.include;
@@ -39,7 +32,6 @@ way["highway"~"${VEHICLE_HIGHWAY.source}"]${bboxFilter(bbox)};
 out body;
 >;
 out skel qt;`,
-  // 수계는 조각 3개로 나눈다. mail.ru 미러가 무거운 합집합 쿼리에 간헐적으로 504를 내기 때문이다(2026-12-12).
   water: (bbox) => ({
     'water-lines': `[out:json][timeout:300];
 (
@@ -92,7 +84,6 @@ async function runQuery(name, query) {
   return { json, record: { file: relative(ROOT, file), hash, cached, server, osmBase: json.osm3s?.timestamp_osm_base, elements: json.elements.length, tries } };
 }
 
-// 첫 화면 집중구역: 지역 설정 focus.center 중심 focus.size_m 크기의 bbox
 export function focusBbox({ focus, origin }) {
   const [cx, cz] = toLocal(focus.center, origin);
   const [hw, hh] = [focus.size_m[0] / 2, focus.size_m[1] / 2];
@@ -132,7 +123,6 @@ async function main(args) {
     throw e;
   }
 
-  // 캐시에서 읽은 조각은 처음 받을 때의 서버·네트워크 기록을 이어받는다.
   const prevQuery = (r) => Object.values(previous?.queries ?? {}).flat().find((p) => p.file === r.file);
   const describe = (r) => {
     const prev = r.cached ? prevQuery(r) : undefined;
@@ -146,7 +136,7 @@ async function main(args) {
   const all = Object.values(results);
   const entry = {
     id: 'osm',
-    region: region.id, // 원본 쿼리(경계·창)는 지역마다 다르다. 정제·빌드가 이 값을 확인한다
+    region: region.id,
     source: 'OpenStreetMap (Overpass API), ODbL',
     endpoint: [...new Set(all.map((r) => describe(r).server).filter(Boolean))].join(', '),
     mirrors: MIRRORS,

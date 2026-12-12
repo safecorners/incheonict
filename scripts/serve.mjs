@@ -1,8 +1,3 @@
-// dist/를 localhost로 띄우는 개발용 정적 서버 (의존성 없음).
-//   node scripts/serve.mjs [포트] [--region namdong] [--rate <KiB/s>] [--artifact-csp]
-// --rate: 응답을 조각으로 나눠 그 속도로 흘려 보낸다. 스트리밍 HTML이 받는 도중에 그려지는지 눈으로 확인하기 위함이다.
-//   (측정용 스로틀은 scripts/measure.mjs의 CDP 네트워크 조건을 쓴다. 이 옵션은 개발 중 확인용이다.)
-// --artifact-csp: Claude 아티팩트 게시 규칙(guide pages)에 적힌 CSP를 근사해 헤더로 붙인다(V1 게시 전 확인용).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { basename, extname, join, normalize, sep } from 'node:path';
@@ -23,7 +18,6 @@ export const ARTIFACT_CSP = [
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg' };
 
-// size 바이트를 chunkBytes 조각으로 나누고, 조각마다 보낸 뒤 기다릴 시간(ms)을 붙인다.
 export function chunkPlan(size, { kibPerSec, chunkBytes = 16_384 } = {}) {
   if (!kibPerSec) return [{ start: 0, end: size, delay_ms: 0 }];
   const plan = [];

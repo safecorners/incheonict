@@ -1,5 +1,3 @@
-// 건물 정제: 브이월드 GIS건물통합정보 인천 SHP(EPSG:5186) → 데이터 창에 든 건물 → maps/processed/<지역>/buildings.json
-// 파일을 스트리밍으로 읽는다(.shp 청크, .dbf 레코드 단위). 속성 매핑과 높이 채우기 규칙은 SPEC «건물 속성 매핑».
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +12,7 @@ export const SHP_DIR = join(ROOT, 'maps', 'raw', 'manual', 'vworld-buildings');
 export const SHP_BASE = 'AL_D010_28_20261209';
 export const FLOOR_HEIGHT_M = 3;
 export const DEFAULT_HEIGHT_M = 3;
-export const MIN_SHAPE_AREA_M2 = 1; // 이보다 작은 외곽선은 그릴 수 없는 찌꺼기 도형으로 본다
+export const MIN_SHAPE_AREA_M2 = 1;
 const FIELDS = ['A1', 'A2', 'A4', 'A5', 'A6', 'A9', 'A12', 'A16', 'A22', 'A23', 'A24', 'A25', 'A26'];
 const EXTS = ['shp', 'shx', 'dbf', 'prj'];
 
@@ -23,14 +21,12 @@ export function checkShpSet(dir, base) {
   return { names, missing: names.filter((n) => !existsSync(join(dir, n))) };
 }
 
-// 높이: A16 > 0이면 그대로, 아니면 지상층수 × 3 m, 그것도 없으면 3 m. 어느 규칙을 썼는지 남긴다.
 export function fillHeight(height, floors) {
   if (height > 0) return { height_m: height, heightSource: 'height' };
   if (floors > 0) return { height_m: floors * FLOOR_HEIGHT_M, heightSource: 'floors' };
   return { height_m: DEFAULT_HEIGHT_M, heightSource: 'default' };
 }
 
-// WGS84 데이터 창의 네 모서리와 변 위의 점을 모두 품는 EPSG:5186 bbox(+여유 m). .shp를 빠르게 거르는 데 쓴다.
 export function tmFilterBbox([w, s, e, n], margin_m = 100, params = EPSG5186) {
   const xs = [];
   const ys = [];
@@ -45,7 +41,6 @@ export function tmFilterBbox([w, s, e, n], margin_m = 100, params = EPSG5186) {
   return [Math.min(...xs) - margin_m, Math.min(...ys) - margin_m, Math.max(...xs) + margin_m, Math.max(...ys) + margin_m];
 }
 
-// 건물명(A24) + 건물동명(A25). 원본에는 둘이 같거나(예: '리더스타워 A동' 두 번) 한쪽이 다른 쪽을 품는 경우가 있다.
 export function buildingName(name, dong) {
   if (!name || !dong) return name || dong || '';
   if (dong.includes(name)) return dong;
@@ -56,7 +51,6 @@ export function buildingName(name, dong) {
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
 const round2 = (v) => Math.round(v * 100) / 100;
 
-// 원본 레코드 하나 → { building } 또는 { reason }. 꼭짓점이 하나라도 창 밖이면 버린다(창 경계에 걸친 건물 포함).
 export function buildBuilding(rec, v, { window, deleted = false, params = EPSG5186 }) {
   if (deleted) return { reason: 'deleted' };
   const polys = groupRings(rec.rings).filter((p) => p[0].length >= 4);
@@ -71,7 +65,6 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
     if (lon >= w && lon <= e && lat >= s && lat <= n) inside++;
     return [round7(lon), round7(lat)];
   });
-  // 가장 큰 부분을 ring으로, 나머지는 parts로
   const sized = polys.map((p) => ({ p, area: Math.abs(signedArea(p[0])) - p.slice(1).reduce((a, h) => a + Math.abs(signedArea(h)), 0) }));
   sized.sort((a, b) => b.area - a.area);
   const shapeArea = sized.reduce((a, x) => a + x.area, 0);
@@ -134,7 +127,7 @@ export async function processBuildings({ dir }) {
   } finally {
     await dbf.close();
   }
-  stats.dropped.outOfWindow += stats.raw - stats.candidates; // bbox로 미리 건너뛴 레코드
+  stats.dropped.outOfWindow += stats.raw - stats.candidates;
   stats.kept = buildings.length;
   stats.idSuffixed = ids.stats.suffixed;
   const elapsed_s = (Date.now() - started) / 1000;
@@ -147,7 +140,6 @@ export async function processBuildings({ dir }) {
   };
   const outPath = join(dir, 'buildings.json');
   await mkdir(dir, { recursive: true });
-  // 한 줄에 건물 하나: diff와 부분 읽기가 쉽다.
   await writeFile(outPath, `{"meta":${JSON.stringify(meta)},"buildings":[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]}\n`);
   const bytes = (await stat(outPath)).size;
 

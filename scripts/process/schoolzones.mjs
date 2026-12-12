@@ -1,4 +1,3 @@
-// 어린이보호구역 정제: 표준데이터 전국 원본 → 데이터 창 안 → maps/processed/<지역>/schoolzones.json
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -7,7 +6,6 @@ import { text, inBbox, createIdAssigner } from '../lib/points.mjs';
 import { readStandardItems } from './hydrants.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
-// 원본에는 구역 범위가 없다. 법령상 보호구역은 시설 주출입문 기준 반경 300 m(필요시 500 m)라 표시용 기본값 300 m를 쓴다.
 export const DEFAULT_RADIUS_M = 300;
 
 export function buildSchoolzones(items, bbox) {

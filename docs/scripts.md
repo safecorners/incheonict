@@ -1,0 +1,33 @@
+# 스크립트 사용법
+
+코드에 주석을 두지 않으므로(AGENTS.md) 각 명령의 쓰임과 옵션을 여기에 모은다. `--region`을 빼면 `namdong`이다.
+
+## 수집
+
+| 명령 | 하는 일 |
+|---|---|
+| `node scripts/collect-osm.mjs [--region namdong] [--via-vpn]` | OSM Overpass: 지역 경계 → 데이터 창 → 창 안의 도로·수계. 원본은 `maps/raw/osm/`에 쿼리 해시를 붙여 두고, 같은 쿼리는 다시 보내지 않는다. `--via-vpn`은 VPN으로 받았음을 기록한다. 수집 기록(manifest `osm`)에 지역을 적는다. |
+| `node scripts/collect-datago.mjs [hydrants …]` | data.go.kr 수집. 이름을 주면 그 데이터셋만. 원본은 `maps/raw/datago/<id>/`에 페이지별로 남기고, 있으면 다시 받지 않는다. |
+| `node scripts/collect-vworld.mjs [--region namdong] [buildings] [satellite]` | `buildings`: 사람이 받은 SHP 세트가 있는지 확인하고 manifest에 기록. `satellite`: 위성 타일 1장 접근 확인(저장하지 않음)과 약관 판단 기록. 이름을 빼면 둘 다. |
+
+## 정제·비교
+
+| 명령 | 하는 일 |
+|---|---|
+| `node scripts/process.mjs [--region namdong] [osm hydrants schoolzones stations buildings]` | `maps/raw` → `maps/processed/<지역>/`. 단계 이름을 주면 그 단계만. |
+| `node scripts/compare-processed.mjs <기준 폴더> <비교 폴더>` | 두 정제 폴더를 파일마다 바이트 비교한다. 정제할 때마다 바뀌는 `generatedAt` 값만 뺀다. |
+
+## 빌드·검증·배포
+
+| 명령 | 하는 일 |
+|---|---|
+| `node scripts/build.mjs [--region namdong] [--min-area 20] [--buffer 500]` | `src/index.html` 템플릿에 부트스트랩, 앱 JS(로컬 모듈을 하나로 묶음), 데이터 블록을 넣어 `dist/<지역 output>`을 만든다. 건물·도로·노드는 압축 형식(`src/geo/codec.js`), 나머지는 정제 JSON 그대로. 레이어별 예산 표를 출력한다. |
+| `node scripts/verify.mjs <html> [--no-repo-files]` | 크기, 외부 호스트, 인증키 문자열, 외부 `fetch(`, 깨진 글자(U+FFFD), 데이터 블록 순서·도착 신호, modulepreload 버전, 막는 스타일시트, 레이어별 바이트. `--no-repo-files`를 빼면 `maps/manifest.json`과 `docs/process-log.md`에서도 키 문자열을 찾는다. |
+| `node scripts/deploy.mjs [--region namdong] [--push]` | 빌드 → 검증 → `gh-pages` 브랜치(git worktree)에 `index.html`을 커밋. `--push`일 때만 원격에 올린다. 원본 SHP가 저장소에 없어 CI에서 빌드할 수 없으므로 로컬에서 검증한 결과물만 올린다. 커밋하지 않은 변경으로 만든 빌드는 소스를 찾아갈 수 없어 올리지 않는다. |
+
+## 미리보기·측정
+
+| 명령 | 하는 일 |
+|---|---|
+| `node scripts/serve.mjs [포트] [--region namdong] [--rate <KiB/s>] [--artifact-csp]` | `dist/`를 localhost로 띄운다. `--rate`: 응답을 조각으로 나눠 그 속도로 흘려, 스트리밍 HTML이 받는 도중에 그려지는지 눈으로 본다(측정용 스로틀은 `measure.mjs`의 CDP 조건을 쓴다). `--artifact-csp`: Claude 아티팩트 게시 규칙의 CSP를 근사해 헤더로 붙인다. |
+| `node scripts/measure.mjs [--url <file://… \| http(s)://…>] [--region namdong] [--throttle none\|fast4g] [--vsync on\|off] [--repeat N] [--flags "a,b"] [--chrome <경로>] [--out <jsonl>] [--timeout <초>]` | Chrome을 임시 프로필로 띄워 CDP로 주소의 `#perf`를 열고, 앱의 측정 JSON에 실행 환경(기기, Chrome 버전, WebGL 렌더러, 조건, 빌드 커밋)을 붙여 `docs/perf/results.jsonl`에 한 줄씩 쌓는다. `--url`이 없으면 지역 빌드 결과를 `file://`로 연다. 측정 창은 화면에 띄운다(숨겨진 창은 rAF가 묶여 회전 수치가 틀린다). |

@@ -1,5 +1,3 @@
-// 소방서·119안전센터 정제: stations(소방청 좌표, 2018 등록) + centers(인천 배치 차량, 2026) → maps/processed/<지역>/stations.json
-// 두 데이터는 센터 이름으로 결합하고, 이름이 바뀐 센터는 주소로 결합한다. 좌표 필드 이름은 믿지 않고 값의 범위로 판별한다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -8,7 +6,6 @@ import { parseOdcloudPage } from '../lib/datago-odcloud.mjs';
 import { text, inBbox } from '../lib/points.mjs';
 import { normalizeLonLat } from '../../src/geo/project.js';
 
-// 'X소방서[_인천]-가운데-119 안전센터'. 가운데 토막에서 '(구.옛이름)'은 별칭, '(인천)'은 버리고, 마지막 '_' 뒤가 센터명이다.
 export function parseStationName(name) {
   const parts = text(name).split('-');
   const parent = parts[0].replace(/_인천$/, '').trim();
@@ -20,7 +17,6 @@ export function parseStationName(name) {
   return { parent, short, aliases };
 }
 
-// centers 센터명 → 센터명 토막. 안전센터가 아니면(구조대·지역대·소방정대·화재진압대) null.
 export function shortCenterName(name) {
   const s = text(name).replace(/\s+/g, '');
   if (!s.endsWith('안전센터')) return null;
@@ -30,7 +26,6 @@ export function shortCenterName(name) {
 
 const stripIncheon = (s) => text(s).replace(/^인천(?!소방본부)/, '');
 
-// 주소 비교 키: 도로명은 '도로명+번호'(공백 제거), 지번은 '동+번지'. 괄호 안(동 이름 등)은 버린다.
 export function addressKeys(address) {
   const s = text(address).replace(/\([^)]*\)/g, ' ');
   const keys = [];
@@ -39,7 +34,6 @@ export function addressKeys(address) {
   return [...new Set(keys)];
 }
 
-// '펌프차(2), 구급차' → { 펌프차: 2, 구급차: 1 }. 끝의 '등'은 뗀다. 비어 있으면 null.
 export function parseVehicles(list) {
   const items = text(list).split(',').map((s) => s.trim().replace(/\s*등$/, '')).filter(Boolean);
   if (!items.length) return null;
@@ -52,8 +46,6 @@ export function parseVehicles(list) {
   return out;
 }
 
-// stations의 이름 뒤바뀜. SPEC «실측 결과»가 짚었고, 인천시 누리집(인천남동소방서 오시는 길: 인주대로 714, 구월동)으로 확인했다.
-// 근거가 데이터에 남아 있을 때만 고친다: centers가 [1]을 [0] 행의 주소에 두고 있어야 한다.
 const KNOWN_SWAPS = [['남동소방서', '부평소방서']];
 
 export function fixKnownSwaps(rows, centers) {
@@ -115,7 +107,6 @@ function fromCentersRow(c, stats) {
   };
 }
 
-// 입력: { stations: odcloud 행[], centers: odcloud 행[] } (stations는 전국, 인천소방본부만 쓴다)
 export function buildStations({ stations: stationRows, centers: centerRows }, bbox) {
   const stats = {
     raw: { stations: stationRows.length, stationsIncheon: 0, centers: centerRows.length },
@@ -146,7 +137,6 @@ export function buildStations({ stations: stationRows, centers: centerRows }, bb
     cRecs.push(rec);
   }
 
-  // 결합: 같은 종류에서 이름(별칭 포함) → 주소 순서. stations 행은 한 번만 쓴다.
   const used = new Set();
   const merged = [];
   for (const c of cRecs) {

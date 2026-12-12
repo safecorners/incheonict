@@ -1,10 +1,3 @@
-// 측정: Chrome을 임시 프로필로 띄워 CDP로 주소를 열고, 앱이 #perf 모드로 남긴 측정 JSON에
-// 실행 환경(기기, Chrome 버전, WebGL 렌더러, 조건, 빌드 커밋)을 붙여 docs/perf/results.jsonl에 한 줄씩 쌓는다.
-//   node scripts/measure.mjs [--url <file://… | http(s)://…>] [--region namdong]
-//                            [--throttle none|fast4g] [--vsync on|off] [--repeat N] [--flags "a,b"]
-//                            [--chrome <경로>] [--out <jsonl>] [--timeout <초>]
-// --url이 없으면 지역 빌드 결과(dist/<output>)를 file://로 연다.
-// 측정 창은 화면에 띄운다. 숨겨진 창·패널은 rAF가 묶여 회전 수치가 틀린다(SPEC-incheon-perf «측정 조건»).
 import { appendFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { cpus, platform, release, tmpdir, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,7 +7,6 @@ import { ROOT, runMain, nowKst } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
 
-// Chrome DevTools 네트워크 프리셋의 실제 값. 출처 식을 그대로 옮긴다(2026-12-12 main에서 확인).
 export const THROTTLE = {
   fast4g: {
     preset: 'Fast 4G',
@@ -56,11 +48,9 @@ export function chromeArgs({ userDataDir, vsync }) {
     '--remote-debugging-port=0',
     '--no-first-run',
     '--no-default-browser-check',
-    // 주 디스플레이에 띄운다. 화면마다 주사율이 다를 수 있다(측정 줄의 env.display에 남긴다).
     '--window-position=0,0',
     `--window-size=${VIEWPORT[0]},${VIEWPORT[1] + 160}`,
     '--enable-precise-memory-info',
-    // 다른 창에 가려지거나 뒤로 가도 rAF·타이머를 늦추지 않는다
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
     '--disable-background-timer-throttling',
@@ -74,7 +64,6 @@ export function conditionOf(url, throttle, vsync) {
   return { load: isFile ? 'file' : 'network', throttle: throttle === 'none' ? null : THROTTLE[throttle], vsync, viewport: VIEWPORT, dpr: DPR };
 }
 
-// 앱 측정(window.__incheonMap.perf) + 실행 환경 → results.jsonl 한 줄
 export function resultLine({ perf, url, condition, build, flags, run, env, consoleErrors, at }) {
   return {
     at,
@@ -99,7 +88,6 @@ function median(values) {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
-// 여러 회차 → 숫자는 중앙값, 나머지는 첫 회차 값
 export function medianLine(runs) {
   const merge = (items) => {
     const first = items.find((x) => x !== null && x !== undefined);

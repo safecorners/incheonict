@@ -1,6 +1,3 @@
-// 출처·기준일 패널 내용을 manifest에서 만든다. 빌드가 결과를 data-credits 블록으로 HTML에 넣는다.
-// 날짜를 손으로 적지 않고 manifest에서 읽으므로 다시 수집하면 화면 표기도 함께 바뀐다.
-
 export const SOURCE_ORDER = ['osm', 'buildings', 'hydrants', 'stations', 'centers', 'schoolzones', 'satellite'];
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : null);
@@ -9,7 +6,6 @@ const range = (dates) => {
   return d.length === 1 ? d[0] : `${d[0]}~${d.at(-1)}`;
 };
 
-// 소스별 화면 문구. referenceDate(e)는 manifest 항목에서 기준일을 꺼낸다.
 const TEXT = {
   osm: {
     data: '구 경계·도로·수계',

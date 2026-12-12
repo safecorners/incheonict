@@ -1,5 +1,3 @@
-// 두 정제 폴더를 파일마다 바이트 비교한다. "generatedAt" 값만 비교에서 뺀다(정제할 때마다 바뀌는 시각).
-//   node scripts/compare-processed.mjs <기준 폴더> <비교 폴더>
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 

@@ -1,7 +1,3 @@
-// data.go.kr 수집 진입점. 데이터셋별 어댑터가 공용 수집기(표준데이터 / odcloud)를 부른다.
-//   node scripts/collect-datago.mjs                 # 전체
-//   node scripts/collect-datago.mjs hydrants        # 하나만
-// 원본은 maps/raw/datago/<id>/에 페이지별로 남기고, 있으면 다시 받지 않는다.
 import { join, relative } from 'node:path';
 
 import { ROOT, runMain, readKey, writeManifestEntry, readManifestEntry, appendProcessLog, nowKst } from './lib/common.mjs';
@@ -11,12 +7,10 @@ import { collectOdcloud } from './lib/datago-odcloud.mjs';
 const RAW = join(ROOT, 'maps', 'raw', 'datago');
 const STANDARD_BASE = 'https://api.data.go.kr/openapi';
 
-// 표준데이터 어댑터: 조회(query)마다 페이지를 넘기며 받는다.
 const STANDARD = {
   hydrants: {
     source: 'data.go.kr 전국소방용수시설표준데이터 (소방청)',
     endpoint: `${STANDARD_BASE}/tn_pubr_public_ffus_wtrcns_api`,
-    // 데이터 창이 인천 남동구 + 2 km라 시흥시(경기) 일부가 걸린다.
     queries: [
       { label: 'incheon', query: { ctprvnNm: '인천광역시' } },
       { label: 'siheung', query: { signguNm: '시흥시' } },
@@ -25,7 +19,6 @@ const STANDARD = {
   schoolzones: {
     source: 'data.go.kr 전국어린이보호구역표준데이터',
     endpoint: `${STANDARD_BASE}/tn_pubr_public_child_prtc_zn_api`,
-    // 시도·시군구 파라미터가 거부되어(2026-12-12 점검) 전국을 받아 데이터 창으로 거른다.
     queries: [{ label: 'all', query: {} }],
   },
 };
@@ -59,7 +52,6 @@ async function collectStandardDataset(id, key) {
   if (fetchedAny) await appendProcessLog(`data.go.kr 수집: ${id}`, lines);
 }
 
-// odcloud 어댑터: Swagger에서 최신 uddi를 찾아 전부 받는다(지역 필터 없음).
 const ODCLOUD = {
   stations: { source: 'data.go.kr 소방청_전국소방서 좌표현황(XY좌표)', namespace: '15138232/v1' },
   centers: { source: 'data.go.kr 인천광역시_119안전센터 위치', namespace: '15159534/v1' },

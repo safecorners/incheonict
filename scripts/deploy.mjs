@@ -1,8 +1,3 @@
-// GitHub Pages 배포: 빌드 → verify → gh-pages 브랜치(git worktree)에 index.html(+ variants/*.html) 커밋 → (--push) 올리기.
-//   node scripts/deploy.mjs [--region namdong]          # gh-pages에 커밋만 한다(올리지 않음)
-//   node scripts/deploy.mjs [--region namdong] --push   # 커밋 뒤 origin/gh-pages로 올린다
-// 원본 SHP가 저장소에 없어 CI에서 빌드할 수 없으므로, 로컬에서 빌드하고 검증을 통과한 결과물만 올린다(SPEC-incheon-perf 6).
-// 배포 커밋에는 빌드에 쓴 소스 커밋을 적는다. 커밋하지 않은 변경으로 만든 빌드는 소스를 찾아갈 수 없어 올리지 않는다.
 import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -30,7 +25,6 @@ function buildInfo(html) {
   return JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
 }
 
-// steps: build, readOutputs, verify, sourceOnRemote, publish, push — 테스트에서 바꿔 끼운다.
 export async function deploy({ region, push, steps }) {
   await steps.build(region);
   const outputs = await steps.readOutputs(region);
@@ -50,9 +44,6 @@ export async function deploy({ region, push, steps }) {
   return { build, files, message, pushed: push };
 }
 
-// ---- 실제 단계 ----
-
-// stdio를 'ignore'나 'inherit'로 주면 출력이 null이다.
 const git = (args, opts = {}) => (execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', ...opts }) ?? '').trim();
 export const gitOk = (args) => {
   try { git(args, { stdio: 'ignore' }); return true; } catch { return false; }
@@ -85,7 +76,7 @@ const realSteps = {
         await mkdir(dirname(join(dir, to)), { recursive: true });
         await copyFile(from, join(dir, to));
       }
-      await writeFile(join(dir, '.nojekyll'), ''); // Jekyll 처리 없이 파일 그대로 낸다
+      await writeFile(join(dir, '.nojekyll'), '');
       git(['-C', dir, 'add', '-A']);
       if (git(['-C', dir, 'status', '--porcelain'])) {
         git(['-C', dir, 'commit', '-q', '-m', message]);

@@ -1,14 +1,9 @@
-// Chrome DevTools Protocol: Node 내장 WebSocket만 쓴다(npm 의존성 없음).
-// Chrome을 임시 프로필로 띄우고, DevToolsActivePort 파일에서 포트를 읽어 페이지 대상에 붙는다.
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const DEFAULT_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-// 소켓 하나 위의 요청·응답(id)과 이벤트(method) 처리. ws는 send(text)와 addEventListener('message'|'close'|'error')만 있으면 된다.
-// 응답이 timeout_ms 안에 오지 않거나 소켓이 닫히면 요청을 거부한다. 그렇지 않으면 Chrome이 죽거나 멈췄을 때
-// 기다리는 쪽(measure.mjs의 측정 대기 등)이 마감 시각을 확인할 기회도 없이 영원히 멈춘다.
 export const CDP_TIMEOUT_MS = 30_000;
 
 export function createCdpClient(ws, { timeout_ms = CDP_TIMEOUT_MS } = {}) {
@@ -75,7 +70,6 @@ export async function connectCdp(url) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Chrome을 띄우고 디버깅 포트가 열릴 때까지 기다린다. args에 --user-data-dir와 --remote-debugging-port=0이 있어야 한다.
 export async function launchChrome({ chromePath = DEFAULT_CHROME, args, userDataDir, timeout_ms = 20_000 }) {
   const proc = spawn(chromePath, [...args, 'about:blank'], { stdio: 'ignore' });
   const exited = new Promise((resolve) => proc.once('exit', resolve));
@@ -100,7 +94,7 @@ export async function launchChrome({ chromePath = DEFAULT_CHROME, args, userData
           },
         };
       }
-    } catch { /* 아직 파일이 없음 */ }
+    } catch {}
     await sleep(100);
   }
   proc.kill();

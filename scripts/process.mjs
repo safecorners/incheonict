@@ -1,6 +1,3 @@
-// 정제 진입점: maps/raw → maps/processed/<지역>
-//   node scripts/process.mjs [--region namdong]        # 전체
-//   node scripts/process.mjs [--region namdong] osm    # 하나만
 import { runMain } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, processedDir } from './lib/region.mjs';
 import { processOsm } from './process/osm.mjs';
