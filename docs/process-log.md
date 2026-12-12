@@ -1008,3 +1008,10 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
     - 출처 파일의 `fetchedAt`(조각을 받은 시각)과 manifest 조각 기록(실행 시작 시각)이 다르다.
     - `processOsm`이 counts를 합치기 전에 경계 파일이 같은지 보지 않는다.
 - 빌드·검증 다시 확인: `node scripts/build.mjs && npm run verify` 통과, 15.85 MiB.
+
+### Checkpoint 2 준비: 로컬 Fast 4G 측정 (2026-12-13)
+
+- Pages 다시 올리기는 공개 게시라 사용자 확인을 기다린다. 그 전에 같은 빌드를 로컬 서버(`scripts/serve.mjs 8767`)에 Fast 4G 조건(1,012,500 B/s, 지연 165 ms)을 걸고 쟀다: `node scripts/measure.mjs --url http://localhost:8767/ --throttle fast4g --vsync on --repeat 3`.
+- 결과(3회 중앙값): 단계 1 1,517 ms, 마지막 데이터 블록 17,189 ms, ready 17,779 ms. 회전 120 fps(vsync 켬), 콘솔 오류 0건.
+- 로컬 서버는 압축하지 않아 15.85 MiB를 그대로 보낸다. Pages는 gzip(6.31 MiB)으로 보낸다. V1 남동구도 로컬 9.6 s, Pages 4.6 s로 차이가 컸다. 그래서 이 수치는 Pages 측정을 대신하지 않는다. 비압축 전송의 위쪽 경계로만 기록한다.
+- 단계 1(경계·해안선)은 V1 Pages(1.2~1.7 s)와 비슷한 1.5 s다. 스트리밍 HTML이라 첫 블록들이 먼저 도착하기 때문이다. 늦어지는 것은 건물 블록(11.2 MiB) 도착이다.
