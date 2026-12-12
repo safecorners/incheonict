@@ -6,7 +6,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `node scripts/collect-osm.mjs [--region namdong] [--via-vpn]` | OSM Overpass: 지역 경계 → 데이터 창 → 창 안의 도로·수계. 원본은 `maps/raw/osm/`에 쿼리 해시를 붙여 두고, 같은 쿼리는 다시 보내지 않는다. `--via-vpn`은 VPN으로 받았음을 기록한다. 수집 기록(manifest `osm`)에 지역을 적는다. |
+| `node scripts/collect-osm.mjs [--region namdong] [--only boundary] [--via-vpn]` | OSM Overpass: 지역 경계(포함·제외 구를 한 번에) → 데이터 창 → 창 안의 도로·수계. 지역 설정에 `osmTiles`가 있으면 도로·수계를 rows×cols 타일로 나눠 따로 질의·캐시한다. 원본은 `maps/raw/osm/`에 쿼리 해시를 붙여 두고, 같은 쿼리는 다시 보내지 않는다. `--only boundary`는 경계와 데이터 창만 받는다. `--via-vpn`은 VPN으로 받았음을 기록한다. 수집 기록은 manifest `osm.regions.<지역>`에 둔다. |
 | `node scripts/collect-datago.mjs [hydrants …]` | data.go.kr 수집. 이름을 주면 그 데이터셋만. 원본은 `maps/raw/datago/<id>/`에 페이지별로 남기고, 있으면 다시 받지 않는다. |
 | `node scripts/collect-vworld.mjs [--region namdong] [buildings] [satellite]` | `buildings`: 사람이 받은 SHP 세트가 있는지 확인하고 manifest에 기록. `satellite`: 위성 타일 1장 접근 확인(저장하지 않음)과 약관 판단 기록. 이름을 빼면 둘 다. |
 
@@ -14,15 +14,15 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `node scripts/process.mjs [--region namdong] [osm hydrants schoolzones stations buildings]` | `maps/raw` → `maps/processed/<지역>/`. 단계 이름을 주면 그 단계만. |
+| `node scripts/process.mjs [--region namdong] [osm hydrants schoolzones stations buildings]` | `maps/raw` → `maps/processed/<지역>/`. 단계 이름을 주면 그 단계만. 지역 설정 `clipTo: "aoi"`면 `boundary.json`의 AOI(포함 구 − 제외 구)로, 없으면 `window.json`의 직사각형 창으로 자른다. 정제 건수는 manifest `<소스>.regions.<지역>`에 둔다. |
 | `node scripts/compare-processed.mjs <기준 폴더> <비교 폴더>` | 두 정제 폴더를 파일마다 바이트 비교한다. 정제할 때마다 바뀌는 `generatedAt` 값만 뺀다. |
 
 ## 빌드·검증·배포
 
 | 명령 | 하는 일 |
 |---|---|
-| `node scripts/build.mjs [--region namdong] [--min-area 20] [--buffer 500]` | `src/index.html` 템플릿에 부트스트랩, 앱 JS(로컬 모듈을 하나로 묶음), 데이터 블록을 넣어 `dist/<지역 output>`을 만든다. 건물·도로·노드는 압축 형식(`src/geo/codec.js`), 나머지는 정제 JSON 그대로. 레이어별 예산 표를 출력한다. |
-| `node scripts/verify.mjs <html> [--no-repo-files]` | 크기, 외부 호스트, 인증키 문자열, 외부 `fetch(`, 깨진 글자(U+FFFD), 데이터 블록 순서·도착 신호, modulepreload 버전, 막는 스타일시트, 레이어별 바이트. `--no-repo-files`를 빼면 `maps/manifest.json`과 `docs/process-log.md`에서도 키 문자열을 찾는다. |
+| `node scripts/build.mjs [--region namdong] [--min-area 20] [--buffer 500]` | `src/index.html` 템플릿에 부트스트랩, 앱 JS(로컬 모듈을 하나로 묶음), 데이터 블록을 넣어 `dist/<지역 output>`을 만든다. 건물·도로·노드는 압축 형식(`src/geo/codec.js`), 나머지는 정제 JSON 그대로. 페이지 제목은 지역 설정 `title`로 바꾸고, 정제용 제외 경계 도형은 싣지 않는다. 레이어별 바이트 표를 출력한다(상한 없음). |
+| `node scripts/verify.mjs <html> [--no-repo-files]` | 크기(원본·gzip, 상한 없이 출력만), 외부 호스트, 인증키 문자열, 외부 `fetch(`, 깨진 글자(U+FFFD), 데이터 블록 순서·도착 신호, modulepreload 버전, 막는 스타일시트, 레이어별 바이트. `--no-repo-files`를 빼면 `maps/manifest.json`과 `docs/process-log.md`에서도 키 문자열을 찾는다. |
 | `node scripts/deploy.mjs [--region namdong] [--push]` | 빌드 → 검증 → `gh-pages` 브랜치(git worktree)에 `index.html`을 커밋. `--push`일 때만 원격에 올린다. 원본 SHP가 저장소에 없어 CI에서 빌드할 수 없으므로 로컬에서 검증한 결과물만 올린다. 커밋하지 않은 변경으로 만든 빌드는 소스를 찾아갈 수 없어 올리지 않는다. |
 
 ## 미리보기·측정

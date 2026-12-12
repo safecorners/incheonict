@@ -122,6 +122,17 @@ export function parseCollectArgs(args) {
   return opts;
 }
 
+export function keepCollectedParts(previousRecord, record) {
+  const previousQueries = previousRecord?.queries;
+  if (!previousQueries?.roads || previousQueries.boundary?.file !== record.queries.boundary.file) return record;
+  return {
+    ...previousRecord,
+    ...record,
+    rawFiles: [...new Set([...record.rawFiles, ...previousRecord.rawFiles])],
+    queries: { ...record.queries, roads: previousQueries.roads, water: previousQueries.water },
+  };
+}
+
 export function recordFetchedAt(results, previousRecord, now) {
   const allCached = results.every((r) => r.cached);
   return allCached && previousRecord?.fetchedAt ? previousRecord.fetchedAt : now;
@@ -196,7 +207,7 @@ async function main(args) {
     source: 'OpenStreetMap (Overpass API), ODbL',
     mirrors: MIRRORS,
     method: 'overpass',
-    regions: { ...previous?.regions, [region.id]: record },
+    regions: { ...previous?.regions, [region.id]: onlyBoundary ? keepCollectedParts(previousRecord, record) : record },
   });
 
   const lines = [`네트워크: ${network}`];

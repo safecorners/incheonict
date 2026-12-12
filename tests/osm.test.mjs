@@ -298,7 +298,7 @@ describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정
   });
 });
 
-import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles } from '../scripts/collect-osm.mjs';
+import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles, keepCollectedParts } from '../scripts/collect-osm.mjs';
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
@@ -336,6 +336,31 @@ describe('queryTiles (큰 데이터 창을 나눠 질의)', () => {
     assert.equal(byName.r1c1[2], byName.r1c2[0]);
     assert.equal(byName.r1c1[1], byName.r2c1[3]);
     assert.deepEqual([byName.r3c1[0], byName.r3c1[1], byName.r1c3[2], byName.r1c3[3]], [126.5, 37.3, 126.8, 37.6]);
+  });
+});
+
+describe('keepCollectedParts (--only boundary로 다시 받을 때)', () => {
+  const previous = {
+    fetchedAt: 'T0', rawFiles: ['b.json', 'r.json', 'w.json'], counts: { roads: {} }, processedAt: 'P',
+    queries: { boundary: { file: 'b.json' }, roads: [{ tile: 'r1c1', file: 'r.json' }], water: [{ part: 'water-lines', file: 'w.json' }] },
+  };
+
+  test('경계 원본이 같으면 이미 받은 도로·수계 기록과 정제 건수를 지우지 않는다', () => {
+    const record = keepCollectedParts(previous, { fetchedAt: 'T0', rawFiles: ['b.json'], queries: { boundary: { file: 'b.json' } } });
+    assert.deepEqual(record.queries.roads, previous.queries.roads);
+    assert.deepEqual(record.queries.water, previous.queries.water);
+    assert.deepEqual(record.rawFiles, ['b.json', 'r.json', 'w.json']);
+    assert.deepEqual(record.counts, previous.counts);
+  });
+
+  test('경계 원본이 바뀌었으면 옛 도로·수계 기록을 버린다 (창이 달라졌을 수 있다)', () => {
+    const fresh = { fetchedAt: 'T1', rawFiles: ['b2.json'], queries: { boundary: { file: 'b2.json' } } };
+    assert.deepEqual(keepCollectedParts(previous, fresh), fresh);
+  });
+
+  test('이전 기록이 없으면 그대로', () => {
+    const fresh = { rawFiles: ['b.json'], queries: { boundary: { file: 'b.json' } } };
+    assert.deepEqual(keepCollectedParts(undefined, fresh), fresh);
   });
 });
 
