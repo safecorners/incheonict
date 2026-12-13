@@ -205,13 +205,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 - 빌드 변형(`build`)은 변형 파일 링크로 연다.
 
 **Acceptance criteria:**
-- [ ] 등록 표 ↔ URL 플래그가 왕복 변환된다(테스트). 모르는 플래그는 무시하고 경고 한 줄을 띄운다.
-- [ ] 패널에서 바꾼 상태가 `window.__incheonMap.perf`의 기법 필드와 같다.
-- [ ] 등록 표에 시험용 항목 하나를 더하면 패널·플래그·기록에 함께 나타난다.
+- [x] 등록 표 ↔ URL 플래그가 왕복 변환된다(테스트). 모르는 플래그는 무시하고 경고 한 줄을 띄운다.
+- [x] 패널에서 바꾼 상태가 `window.__incheonMap.perf`의 기법 필드와 같다.
+- [x] 등록 표에 시험용 항목 하나를 더하면 패널·플래그·기록에 함께 나타난다.
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] 브라우저에서 토글 → `renderer.info`와 기록 필드 확인
+- [x] `node --test tests/`
+- [x] 브라우저에서 토글 → `renderer.info`와 기록 필드 확인
 
 **Dependencies:** Task 9
 **Files likely touched:** `src/techniques/registry.js`, `src/techniques/flags.js`, `src/ui/technique-panel.js`, `src/perf.js`, `tests/techniques.test.mjs`
