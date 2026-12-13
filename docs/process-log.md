@@ -1612,3 +1612,8 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - `node scripts/deploy.mjs --region incheon --push`로 gh-pages `1ca9892..4f41f24`. 파일은 `index.html`, `variants/incheon-map-codec-json.html`. JSON 변형(97.77 MB)의 50 MB 권장 크기 경고는 지난번과 같다.
 - **Pages 빌드**: `pages/builds/latest`가 `4f41f24`로 `built`.
 - **가벼운 확인** (시간 수치는 쓰지 않는다): 공개 HTML에 소스 커밋 `e891df4`가 있고, 변형 주소는 200이다. 앱 안 브라우저에서 공개 주소를 열어 확인했다. 완성 단계까지 갔고, 패널에 naive 선택지가 없고, AO는 체크박스와 슬라이더(100 %)로 보이며, 콘솔 오류는 0건이다. 확인 뒤 탭을 닫아 렌더 루프를 멈췄다.
+
+### Checkpoint 4 사람 검토 (2026-12-13)
+
+- 사용자가 배포본(gh-pages `4f41f24`, 소스 `e891df4`)에서 완성 화면과 글래스 패널을 검토했다. 따로 고칠 점은 말하지 않았다.
+- Checkpoint 4에서 남은 것은 «기법 11개 모두 토글·측정 완료»다.
