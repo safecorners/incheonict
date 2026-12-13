@@ -122,6 +122,23 @@ describe('panelRows (기법 패널에 그릴 행)', () => {
     const rows = panelRows(SAMPLE, { ...defaultState(SAMPLE), lod: 1200 });
     assert.deepEqual([rows[2].checked, rows[2].value], [true, 1200]);
   });
+  describe('패널에 내놓지 않는 선택지 (inPanel: false)', () => {
+    const HIDDEN_NAIVE = [{ ...SAMPLE[0], choices: [{ value: 'naive', label: '건물마다 메시', inPanel: false }, { value: 'merge', label: '전체 병합' }] }];
+
+    test('지금 고른 값이 아니면 패널에 그리지 않는다', () => {
+      const [mesh] = panelRows(HIDDEN_NAIVE, { mesh: 'merge' });
+      assert.deepEqual(mesh.options, [{ value: 'merge', label: '전체 병합', checked: true }]);
+    });
+
+    test('URL로 직접 고른 값이면 체크된 채로 보인다 (아무것도 고르지 않은 패널을 만들지 않는다)', () => {
+      const [mesh] = panelRows(HIDDEN_NAIVE, { mesh: 'naive' });
+      assert.deepEqual(mesh.options.map((o) => [o.value, o.checked]), [['naive', true], ['merge', false]]);
+    });
+
+    test('URL 플래그로는 그대로 고를 수 있다', () => {
+      assert.equal(parseFlags('?naive', HIDDEN_NAIVE).state.mesh, 'naive');
+    });
+  });
 });
 
 describe('등록 표에 항목 하나를 더하면', () => {
@@ -144,6 +161,11 @@ describe('등록 표에 항목 하나를 더하면', () => {
 });
 
 describe('TECHNIQUES (실제 등록 표)', () => {
+  test('naive(건물마다 메시)는 공개 패널에 내놓지 않는다: 누르면 기기가 멈출 수 있다', () => {
+    const [mesh] = panelRows(TECHNIQUES, defaultState(TECHNIQUES));
+    assert.deepEqual(mesh.options.map((o) => o.value), ['merge', 'chunk']);
+  });
+
   test('id가 겹치지 않고, 선택형 값 이름도 다른 id·값과 겹치지 않는다', () => {
     const names = TECHNIQUES.flatMap((t) => [t.id, ...(t.choices ?? []).map((c) => c.value)]);
     assert.equal(new Set(names).size, names.length);

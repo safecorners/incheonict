@@ -72,9 +72,14 @@ export function toFlags(state, techniques) {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
+const shownInPanel = (choice, value) => choice.inPanel !== false || choice.value === value;
+
 function panelRow(t, value) {
   const row = { id: t.id, label: t.label, apply: t.apply };
-  if (isChoice(t)) return { ...row, control: 'choice', options: t.choices.map((c) => ({ ...c, checked: c.value === value })) };
+  if (isChoice(t)) {
+    const options = t.choices.filter((c) => shownInPanel(c, value)).map(({ value: v, label }) => ({ value: v, label, checked: v === value }));
+    return { ...row, control: 'choice', options };
+  }
   if (isRange(t)) {
     const [min, max] = t.range;
     return { ...row, control: 'range', checked: value !== false, value: value === false ? t.default : value, min, max, step: t.step, unit: t.unit };
