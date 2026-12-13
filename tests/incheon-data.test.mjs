@@ -14,13 +14,21 @@ const EXCLUDED_PLACE = /영종구|강화군|옹진군|시흥시/;
 
 describe('인천 내륙 시설 (maps/processed/incheon)', { skip: !have('boundary.json', 'hydrants.json', 'schoolzones.json', 'stations.json') && '정제 결과 없음' }, () => {
   const inside = () => aoiFromBoundary(read('boundary.json')).contains;
+  const hasStationFields = (s) => s.name && ['소방서', '안전센터'].includes(s.kind) && s.parent
+    && ['centers', 'stations'].includes(s.coordSource) && (s.vehicles === null || typeof s.vehicles === 'object');
   const sources = [
-    ['hydrants.json', 'hydrants', 'hydrants'],
-    ['schoolzones.json', 'zones', 'schoolzones'],
-    ['stations.json', 'stations', 'stations'],
+    ['hydrants.json', 'hydrants', 'hydrants', (h) => h.type],
+    ['schoolzones.json', 'zones', 'schoolzones', (z) => z.facility && z.radius_m > 0],
+    ['stations.json', 'stations', 'stations', hasStationFields],
   ];
 
-  for (const [file, key, id] of sources) {
+  for (const [file, key, id, hasFields] of sources) {
+    test(`${id}: meta.source가 ${id}이고 모든 항목에 필수 필드가 있다`, () => {
+      const data = read(file);
+      assert.equal(data.meta.source, id);
+      for (const x of data[key]) assert.ok(x.id && hasFields(x), x.id);
+    });
+
     test(`${id}: 건수 > 0, 모든 좌표가 AOI 안, id 유일, manifest 인천 기록과 건수가 같다`, () => {
       const data = read(file);
       const items = data[key];
@@ -37,6 +45,23 @@ describe('인천 내륙 시설 (maps/processed/incheon)', { skip: !have('boundar
       assert.deepEqual(offending.map((x) => `${x.id} ${x.address}`), []);
     });
   }
+
+  test('stations: manifest 인천 기록에 좌표 뒤바뀜과 좌표 출처 건수가 있다', () => {
+    const { counts } = regionRecord('stations');
+    assert.ok(counts.swappedCoord);
+    assert.ok(counts.coordSource);
+  });
+
+  test('stations: 남동소방서와 산하 4개 센터가 있고 차량 정보는 null이다', () => {
+    const byName = Object.fromEntries(read('stations.json').stations.map((s) => [s.name, s]));
+    assert.ok(byName['남동소방서']);
+    for (const n of ['간석', '만수', '구월', '담방']) {
+      const s = byName[`${n}119안전센터`];
+      assert.ok(s, n);
+      assert.equal(s.parent, '남동소방서');
+      assert.equal(s.vehicles, null);
+    }
+  });
 
   test('stations: 영종소방서·공항소방서·강화소방서는 빠진다', () => {
     const names = read('stations.json').stations.map((s) => s.name);

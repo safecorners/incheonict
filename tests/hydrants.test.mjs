@@ -1,11 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 import { parseStandardPage } from '../scripts/lib/datago-standard.mjs';
 import { HYDRANT_TYPES, buildHydrants } from '../scripts/process/hydrants.mjs';
-import { ROOT } from '../scripts/lib/common.mjs';
 
 const WINDOW = [126.60, 37.40, 126.80, 37.50];
 const page = parseStandardPage(readFileSync(new URL('./fixtures/datago-standard-page.json', import.meta.url), 'utf8'));
@@ -92,24 +90,5 @@ describe('buildHydrants', () => {
   test('유형별 건수를 센다', () => {
     const { stats } = buildHydrants([row({ fcltyNo: 'a' }), row({ fcltyNo: 'b', fcltySeCode: '6 ' })], WINDOW);
     assert.deepEqual(stats.byType, { 소화전: 1, 비상소화장치: 1 });
-  });
-});
-
-const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'hydrants.json');
-describe('processed/hydrants.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
-  test('meta·건수·필드·창 안 좌표·id 유일', () => {
-    const data = JSON.parse(readFileSync(PROCESSED, 'utf8'));
-    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
-    assert.equal(data.meta.source, 'hydrants');
-    assert.ok(data.hydrants.length > 0);
-    assert.equal(data.meta.count, data.hydrants.length);
-    assert.equal(new Set(data.hydrants.map((h) => h.id)).size, data.hydrants.length);
-    for (const h of data.hydrants) {
-      assert.ok(h.id && h.type, h.id);
-      const [lon, lat] = h.coord;
-      assert.ok(lon >= win[0] && lon <= win[2] && lat >= win[1] && lat <= win[3], h.id);
-    }
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'hydrants').regions.namdong;
-    assert.equal(manifest.counts.inWindow, data.hydrants.length);
   });
 });

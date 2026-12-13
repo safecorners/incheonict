@@ -1,10 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { buildSchoolzones, DEFAULT_RADIUS_M } from '../scripts/process/schoolzones.mjs';
-import { ROOT } from '../scripts/lib/common.mjs';
 
 const WINDOW = [126.60, 37.40, 126.80, 37.50];
 const ROW = {
@@ -52,24 +49,5 @@ describe('buildSchoolzones', () => {
   test('시설 종류별 건수를 센다', () => {
     const { stats } = buildSchoolzones([row({}), row({ trgetFcltyNm: 'x', fcltyKnd: '어린이집' })], WINDOW);
     assert.deepEqual(stats.byKind, { 초등학교: 1, 어린이집: 1 });
-  });
-});
-
-const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'schoolzones.json');
-describe('processed/schoolzones.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
-  test('meta·건수·필드·창 안 좌표·id 유일·manifest 일치', () => {
-    const data = JSON.parse(readFileSync(PROCESSED, 'utf8'));
-    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
-    assert.equal(data.meta.source, 'schoolzones');
-    assert.ok(data.zones.length > 0);
-    assert.equal(data.meta.count, data.zones.length);
-    assert.equal(new Set(data.zones.map((z) => z.id)).size, data.zones.length);
-    for (const z of data.zones) {
-      assert.ok(z.id && z.facility && z.radius_m > 0, z.id);
-      const [lon, lat] = z.coord;
-      assert.ok(lon >= win[0] && lon <= win[2] && lat >= win[1] && lat <= win[3], z.id);
-    }
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'schoolzones').regions.namdong;
-    assert.equal(manifest.counts.inWindow, data.zones.length);
   });
 });

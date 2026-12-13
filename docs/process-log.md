@@ -1857,3 +1857,35 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **사용자 결정**: 하나로 합치고 delta를 지운다.
 - SPEC.md를 현재 시스템(V2) 기준으로 다시 썼다. V2가 바꾼 절(범위, 단계 로딩, 측정 틀, 기법, 화면·패널, 배포, README, Commands, 구조, Testing, Boundaries, 성공 기준)은 V2 내용으로, 그대로인 것(데이터 소스와 점검 사실, SHP 처리, 데이터 계약)은 현재 사실에 맞춰 남겼다. 결정 기록·규모 실측·완성 톤은 부록 A~C, V1 범위·결과와 하지 않기로 한 계획의 점검 결과는 부록 D로 옮겼다.
 - `SPEC-incheon-perf.md`를 지웠다. 마지막 내용은 커밋 `8c79f8e`에 있다. README와 tasks 머리말의 링크를 SPEC.md로 바꿨다. process-log와 tasks 본문의 «SPEC-incheon-perf» 언급은 당시 기록이라 그대로 둔다.
+
+# V3: 인천 지도 다듬기
+
+스펙: `SPEC-incheon-polish.md` · 계획: `tasks/plan.md`, `tasks/todo.md`
+
+## Phase 0: 남동구 제거
+
+시작 기준: `node --test tests/` 789개 통과, 건너뜀 0건, 3.9 s.
+
+### Task 1: 남동구 시설·건물 계약 테스트 정리 (2026-12-14)
+
+- `maps/processed/namdong/`을 읽던 계약 검사는 `buildings`, `hydrants`, `schoolzones` 말고 `stations`에도 있었다. 계획의 목록에서 빠져 있어 같이 다뤘다.
+- 남동구 검사 하나에 인천에 있는 검사와 없는 검사가 섞여 있었다. 그래서 겹치는 부분은 지우고, 없는 부분은 이 작업에서 바로 인천 쪽으로 옮겼다. Task 2는 `codec`, `labels`, `osm`만 다룬다.
+
+| 지운 남동구 검사 | 같은 내용의 인천 검사 |
+|---|---|
+| buildings «건물이 있고 meta 건수와 같다» | buildings 인천 «id가 유일하고 manifest 인천 기록의 건수·주소 구별 건수와 같다»(meta.count), «포함한 8개 구는 모두 있다»(건수 > 0) |
+| buildings «데이터 창 밖 꼭짓점이 0개다» | buildings 인천 «모든 꼭짓점이 AOI 안이다» |
+| buildings «id가 유일하고…»의 id 유일 | buildings 인천 «id가 유일하고 manifest…» |
+| buildings «manifest의 heightSource 분포와 건수…»의 건수 | 같은 인천 검사의 `counts.kept` |
+| hydrants·schoolzones·stations 계약의 건수, meta.count, id 유일, 창 안 좌표, manifest `inWindow` | incheon-data «건수 > 0, 모든 좌표가 AOI 안, id 유일, manifest 인천 기록과 건수가 같다» |
+
+| 인천에 없어 옮긴 검사 | 옮긴 곳 |
+|---|---|
+| buildings height_m > 0, heightSource 값, 필수 필드(ring ≥ 4, area > 0, pnu) | buildings 인천 «…필수 필드가 있다» |
+| buildings manifest heightSource 분포, 시군구 여럿 | buildings 인천 «manifest 인천 기록의 heightSource 분포…» |
+| buildings 샘플 5개와 원본 DBF 대조 | buildings 인천 같은 이름(인천 건물도 같은 `AL_D010_28` DBF의 `srcIndex`를 쓴다) |
+| hydrants·schoolzones·stations의 `meta.source`와 항목 필수 필드 | incheon-data «meta.source가 …이고 모든 항목에 필수 필드가 있다» |
+| stations manifest `swappedCoord`, `coordSource` | incheon-data «stations: manifest 인천 기록에 좌표 뒤바뀜과 좌표 출처 건수가 있다» |
+| stations «남동소방서와 산하 4개 센터, 차량 정보 null» | incheon-data 같은 내용(남동구는 인천 내륙 안이다) |
+
+- 결과: 네 파일에 `processed/namdong` 경로가 없다. 빠진 import(`existsSync`, `join`, `ROOT`)도 정리했다.

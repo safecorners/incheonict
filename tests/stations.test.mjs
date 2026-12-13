@@ -1,10 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { parseStationName, shortCenterName, addressKeys, parseVehicles, fixKnownSwaps, buildStations } from '../scripts/process/stations.mjs';
-import { ROOT } from '../scripts/lib/common.mjs';
 
 describe('parseStationName (stations 이름 → 소속·센터명)', () => {
   test('소방서-센터-119 안전센터', () => {
@@ -175,37 +172,5 @@ describe('buildStations', () => {
     assert.equal(namdong.address, '인천시 남동구 인주대로 714(구월동)');
     assert.equal(stats.fixes.length, 1);
     assert.equal(stations.some((s) => s.name === '부평소방서'), false, '부평소방서는 창 밖(갈산동)');
-  });
-});
-
-const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'stations.json');
-describe('processed/stations.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
-  const data = existsSync(PROCESSED) ? JSON.parse(readFileSync(PROCESSED, 'utf8')) : null;
-  test('필드, 창 안 좌표, id 유일, manifest 일치', () => {
-    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
-    assert.equal(data.meta.source, 'stations');
-    assert.equal(data.meta.count, data.stations.length);
-    assert.equal(new Set(data.stations.map((s) => s.id)).size, data.stations.length);
-    for (const s of data.stations) {
-      assert.ok(s.id && s.name && ['소방서', '안전센터'].includes(s.kind) && s.parent, s.id);
-      assert.ok(['centers', 'stations'].includes(s.coordSource), s.id);
-      assert.ok(s.vehicles === null || typeof s.vehicles === 'object', s.id);
-      const [lon, lat] = s.coord;
-      assert.ok(lon >= win[0] && lon <= win[2] && lat >= win[1] && lat <= win[3], s.id);
-    }
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'stations').regions.namdong;
-    assert.equal(manifest.counts.inWindow, data.stations.length);
-    assert.ok(manifest.counts.swappedCoord);
-    assert.ok(manifest.counts.coordSource);
-  });
-  test('남동소방서와 산하 4개 센터가 있고 차량 정보는 null이다', () => {
-    const byName = Object.fromEntries(data.stations.map((s) => [s.name, s]));
-    assert.ok(byName['남동소방서']);
-    for (const n of ['간석', '만수', '구월', '담방']) {
-      const s = byName[`${n}119안전센터`];
-      assert.ok(s, n);
-      assert.equal(s.parent, '남동소방서');
-      assert.equal(s.vehicles, null);
-    }
   });
 });

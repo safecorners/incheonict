@@ -27,9 +27,9 @@ node scripts/smoke-ui.mjs
 **설명:** `maps/processed/namdong/`을 읽는 데이터 계약 검사 중, 인천에 같은 검사가 이미 있는 것을 지운다. 인천 쪽 검사는 `incheon-data.test.mjs`, `buildings.test.mjs`의 인천 절, `aoi.test.mjs`에 있다. 지우기 전에 짝이 되는 인천 검사가 있는지 항목마다 대조한다.
 
 **수용 기준:**
-- [ ] `buildings`, `hydrants`, `schoolzones` 테스트에 `processed/namdong` 경로가 없다.
-- [ ] 지운 검사마다 같은 내용의 인천 검사 이름을 process-log에 대조표로 남긴다. 인천에 없는 검사는 지우지 않고 Task 2로 넘긴다.
-- [ ] 인천 실데이터 테스트가 건너뛰지 않고 실행된다(`node --test`의 skip 0건 확인).
+- [x] `buildings`, `hydrants`, `schoolzones` 테스트에 `processed/namdong` 경로가 없다.
+- [x] 지운 검사마다 같은 내용의 인천 검사 이름을 process-log에 대조표로 남긴다. 인천에 없는 검사는 지우지 않고 Task 2로 넘긴다.
+- [x] 인천 실데이터 테스트가 건너뛰지 않고 실행된다(`node --test`의 skip 0건 확인).
 
 **검증:** `node --test tests/`, `grep -n "processed', 'namdong'" tests/{buildings,hydrants,schoolzones}.test.mjs`의 결과가 비어 있음
 

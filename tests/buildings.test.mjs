@@ -209,73 +209,7 @@ describe('checkShpSet', () => {
   });
 });
 
-const PROCESSED = join(ROOT, 'maps', 'processed', 'namdong', 'buildings.json');
 const DBF = join(ROOT, 'maps', 'raw', 'manual', 'vworld-buildings', 'AL_D010_28_20261209.dbf');
-
-describe('processed/buildings.json 계약', { skip: !existsSync(PROCESSED) && '정제 결과 없음' }, () => {
-  const data = existsSync(PROCESSED) ? JSON.parse(readFileSync(PROCESSED, 'utf8')) : null;
-  const window = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8')).bbox;
-
-  test('건물이 있고 meta 건수와 같다', () => {
-    assert.ok(data.buildings.length > 10000);
-    assert.equal(data.meta.count, data.buildings.length);
-  });
-
-  test('모든 건물의 height_m이 0보다 크고 heightSource가 정해진 값이다', () => {
-    for (const b of data.buildings) {
-      assert.ok(b.height_m > 0, b.id);
-      assert.ok(['height', 'floors', 'default'].includes(b.heightSource), b.id);
-    }
-  });
-
-  test('데이터 창 밖 꼭짓점이 0개다', () => {
-    const [w, s, e, n] = window;
-    let outside = 0;
-    for (const b of data.buildings) {
-      for (const ring of [b.ring, ...(b.holes ?? []), ...(b.parts ?? []).flat()]) {
-        for (const [lon, lat] of ring) if (lon < w || lon > e || lat < s || lat > n) outside++;
-      }
-    }
-    assert.equal(outside, 0);
-  });
-
-  test('id가 유일하고 필수 필드가 있다', () => {
-    const ids = new Set();
-    for (const b of data.buildings) {
-      assert.ok(b.id && !ids.has(b.id), b.id);
-      ids.add(b.id);
-      assert.ok(b.ring.length >= 4 && b.area_m2 > 0 && typeof b.pnu === 'string', b.id);
-    }
-  });
-
-  test('manifest의 heightSource 분포와 건수가 정제 결과와 같다', () => {
-    const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings').regions.namdong;
-    const dist = {};
-    for (const b of data.buildings) dist[b.heightSource] = (dist[b.heightSource] ?? 0) + 1;
-    assert.deepEqual(entry.counts.heightSource, dist);
-    assert.equal(entry.counts.kept, data.buildings.length);
-    assert.ok(Object.keys(entry.counts.bySigungu).length > 1);
-  });
-
-  test('샘플 5개 건물의 속성이 원본 DBF와 일치한다', { skip: !existsSync(DBF) && '원본 DBF 없음' }, async () => {
-    const step = Math.floor(data.buildings.length / 5);
-    const dbf = await openDbf(DBF);
-    try {
-      for (let k = 0; k < 5; k++) {
-        const b = data.buildings[k * step];
-        const { values: v } = await dbf.read(b.srcIndex, ['A1', 'A2', 'A4', 'A5', 'A9', 'A16', 'A26']);
-        assert.equal(b.id, v.A1);
-        assert.equal(b.pnu, v.A2);
-        assert.equal(b.use ?? '', v.A9);
-        if (v.A4) assert.ok(b.address.startsWith(v.A4) && b.address.endsWith(v.A5), b.address);
-        if (v.A16 > 0) assert.equal(b.height_m, v.A16);
-        if (v.A26 > 0) assert.equal(b.floors, v.A26);
-      }
-    } finally {
-      await dbf.close();
-    }
-  });
-});
 
 const INCHEON = join(ROOT, 'maps', 'processed', 'incheon');
 describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync(join(INCHEON, 'buildings.json')) && '정제 결과 없음' }, () => {
@@ -304,5 +238,40 @@ describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync
     assert.equal(entry.counts.kept, data.buildings.length);
     assert.equal(data.meta.count, data.buildings.length);
     assert.equal(Object.values(entry.counts.byAddressDistrict).reduce((a, n) => a + n, 0), data.buildings.length);
+  });
+
+  test('모든 건물의 height_m이 0보다 크고 heightSource가 정해진 값이며 필수 필드가 있다', () => {
+    for (const b of data.buildings) {
+      assert.ok(b.height_m > 0, b.id);
+      assert.ok(['height', 'floors', 'default'].includes(b.heightSource), b.id);
+      assert.ok(b.ring.length >= 4 && b.area_m2 > 0 && typeof b.pnu === 'string', b.id);
+    }
+  });
+
+  test('manifest 인천 기록의 heightSource 분포가 정제 결과와 같고 시군구가 여럿이다', () => {
+    const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings').regions.incheon;
+    const dist = {};
+    for (const b of data.buildings) dist[b.heightSource] = (dist[b.heightSource] ?? 0) + 1;
+    assert.deepEqual(entry.counts.heightSource, dist);
+    assert.ok(Object.keys(entry.counts.bySigungu).length > 1);
+  });
+
+  test('샘플 5개 건물의 속성이 원본 DBF와 일치한다', { skip: !existsSync(DBF) && '원본 DBF 없음' }, async () => {
+    const step = Math.floor(data.buildings.length / 5);
+    const dbf = await openDbf(DBF);
+    try {
+      for (let k = 0; k < 5; k++) {
+        const b = data.buildings[k * step];
+        const { values: v } = await dbf.read(b.srcIndex, ['A1', 'A2', 'A4', 'A5', 'A9', 'A16', 'A26']);
+        assert.equal(b.id, v.A1);
+        assert.equal(b.pnu, v.A2);
+        assert.equal(b.use ?? '', v.A9);
+        if (v.A4) assert.ok(b.address.startsWith(v.A4) && b.address.endsWith(v.A5), b.address);
+        if (v.A16 > 0) assert.equal(b.height_m, v.A16);
+        if (v.A26 > 0) assert.equal(b.floors, v.A26);
+      }
+    } finally {
+      await dbf.close();
+    }
   });
 });
