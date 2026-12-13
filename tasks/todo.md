@@ -119,9 +119,9 @@ node scripts/smoke-ui.mjs
 **설명:** 아티팩트 목록에서 V1 남동구 지도를 찾는다. 제목, 링크, 마지막 수정일을 사람에게 보여 주고, 확인을 받은 뒤 `delete_artifact`로 지운다. 목록에 없거나 비슷한 것이 여러 개면 지우지 않고 묻는다.
 
 **수용 기준:**
-- [ ] 사람이 대상을 확인했다.
-- [ ] 삭제 뒤 아티팩트 목록에 그 아티팩트가 없다.
-- [ ] process-log에 지운 아티팩트의 제목과 날짜를 남긴다. 링크와 slug는 남기지 않는다.
+- [x] 사람이 대상을 확인했다.
+- [x] 삭제 뒤 아티팩트 목록에 그 아티팩트가 없다.
+- [x] process-log에 지운 아티팩트의 제목과 날짜를 남긴다. 링크와 slug는 남기지 않는다.
 
 **검증:** `list_artifacts`로 확인
 
@@ -132,9 +132,9 @@ node scripts/smoke-ui.mjs
 **규모:** XS
 
 ### Checkpoint 0: 남동구 제거
-- [ ] `node --test tests/` 전부 통과, skip 0건(인천 실데이터 있음)
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs dist/incheon-map.html` 통과
-- [ ] 성공 기준 1, 2, 3 충족
+- [x] `node --test tests/` 전부 통과, skip 0건(인천 실데이터 있음)
+- [x] `node scripts/build.mjs && node scripts/verify.mjs dist/incheon-map.html` 통과
+- [x] 성공 기준 1, 2, 3 충족
 - [ ] 사람 검토 후 Phase 1로
 
 ---

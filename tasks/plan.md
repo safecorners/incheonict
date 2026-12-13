@@ -59,12 +59,12 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 - [x] Task 3: 지역 이름 예시 값을 `incheon`으로 바꾸기
 - [x] Task 4: 남동구 설정·정제 결과·비교 스크립트 지우고 이름 `incheon-map`으로
 - [x] Task 5: README·scripts 문서에서 남동구 명령 정리
-- [ ] Task 6: V1 아티팩트 삭제 (사람 확인)
+- [x] Task 6: V1 아티팩트 삭제 (사람 확인)
 
 ### Checkpoint 0: 남동구 제거
-- [ ] `node --test tests/` 전부 통과, 인천 실데이터 테스트가 건너뛰지 않고 실행됨
-- [ ] `node scripts/build.mjs && node scripts/verify.mjs` 통과
-- [ ] 성공 기준 1(namdong 흔적), 3(아티팩트) 충족
+- [x] `node --test tests/` 전부 통과, 인천 실데이터 테스트가 건너뛰지 않고 실행됨
+- [x] `node scripts/build.mjs && node scripts/verify.mjs` 통과
+- [x] 성공 기준 1(namdong 흔적), 3(아티팩트) 충족
 - [ ] 사람 검토
 
 ### Phase 1: UI 배치

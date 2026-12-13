@@ -1931,3 +1931,17 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - `docs/scripts.md`: 머리말을 «지역은 `incheon`(인천 내륙) 하나이고, `--region`을 빼면 `incheon`이다»로 바꿨다. 명령 표의 `[--region namdong]` 다섯 곳은 `[--region incheon]`으로, `compare-processed.mjs` 행은 지웠다.
 - README: 빌드 크기 표의 `namdong-map.html` 행과 «V1 범위(남동구)는 `--region namdong`이다» 문장을 지웠다. README에는 V1이 남동구였다는 따로 된 역사 설명이 없었다(기법 표의 «V1 방식»은 남동구와 무관한 표현이라 그대로 둔다).
 - 지난 기록(process-log, `tasks/v1`, `tasks/v2`, `results.jsonl`)과 받아 둔 OSM 원본의 `Namdong-gu` 태그는 그대로다. SPEC.md 본문은 Task 16에서 고친다.
+
+### Task 6: V1 아티팩트 삭제 (2026-12-14)
+
+- 아티팩트 목록에서 맞는 것은 «인천 남동구 소방 3D 지도»(웹 페이지, 비공개, 마지막 수정 2026-12-12) 하나였다.
+- 사용자가 제목·링크·수정일을 보고 «지워»로 승인했다. 삭제 뒤 목록에서 «남동구»로 찾으면 결과가 없다.
+
+### Checkpoint 0: 남동구 제거 (2026-12-14)
+
+- `node --test tests/`: 781개 통과, 건너뜀 0건(인천 실데이터 테스트 모두 실행).
+- `node scripts/build.mjs && node scripts/verify.mjs dist/incheon-map.html`: 통과(14.22 MiB).
+- 성공 기준 1: `git ls-files`에 남은 `namdong` 경로는 `docs/perf/screens/namdong-pages-fast4g-*.jpg` 세 장뿐이다. process-log V2 Phase 1이 가리키는 지난 기록이라 남긴다. `src/`, `scripts/`, `tests/`, `regions/`의 `namdong`은 Task 4에 적은 예외뿐이다.
+- 성공 기준 2: 위 테스트 결과로 충족.
+- 성공 기준 3: V1 아티팩트가 목록에 없다.
+- 남은 것: 사람 검토.
