@@ -31,3 +31,4 @@
 |---|---|
 | `node scripts/serve.mjs [포트] [--region namdong] [--rate <KiB/s>] [--artifact-csp]` | `dist/`를 localhost로 띄운다. `--rate`: 응답을 조각으로 나눠 그 속도로 흘려, 스트리밍 HTML이 받는 도중에 그려지는지 눈으로 본다(측정용 스로틀은 `measure.mjs`의 CDP 조건을 쓴다). `--artifact-csp`: Claude 아티팩트 게시 규칙의 CSP를 근사해 헤더로 붙인다. |
 | `node scripts/measure.mjs [--url <file://… \| http(s)://…>] [--region namdong] [--throttle none\|fast4g] [--vsync on\|off] [--repeat N] [--flags "a,b"] [--chrome <경로>] [--out <jsonl>] [--timeout <초>]` | Chrome을 임시 프로필로 띄워 CDP로 주소의 `#perf`를 열고, 앱의 측정 JSON에 실행 환경(기기, Chrome 버전, WebGL 렌더러, 조건, 빌드 커밋)을 붙여 `docs/perf/results.jsonl`에 한 줄씩 쌓는다. `--url`이 없으면 지역 빌드 결과를 `file://`로 연다. 측정 창은 화면에 띄운다(숨겨진 창은 rAF가 묶여 회전 수치가 틀린다). |
+| `node scripts/perf-table.mjs [--check [README.md]]` | `docs/perf/results.jsonl`의 중앙값 줄(측정 목록 파일 + 실행 이름)에서 README 결과 표(마크다운)를 만든다. 표에 옮길 때만 반올림한다. `--check`는 README에 출력이 그대로 들어 있는지 확인하고 다르면 실패한다(`tests/perf-table.test.mjs`도 같은 확인). 표의 행 정의는 스크립트의 `TABLES`에 있다. |
