@@ -82,7 +82,8 @@
               "reversedOneway": 11,
               "dropped": {
                 "outOfWindow": 111,
-                "missingNode": 0
+                "missingNode": 0,
+                "outsideNodes": 1914
               }
             },
             "nodes": 58869,
@@ -97,10 +98,11 @@
               "dropped": {
                 "outOfWindow": 0,
                 "openRing": 0
-              }
+              },
+              "trimmedPolygons": 0
             }
           },
-          "processedAt": "2026-12-13T00:33:34+09:00"
+          "processedAt": "2026-12-14T01:19:11+09:00"
         },
         "incheon": {
           "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter, https://overpass.private.coffee/api/interpreter, https://overpass-api.de/api/interpreter",
@@ -746,7 +748,7 @@
               "trimmedPolygons": 12
             }
           },
-          "processedAt": "2026-12-13T06:25:27+09:00"
+          "processedAt": "2026-12-14T01:24:15+09:00"
         }
       }
     },
@@ -819,7 +821,7 @@
           "referenceDates": [
             "2024-02-07"
           ],
-          "processedAt": "2026-12-13T00:33:34+09:00"
+          "processedAt": "2026-12-14T01:19:11+09:00"
         },
         "incheon": {
           "counts": {
@@ -847,7 +849,7 @@
           "referenceDates": [
             "2024-02-07"
           ],
-          "processedAt": "2026-12-13T00:45:45+09:00"
+          "processedAt": "2026-12-14T01:24:15+09:00"
         }
       }
     },
@@ -927,7 +929,7 @@
             "2026-09-08",
             "2026-10-31"
           ],
-          "processedAt": "2026-12-13T00:33:34+09:00"
+          "processedAt": "2026-12-14T01:19:11+09:00"
         },
         "incheon": {
           "counts": {
@@ -971,7 +973,7 @@
             "2026-09-08",
             "2026-10-31"
           ],
-          "processedAt": "2026-12-13T00:45:45+09:00"
+          "processedAt": "2026-12-14T01:24:15+09:00"
         }
       }
     },
@@ -1023,7 +1025,7 @@
             },
             "nameFixes": 1
           },
-          "processedAt": "2026-12-13T00:33:34+09:00"
+          "processedAt": "2026-12-14T01:19:11+09:00"
         },
         "incheon": {
           "counts": {
@@ -1054,7 +1056,7 @@
             },
             "nameFixes": 1
           },
-          "processedAt": "2026-12-13T00:45:45+09:00"
+          "processedAt": "2026-12-14T01:24:15+09:00"
         }
       }
     },
@@ -1084,7 +1086,7 @@
             "otherUnits": 16,
             "unmatched": 8
           },
-          "processedAt": "2026-12-13T00:33:34+09:00"
+          "processedAt": "2026-12-14T01:19:11+09:00"
         },
         "incheon": {
           "counts": {
@@ -1094,7 +1096,7 @@
             "otherUnits": 16,
             "unmatched": 8
           },
-          "processedAt": "2026-12-13T00:45:45+09:00"
+          "processedAt": "2026-12-14T01:24:15+09:00"
         }
       }
     },
@@ -1158,6 +1160,15 @@
               "28237": 16510,
               "28275": 7324
             },
+            "byAddressDistrict": {
+              "제물포구": 4017,
+              "(없음)": 60,
+              "미추홀구": 34993,
+              "연수구": 16531,
+              "남동구": 27100,
+              "부평구": 16510,
+              "서해구": 7324
+            },
             "areaFromShape": 26441,
             "withHoles": 27,
             "multiPart": 0,
@@ -1172,7 +1183,7 @@
             }
           },
           "referenceDate": "2026-12-06",
-          "processedAt": "2026-12-13T00:42:02+09:00"
+          "processedAt": "2026-12-14T01:19:14+09:00"
         },
         "incheon": {
           "counts": {
@@ -1221,7 +1232,7 @@
             }
           },
           "referenceDate": "2026-12-06",
-          "processedAt": "2026-12-13T00:45:35+09:00"
+          "processedAt": "2026-12-14T01:24:21+09:00"
         }
       }
     },
@@ -1263,5 +1274,5 @@
       "rawFiles": []
     }
   ],
-  "updatedAt": "2026-12-13T06:25:27+09:00"
+  "updatedAt": "2026-12-14T01:24:21+09:00"
 }
