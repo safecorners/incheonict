@@ -237,7 +237,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [x] 워커와 메인 스레드 디코딩 결과가 같다(테스트).
-- [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL). — `file://`·localhost 확인. Pages는 아직(M3는 로컬 gzip 서버로 쟀다)
+- [x] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL). — `file://`·localhost 확인. Pages + Fast 4G 4회 모두 397조각을 워커에서 준비(`preparedIn: { worker: 397, main: 0 }`, `runs-pages.json`)
 - [x] (M3) 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다. (측정 2026-12-13, process-log «측정 M3(naive 제외)·M4»)
 
 **Verification:**
@@ -341,7 +341,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 ### Checkpoint 3: 기법
 - [x] `merge`, `naive`, `worker`, `chunk`, `stream`, `lod`, `codec`이 토글로 동작하고 각각 전후 측정이 있다 — naive는 측정 불가(기기 멈춤)와 그리기 호출 214,594로 기록, 이것을 완료로 인정(2026-12-13 사용자 결정)
-- [ ] 0→4단계가 실제 로딩으로 쌓인다(Pages + Fast 4G)
+- [x] 0→4단계가 실제 로딩으로 쌓인다(Pages + Fast 4G) — `load-pages-4g` 중앙값: 단계 0→5가 0.84/1.88/2.25/2.52/8.72/8.86 s, 마지막 블록 8.64 s보다 stage-1이 앞선다
 - [x] Pages 다시 배포 (2026-12-13, 소스 `16088a9`, Phase 4까지 포함·측정 전. 측정으로 값이 바뀌면 다시)
 - [ ] **사람 검토**: 쌓여 가는 화면, 기법별 수치
 
@@ -359,7 +359,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] 단계 0~5 스크린샷 (Pages + Fast 4G) — 로컬 gzip 서버 + Fast 4G로 찍음(`incheon-screens-finish-4g-*`). Pages 주소에서는 아직
+- [x] 단계 0~5 스크린샷 (Pages + Fast 4G) — `docs/perf/screens/incheon-screens-pages-4g-*` (로컬 gzip 서버본은 `incheon-screens-finish-4g-*`)
 
 **Dependencies:** Task 14
 **Files likely touched:** `src/theme.js`, `src/loader/bootstrap.js`, `src/index.html`, `src/layers/base.js`, `tests/theme.test.mjs`
