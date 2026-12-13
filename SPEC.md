@@ -1,7 +1,7 @@
 # Spec: 인천 내륙 소방 공공데이터 3D 지도 — three.js 성능 탐험
 
 Status: implemented — V1(남동구) 2026-12-12, V2(인천 내륙, 성능 탐험) 2026-12-14
-의도: [docs/intent/incheon-perf.md](docs/intent/incheon-perf.md) · 계획: [tasks/plan.md](tasks/plan.md), [tasks/todo.md](tasks/todo.md) (V1: [tasks/v1/](tasks/v1/)) · 기록: [docs/process-log.md](docs/process-log.md) · 결과: [README.md](README.md)
+의도: [docs/intent/incheon-perf.md](docs/intent/incheon-perf.md) · 계획: [tasks/v2/plan.md](tasks/v2/plan.md), [tasks/v2/todo.md](tasks/v2/todo.md) (V1: [tasks/v1/](tasks/v1/)) · 기록: [docs/process-log.md](docs/process-log.md) · 결과: [README.md](README.md)
 
 > 이 문서 하나가 현재 시스템을 설명한다. V2는 V1 스펙에서 바뀌는 것만 적은 delta spec(`SPEC-incheon-perf.md`)으로 진행했고, V2가 끝나 이 문서에 합친 뒤 지웠다. delta의 마지막 내용은 커밋 `8c79f8e`에 있다. V1만의 범위와 결과는 부록 D에 있다.
 
@@ -326,7 +326,7 @@ docs/
   perf/results.jsonl        → 측정 결과 (한 줄에 측정 한 번)
   perf/screens/             → 단계 스크린샷
 dist/                       → 빌드 결과물 (gitignore)
-tasks/                      → V2 계획·작업 목록, tasks/v1/ V1 계획
+tasks/                      → 진행 중인 계획·작업 목록, tasks/v1/·tasks/v2/ 지난 계획
 ```
 
 ## Code Style
