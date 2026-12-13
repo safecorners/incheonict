@@ -1646,3 +1646,8 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - 회전(vsync 켬): 42.6 fps, p95 25.1 ms. M4의 로컬 기본값과 같은 수준이다(AO 100 %, 하한 미달).
 - **스크린샷** (`screens-pages-4g`, `docs/perf/screens/incheon-screens-pages-4g-*.jpg`, Task 17): stage-1 사진은 데이터 3%를 받은 때 시 경계 와이어만 있고, stage-3 사진은 20%에서 첫 건물 조각이 보인다. ready 사진은 완성 화면에 측정 카드가 떠 있다.
 - 회차마다 stage-0이 0.24 s와 0.84~0.91 s로 갈린다. 첫 바이트가 오는 시간(Pages CDN 응답)의 차이로 보이고, 이번 측정의 판정에는 영향이 없다.
+
+### Checkpoint 3 사람 검토 (2026-12-14)
+
+- 사용자가 쌓여 가는 화면(Pages + Fast 4G 단계 스크린샷 `incheon-screens-pages-4g-*`)과 기법별 수치(M3·M4·M4a, Pages 측정)를 검토했다. 따로 고칠 점은 말하지 않았다.
+- Phase 5 앞에 남은 것은 Task M3의 «프레임 예산» 결정이다.
