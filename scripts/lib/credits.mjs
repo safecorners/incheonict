@@ -21,7 +21,7 @@ const TEXT = {
   },
   buildings: {
     data: '3D 건물',
-    source: '국토교통부 GIS건물통합정보 (ⓒ 브이월드), 인천 SHP',
+    source: '국토교통부 GIS건물통합정보 (ⓒ 브이월드), 인천 SHP · 공공데이터포털 15029175 (이용허락범위 제한 없음)',
     referenceDate: (e) => e.referenceDate,
   },
   hydrants: {

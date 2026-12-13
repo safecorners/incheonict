@@ -57,6 +57,11 @@ describe('buildCredits (실제 manifest, 남동구)', () => {
     assert.match(text, /© OpenStreetMap contributors/);
     assert.match(byId.buildings.note, /시흥시\(경기\) 구역은 건물 없음/);
   });
+
+  test('건물 출처에 근거 데이터셋 번호(공공데이터포털 15029175)와 이용허락범위가 있다', () => {
+    assert.match(byId.buildings.source, /공공데이터포털 15029175/);
+    assert.match(byId.buildings.source, /이용허락범위 제한 없음/);
+  });
 });
 
 describe('buildCredits (잘못된 manifest)', () => {
