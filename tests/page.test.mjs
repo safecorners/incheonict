@@ -13,9 +13,31 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(ruleBody('#title') ?? '', /pointer-events:\s*none/);
   });
 
+  const titleBlock = () => html.match(/<header[^>]*id="title"[\s\S]*?<\/header>/)?.[0] ?? '';
+
+  test('제목은 «INCHEON» 한 단어를 지도 위에 직접 얹는다 (글래스 카드가 아니다)', () => {
+    assert.match(titleBlock(), /<h1>INCHEON<\/h1>/);
+    assert.doesNotMatch(titleBlock(), /<header[^>]*class="[^"]*card/);
+  });
+
+  test('제목 아래 링크는 GitHub 아이콘 하나이고 이름(aria-label)과 인라인 SVG를 가진다', () => {
+    const links = [...titleBlock().matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
+    assert.equal(links.length, 1);
+    assert.match(links[0], /aria-label="소스와 측정 기록 \(GitHub\)"/);
+    assert.match(links[0], /<svg\b[^>]*aria-hidden="true"[\s\S]*<\/svg>/);
+  });
+
+  test('안내 문구가 없다', () => {
+    assert.doesNotMatch(html, /시설에 마우스를 올리거나 눌러/);
+  });
+
+  test('큰 제목 글자에는 지도 위에서 읽히도록 흰 테두리(halo)가 있다', () => {
+    assert.match(ruleBody('#title h1') ?? '', /text-shadow:[^;]*var\(--label-halo\)/);
+  });
+
   test('제목 안 링크는 클릭을 받는다', () => {
     assert.match(ruleBody('#title a') ?? '', /pointer-events:\s*auto/);
-    assert.match(html.match(/<header[^>]*id="title"[\s\S]*?<\/header>/)?.[0] ?? '', /<a href="https:\/\/github\.com\/safecorners\/incheonict"/);
+    assert.match(titleBlock(), /<a\b[^>]*href="https:\/\/github\.com\/safecorners\/incheonict"/);
   });
 
   test('제목·레이어·기법 패널은 한 열에 있어 높이가 바뀌어도 서로 겹치지 않는다', () => {

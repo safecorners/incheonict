@@ -1945,3 +1945,15 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - 성공 기준 2: 위 테스트 결과로 충족.
 - 성공 기준 3: V1 아티팩트가 목록에 없다.
 - 남은 것: 사람 검토.
+- **사람 검토**: 사용자가 1단계 작업을 시작하라고 해서 체크포인트 0을 마친 것으로 본다.
+
+## Phase 1: UI 배치
+
+### Task 7: 제목 «INCHEON»과 GitHub 아이콘, 탭 제목 (2026-12-14)
+
+- **RED**: `page.test.mjs`(h1 «INCHEON», 카드 아님, 링크 하나 + `aria-label` + SVG, 안내 문구 없음, 제목 halo), `build.test.mjs`(탭 제목 «INCHEON 3D 지도», `withRegionTitle` 없음)가 실패하는 것을 확인했다. `theme.test.mjs`의 제목 대비 검사는 처음부터 통과했다. 제목은 `ink`를 쓰므로 지도 바탕 여섯 색 위에서 모두 4.5:1을 넘는다. 이 검사는 앞으로 색을 바꿀 때 지키는 용도다.
+- **제목**: 글래스 카드를 걷고 지도 위에 직접 얹었다. `clamp(32px, 4.4vw, 52px)`, 굵기 800, 자간 .04em. 제목은 건물·도로 위에도 올 수 있다. 그래서 라벨과 같은 흰 halo(`--label-halo`)를 `text-shadow`로 둘렀다.
+- **GitHub 링크**: 32×32 원형 누름 면적에 20 px 마크를 넣었다(WCAG 2.2 최소 대상 24 px 이상). 마크는 GitHub가 링크용으로 허용하는 Invertocat 단색 마크다. Primer Octicons의 `mark-github` 경로(MIT)를 `currentColor`로 칠했다. 색은 `ink-muted`이고, 올리거나 포커스하면 `ink`가 된다. `title`도 같은 문구다.
+- **탭 제목·설명**: `<title>INCHEON 3D 지도</title>`. `claude:search` 설명의 «인천 남동구를»은 «인천 내륙을»으로 고쳤다.
+- **빌드**: 템플릿에 지역 자리표시자(«인천 남동구»)가 없어졌다. 그래서 `withRegionTitle`, `TEMPLATE_REGION_TITLE`, 받침·조사 함수를 지우고 템플릿을 그대로 쓴다. 지운 테스트 4개 자리에 새 테스트 2개를 넣었다. `docs/scripts.md`의 빌드 설명도 고쳤다.
+- **확인**: 테스트 784개 통과. 빌드·verify 통과. `serve.mjs`(localhost:8765)로 열어 제목과 아이콘을 눈으로 봤다. `file://` 직접 열기는 앱 안 브라우저의 크기 제한(2 MB)에 걸려 localhost로 대신했다.

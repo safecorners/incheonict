@@ -135,7 +135,7 @@ node scripts/smoke-ui.mjs
 - [x] `node --test tests/` 전부 통과, skip 0건(인천 실데이터 있음)
 - [x] `node scripts/build.mjs && node scripts/verify.mjs dist/incheon-map.html` 통과
 - [x] 성공 기준 1, 2, 3 충족
-- [ ] 사람 검토 후 Phase 1로
+- [x] 사람 검토 후 Phase 1로
 
 ---
 
@@ -151,13 +151,13 @@ node scripts/smoke-ui.mjs
 - 템플릿에 지역 자리표시자가 없어지므로 `withRegionTitle`과 그 테스트를 지운다.
 
 **수용 기준:**
-- [ ] `page.test.mjs`가 다음을 검사한다.
+- [x] `page.test.mjs`가 다음을 검사한다.
   - `<h1>`의 글자가 «INCHEON»이다.
   - 제목 안에 링크 하나만 있고, 그 링크는 `aria-label`과 SVG를 가진다.
   - 안내 문구가 없다.
   - 제목이 클릭을 받지 않고 링크는 받는다. 이 기존 규칙은 유지한다.
-- [ ] 빌드 결과의 `<title>`이 «INCHEON 3D 지도»다(`build.test.mjs`).
-- [ ] 큰 제목 글자는 지도 바탕 위에서 대비 4.5:1 이상이다(`theme.test.mjs`).
+- [x] 빌드 결과의 `<title>`이 «INCHEON 3D 지도»다(`build.test.mjs`).
+- [x] 큰 제목 글자는 지도 바탕 위에서 대비 4.5:1 이상이다(`theme.test.mjs`).
 
 **검증:** `node --test tests/`, 빌드·verify, `file://`로 열어 제목 확인(가벼운 확인)
 

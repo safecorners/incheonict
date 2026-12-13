@@ -440,28 +440,16 @@ describe('bootScript (classic 부트스트랩)', () => {
   });
 });
 
-import { withRegionTitle } from '../scripts/build.mjs';
-
-describe('withRegionTitle (템플릿 제목을 지역 제목으로)', () => {
+describe('페이지 제목 (템플릿에 고정, 지역 설정에서 오지 않는다)', () => {
   const template = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 
-  test('인천 내륙 빌드는 <title>·<h1>·설명에 남동구가 남지 않는다', () => {
-    const html = withRegionTitle(template, '인천 내륙');
-    assert.match(html, /<title>인천 내륙 소방 3D 지도<\/title>/);
-    assert.match(html, /<h1>인천 내륙 소방 3D 지도<\/h1>/);
-    assert.doesNotMatch(html, /남동구/);
+  test('브라우저 탭 제목은 «INCHEON 3D 지도»이고 남동구가 남지 않는다', () => {
+    assert.match(template, /<title>INCHEON 3D 지도<\/title>/);
+    assert.doesNotMatch(template, /남동구/);
   });
 
-  test('목적격 조사를 지역 제목의 받침에 맞춘다', () => {
-    assert.match(withRegionTitle(template, '인천 내륙'), /인천 내륙을 three\.js로/);
-    assert.match(withRegionTitle(template, '인천 연수구'), /인천 연수구를 three\.js로/);
-  });
-
-  test('지역 제목에 $ 치환 패턴 글자가 있어도 그대로 넣는다', () => {
-    assert.match(withRegionTitle(template, "인천 $& 구"), /<title>인천 \$& 구 소방 3D 지도<\/title>/);
-  });
-
-  test('남동구 빌드는 템플릿 그대로다', () => {
-    assert.equal(withRegionTitle(template, '인천 남동구'), template);
+  test('빌드가 템플릿 제목을 바꾸지 않는다 (지역 제목 치환 함수가 없다)', async () => {
+    const build = await import('../scripts/build.mjs');
+    assert.equal('withRegionTitle' in build, false);
   });
 });

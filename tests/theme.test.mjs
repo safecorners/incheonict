@@ -115,3 +115,12 @@ describe('패널 글자 대비 (WCAG AA 4.5:1)', () => {
   });
 });
 
+describe('큰 제목 글자 대비 (WCAG AA 4.5:1)', () => {
+  test('제목(ink)은 지도 바탕(모눈종이, 완성 바탕, 땅, 바깥, 물, 건물 면) 어디 위에서도 4.5:1 이상이다', () => {
+    const grounds = [THEME.css.paper, THEME.css.finish, THEME.scene.map.ground, THEME.scene.map.outside, THEME.scene.map.water, THEME.scene.buildings.face];
+    for (const ground of grounds) {
+      const ratio = contrast(hexRgb(THEME.css.ink), hexRgb(ground));
+      assert.ok(ratio >= 4.5, `ink on ${ground}: ${ratio.toFixed(2)}`);
+    }
+  });
+});

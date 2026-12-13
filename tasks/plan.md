@@ -65,10 +65,10 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 - [x] `node --test tests/` 전부 통과, 인천 실데이터 테스트가 건너뛰지 않고 실행됨
 - [x] `node scripts/build.mjs && node scripts/verify.mjs` 통과
 - [x] 성공 기준 1(namdong 흔적), 3(아티팩트) 충족
-- [ ] 사람 검토
+- [x] 사람 검토
 
 ### Phase 1: UI 배치
-- [ ] Task 7: 제목 «INCHEON»과 GitHub 아이콘, 탭 제목
+- [x] Task 7: 제목 «INCHEON»과 GitHub 아이콘, 탭 제목
 - [ ] Task 8: 오른쪽 위 원형 버튼과 레이어·기법 패널 여닫기
 - [ ] Task 9: UI 스모크 스크립트 (처음 화면, 패널 여닫기)
 - [ ] Task 10: 정보 카드를 제목 아래로, 출처를 하단 중앙으로
