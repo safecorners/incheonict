@@ -1,6 +1,6 @@
 # Spec Delta: 인천 내륙 3D 지도 — three.js 성능 탐험 (V2)
 
-Status: approved (2026-12-12) — 열린 질문 5개 해결 후 Plan 단계 진입. 계획: [tasks/plan.md](tasks/plan.md)
+Status: implemented (2026-12-14) — 결과는 SPEC.md «현재 시스템 (V2)»에 합쳤다. 성공 기준 대조표: docs/process-log.md «SPEC 성공 기준 대조표 (V2)» (기준 7 회전 하한은 미달, 결정 기록). 승인: 2026-12-12, 계획: [tasks/plan.md](tasks/plan.md)
 원본: [SPEC.md](SPEC.md) (V1, 남동구, 완료)
 의도: [docs/intent/incheon-perf.md](docs/intent/incheon-perf.md) (2026-12-12 확정)
 대체: SPEC.md에서 V2로 예정했던 화재 출동 시뮬레이션과 V3 데이터 보충은 하지 않는다. 이 문서가 새 V2다.

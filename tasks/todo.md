@@ -466,13 +466,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 결과 표는 `results.jsonl`에서 만드는 작은 스크립트로 옮겨, 손으로 옮겨 적지 않는다.
 
 **Acceptance criteria:**
-- [ ] 결과 표의 모든 수치가 `results.jsonl`의 줄로 추적된다(스크립트 출력과 README가 같다).
-- [ ] 기법 11개 모두 How 항목과 결과 표 행이 있다.
-- [ ] 재생성 명령을 새 셸에서 그대로 따라 하면 빌드가 된다(원본 SHP 필요 표기 포함).
+- [x] 결과 표의 모든 수치가 `results.jsonl`의 줄로 추적된다(스크립트 출력과 README가 같다). — 행마다 측정 줄 표기, naive 행만 센 값(측정 불가 기록)
+- [x] 기법 11개 모두 How 항목과 결과 표 행이 있다. (테스트)
+- [x] 재생성 명령을 새 셸에서 그대로 따라 하면 빌드가 된다(원본 SHP 필요 표기 포함). — `env -i` 새 셸, process-log «Task 20»
 
 **Verification:**
-- [ ] `node scripts/perf-table.mjs` 출력과 README 표 비교
-- [ ] README 명령 따라 하기
+- [x] `node scripts/perf-table.mjs` 출력과 README 표 비교 (`--check`, `tests/perf-table.test.mjs`)
+- [x] README 명령 따라 하기
 
 **Dependencies:** Checkpoint 4
 **Files likely touched:** `README.md`, `scripts/perf-table.mjs`, `tests/perf-table.test.mjs`
@@ -482,18 +482,18 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** SPEC-incheon-perf 성공 기준 1~11 대조표를 process-log에 쓰고 최종 빌드를 Pages에 올린다. SPEC.md에 V2 결과를 반영하고(V1/V2/V3 구분 갱신), delta spec의 `Status`를 `implemented`로 바꾼다.
 
 **Acceptance criteria:**
-- [ ] 성공 기준 11개 각각에 근거(파일, 측정 줄, 스크린샷, 주소)가 있는 대조표가 있다.
-- [ ] 전체 파이프라인(`process → build → verify → test`)을 처음부터 다시 실행해 통과한 기록이 있다.
-- [ ] SPEC.md가 현재 시스템(V2)을 설명한다.
+- [x] 성공 기준 11개 각각에 근거(파일, 측정 줄, 스크린샷, 주소)가 있는 대조표가 있다. (process-log «SPEC 성공 기준 대조표 (V2)»)
+- [x] 전체 파이프라인(`process → build → verify → test`)을 처음부터 다시 실행해 통과한 기록이 있다. (process-log «Task 21»)
+- [x] SPEC.md가 현재 시스템(V2)을 설명한다. («현재 시스템 (V2)» 절, delta spec `Status: implemented`)
 
 **Verification:**
-- [ ] 공통 검증 명령 (두 지역)
-- [ ] Pages 최종 스모크 + 두 조건 측정
+- [x] 공통 검증 명령 (두 지역)
+- [ ] Pages 최종 스모크 + 두 조건 측정 — 배포본 `4f41f24` 스모크 완료, 두 조건 측정은 같은 앱 소스(`bac1485` 이후 변경 없음)의 M4a·Pages 줄. 출처 고침(`4c0d706`)을 재배포한 뒤 스모크를 한 번 더 한다(배포 승인 대기)
 
 **Dependencies:** Task 20
 **Files likely touched:** `docs/process-log.md`, `SPEC.md`, `SPEC-incheon-perf.md`
 **Estimated scope:** S
 
 ### Checkpoint: Complete
-- [ ] SPEC-incheon-perf 성공 기준 1~11 전부 충족 (대조표)
+- [x] SPEC-incheon-perf 성공 기준 1~11 전부 충족 (대조표) — 기준 7(회전 하한)은 미달이고 SPEC이 요구한 결정과 수치를 기록했다(«AO 기본값: 100 % 유지»)
 - [ ] **사람 검토** 후 V2 종료

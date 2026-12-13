@@ -1794,3 +1794,42 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - 주소의 구별: (없음) 217, 검단구 26109, 계양구 16319, 남동구 27094, 미추홀구 38288, 부평구 32851, 서해구 31027, 연수구 17988, 제물포구 24688
 - 면적을 외곽선으로 계산 74397건, 구멍 있음 48건, 여러 부분 0건, id 접미사 13건
 - 데이터 기준일(A22): 20261206. 인천 SHP를 좌표로 거른다. AOI(인천 − 강화 − 옹진 − 영종) 안에 꼭짓점이 모두 든 건물만 남긴다.
+
+## Phase 5: 기록과 마무리
+
+### Task 20: README와 결과 표 (2026-12-14)
+
+- **결과 표 스크립트** (`scripts/perf-table.mjs`): `results.jsonl`에서 측정 목록 파일 + 실행 이름으로 중앙값 줄을 찾아 마크다운 표 6개를 만든다(출발점과 최종 기본값, 건물 형상, 로딩, 완성 장면 토글, AO 해상도, 회전 하한). 행마다 «측정 줄»(`phase3/frame-fit` 식)을 적어 모든 수치가 결과 파일의 한 줄로 추적된다. 열 이름에 기계와 무관(◇)·기계마다 다름(◆)을 표시하고, 측정 기기·창·네트워크 조건·잰 빌드 커밋을 잰 줄들의 `env`·`condition`·`build`에서 모아 적는다.
+  - 같은 실행을 다시 재서 중앙값 줄이 둘이면 나중 줄을 쓴다. 줄이 없으면 멈춘다(테스트).
+  - `naive` 행만 측정 줄이 아니다. «naive 측정 포기»대로 «측정 불가(기기 멈춤)»와 센 그리기 호출 214,594를 쓰고, 표 설명에 그 출처를 적었다.
+  - `--check README.md`와 `tests/perf-table.test.mjs`가 README에 출력이 그대로 들어 있는지 확인한다. 기법 11개가 모두 표의 행에 나오는지도 테스트한다.
+  - 만든 표의 값은 process-log M3·M4·M4a·Pages 측정 절의 표와 같았다.
+- **README**: 한 줄 소개와 Pages 링크, 쌓여 가는 화면(Pages + Fast 4G 단계 시각), How(기법 11개의 파일과 무엇을·왜), 결과 표와 빌드 크기, 읽는 법, Learned 8줄, 플래그, 재생성 명령(원본 SHP 필요 표기), 출처, 누가 무엇을 했나.
+- **재생성 명령 따라 하기**: 환경변수를 비운 새 셸(`env -i PATH HOME zsh -f`)에서 README 명령을 그대로 돌렸다. 정제(인천) → 빌드·verify 통과(14.21 MiB, gzip 6.83 MiB) → JSON 변형 빌드 → `perf-table --check` 통과. 정제 결과는 기준본과 `generatedAt`만 다르다.
+
+### Task 21: 최종 재생성, 스모크, 출처 고침 (2026-12-14)
+
+- **파이프라인 처음부터** (`process → build → verify → test`):
+  - 정제 전 `maps/processed/{incheon,namdong}`(건물 JSON 포함)을 기준본으로 복사하고 `node scripts/process.mjs --region namdong`, `--region incheon`을 다시 돌렸다(2.9 s, 6.7 s). `compare-processed`로 두 지역 모두 9개 파일이 `generatedAt`만 빼고 같다. 남동구 기준본은 Task 1에서 V1과 같다고 확인한 것이라 «`--region namdong` 재생성 = V1»이 이어진다. manifest에는 지금 정제 코드가 남기는 필드(`outsideNodes`, `trimmedPolygons`, `byAddressDistrict`)가 새로 기록됐다(`a83fd51`).
+  - 빌드·verify: 인천 14.21 MiB(gzip 6.83), 남동구 7.37 MiB(gzip 3.62), JSON 변형 97.77 MiB(gzip 17.76). 외부 호스트는 `cdn.jsdelivr.net`뿐이다. 모두 통과.
+  - `node --test tests/`: 766개 통과(perf-table 테스트를 더하기 전).
+- **배포본 = 최종 빌드인가**: gh-pages `4f41f24`(소스 `e891df4`)의 `index.html`·JSON 변형과 새 빌드를 비교했다. 빌드 정보 줄(`<meta name="build">`)과 정제 시각(`generatedAt`)만 다르고 나머지는 같다. 앱·빌드 소스(`src/`, `scripts/build.mjs`, 빌드가 쓰는 `scripts/lib`, `regions/`)는 M4a 측정 빌드 `bac1485` 이후 바뀌지 않았다. 그래서 M4a(`file://`)와 Pages 측정(`e891df4`)이 최종 앱을 잰 것이다.
+- **Pages 최종 스모크** (앱 안 브라우저, 시간 수치는 쓰지 않음): 공개 주소에서 소스 `e891df4`, `stage-0`~`stage-5`·`ready`가 순서대로, 397조각 블록 모두 도착, 콘솔 오류 0건, 패널 글래스(`blur(18px) saturate(1.6)`), naive 선택지 없음, 출처 패널 표시를 확인했다. 패널이 화면 뒤에 있어 단계 시각은 보지 않았다(rAF가 묶인다).
+- **문제 9: 건물 출처에 데이터셋 번호가 없다**: 스모크 중 출처 패널에 «공공데이터포털 15029175»가 없는 것을 찾았다. SPEC-incheon-perf New Behavior 6은 건물 출처에 근거 데이터셋 번호를 더하라고 한다. 테스트(번호와 «이용허락범위 제한 없음»)를 먼저 더하고 `scripts/lib/credits.mjs`의 건물 출처 문구를 «국토교통부 GIS건물통합정보 (ⓒ 브이월드), 인천 SHP · 공공데이터포털 15029175 (이용허락범위 제한 없음)»으로 고쳤다(`4c0d706`). 로컬 서버에서 출처 패널을 펼쳐 문구가 줄바꿈되어 들어가는 것을 봤다. 빌드는 14.22 MiB가 됐다. 출처 문구만 바뀌어 측정은 다시 하지 않는다.
+- 테스트 789개 통과(perf-table 22개, 출처 1개 더함).
+
+### SPEC 성공 기준 대조표 (V2, 2026-12-14)
+
+| # | 기준 | 판정 | 근거 |
+|---|---|---|---|
+| 1 | 인천 정제 결과가 계약을 따르고 AOI 안, 소스별 0건 아님, 영종 0건, manifest 지역별 건수 | 충족 | `tests/incheon-data.test.mjs`·`tests/aoi.test.mjs`(통과), 정제 재실행이 기준본과 같음(Task 21), manifest `<소스>.regions.incheon`. «28155 0건»은 «영종구 주소 0건 + 모든 꼭짓점이 AOI 안»으로 판정(문제 7, Checkpoint 2 결정) |
+| 2 | `node --test tests/` 전부 통과, `--region namdong` 재생성 = V1 | 충족 | 789개 통과. 남동구 재생성이 Task 1 기준본(= V1)과 `generatedAt`만 다름(Task 21) |
+| 3 | `file://`에서 콘솔 에러 0, 외부 요청은 jsdelivr뿐 | 충족 | V2 측정 219줄의 `consoleErrors` 합 0(그중 `file://` 192줄), verify «외부 호스트: cdn.jsdelivr.net» |
+| 4 | 단계 0→5 순서, 같은 측정에서 stage-1이 마지막 블록보다 앞섬 | 충족 | 네트워크 로딩 27줄 모두 `stage1BeforeLastBlock`, 단계 순서가 어긋난 줄 0. Pages `load-pages-4g`: stage-1 1.88 s, 마지막 블록 8.64 s. 스크린샷 `incheon-screens-pages-4g-*` |
+| 5 | 기법 11개 토글, 각 기법 전후 결과가 results.jsonl에 | 충족(naive는 결정) | README 결과 표 1~6의 측정 줄. naive는 «측정 불가(기기 멈춤)»와 센 그리기 호출로 기록, 이를 완료로 인정(2026-12-13 사용자 결정, «naive 측정 불가 기록을 완료로 인정») |
+| 6 | naive와 최종 기본값 비교가 README 결과 표에 | 충족 | README 표 1. naive가 끝나지 못한 사실과 그리기 호출 214,594, 측정 가능한 출발점 merge |
+| 7 | 완성 후 회전 하한(평균 50 fps, p95 33 ms) | **미달, 결정 기록** | 기본값 첫 화면 42.7 fps·p95 25.1 ms, 가까이 37.2 fps·p95 33.4 ms(M4), Pages 42.6 fps. AO 해상도를 낮춰도 첫 화면을 넘는 값이 없다(M4a). SPEC이 요구한 «결정과 수치 기록»: AO를 끄지 않고 100 % 유지(사용자 결정, «AO 기본값: 100 % 유지»). README 표 6 |
+| 8 | 모든 패널이 글래스, `glass` 켬·끔 비용 측정 | 충족 | Task 19 계산된 스타일 확인, Pages 스모크, README 표 4 `phase4/frame-glass-off-fit` |
+| 9 | Pages에서 3·4번 시나리오, 출처 표기 | 충족(재배포 후 출처 문구 완성) | Pages 측정 `load-pages-4g`(콘솔 0, 단계 순서, stage-1 선행), Task 21 스모크. 데이터셋 번호를 더한 출처(문제 9)는 다음 배포에 들어간다 |
+| 10 | README에 How, 결과 표, Learned, 플래그, 재생성 명령, 모델 표기 | 충족 | `README.md`, `perf-table --check` |
+| 11 | process-log에 결정·문제·해결 | 충족 | 이 문서의 V2 절 전체 |

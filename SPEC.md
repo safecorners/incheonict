@@ -1,19 +1,29 @@
-# Spec: 인천 남동구 소방 공공데이터 3D 지도 — V1
+# Spec: 인천 소방 공공데이터 3D 지도 — V1(남동구) · V2(인천 내륙, 성능 탐험)
 
-Status: approved (2026-12-12) — Open Questions는 기본값으로 진행하고, 수집 중 확인되면 갱신한다
+Status: implemented (V1 2026-12-12, V2 2026-12-14) — V1 승인 당시: Open Questions는 기본값으로 진행하고, 수집 중 확인되면 갱신한다
 Revised (2026-12-12): 불법주정차 단속(`parkingfines`)은 V1에서 쓰지 않고 V2 시뮬레이터 단계로 옮겼다 (→ Out of Scope).
 Revised (2026-12-12): API 실측 점검 결과와 브이월드 SHP 실물 구조를 반영했다 (→ 데이터 소스 «실측 결과», 건물 SHP 처리).
 Revised (2026-12-12, Phase 3): 브이월드 이용약관 제19조(무단 저장 금지, 사전 승낙 없는 복제·제공 금지)에 따라 **위성사진 레이어를 뺐다**. 근거는 process-log Task 15와 manifest `satellite.decision`. 레이어 토글은 5종이 된다.
 Revised (2026-12-12): 주정차금지구역 레이어와 남동소방서 산하 센터 차량 정보 보충을 V3로 옮겼다. Overpass 미러가 모두 실패하면 사용자가 VPN을 켜고 재실행한다.
 
-> **안내 (2026-12-12)**: 아래 V2(화재 출동 시뮬레이션)·V3(데이터 보충) 계획은 하지 않는다. 새 V2는 [SPEC-incheon-perf.md](SPEC-incheon-perf.md)(인천 내륙 3D 지도 — three.js 성능 탐험)다. 이 문서는 V2가 끝날 때까지 출시된 V1을 설명하고, V2가 끝나면 그 결과를 합친다.
+Revised (2026-12-14): V2(인천 내륙 3D 지도 — three.js 성능 탐험)가 끝나 그 결과를 합쳤다 (→ 현재 시스템 (V2)). 아래 «Objective»부터는 V1(남동구)의 스펙으로, 현재 시스템 절과 [SPEC-incheon-perf.md](SPEC-incheon-perf.md)가 바꾼 것 말고는 그대로 유효하다.
 
-> 전체 프로젝트는 세 단계로 나눈다.
-> - **V1 (이 문서)**: 지도 데이터를 수집·정제하고 three.js로 렌더링한다.
-> - **V2 (별도 delta spec)**: 그 지도 위에 화재 출동 시뮬레이션을 추가한다.
-> - **V3 (별도 delta spec)**: V1에서 원천 데이터가 부족해 뺀 정보를 보충한다 (주정차금지구역 위치, 남동소방서 산하 센터 차량 정보).
->
-> 시뮬레이션은 이번 범위가 아니다.
+> 전체 프로젝트의 단계 (2026-12-14 기준)
+> - **V1 (완료, 2026-12-12)**: 남동구 지도 데이터를 수집·정제하고 three.js로 렌더링한다. 이 문서의 «Objective» 이하.
+> - **V2 (완료, 2026-12-14)**: 인천 내륙(강화·옹진·영종 제외)으로 넓히고, 실제 로딩이 쌓여 가는 화면과 기법 11개의 성능 탐험을 더하고, GitHub Pages로 공개한다. 바뀐 것만 적은 delta spec은 [SPEC-incheon-perf.md](SPEC-incheon-perf.md)다.
+> - 처음 V2·V3로 계획했던 화재 출동 시뮬레이션과 데이터 보충(주정차금지구역, 남동소방서 산하 센터 차량 정보)은 하지 않는다(2026-12-12 결정). 아래 본문에 남은 «V2 시뮬레이션», «V3» 언급은 그 계획의 흔적이다.
+
+## 현재 시스템 (V2, 2026-12-14)
+
+- **결과물**: `dist/incheon-map.html`(14.22 MiB, gzip 6.83 MiB) 한 파일. 더블클릭(`file://`)으로 열린다. 공개 주소 https://safecorners.github.io/incheonict/ , 빌드 변형 `variants/incheon-map-codec-json.html`. 남동구 범위는 `--region namdong`으로 같은 도구에서 `dist/namdong-map.html`을 만든다.
+- **범위**: OSM 인천광역시 경계에서 강화군·옹진군·영종구를 뺀 AOI. 건물 214,581동, 소화전 등 9,414, 어린이보호구역 531, 소방서·안전센터 53. 데이터 창 버퍼는 없다. 지역 설정은 `regions/*.json`, 정제 결과는 `maps/processed/<지역>/`.
+- **화면**: 모눈종이(단계 0) → 경계 와이어 → 도로 → 건물 와이어 → 면·시설 → 흰 모형 + 그림자·AO(단계 5, A안)로 쌓이며, 이 과정이 실제 로딩이다. 패널은 프로스티드 글래스다. 색·재질·후처리 값은 `src/theme.js` 한 곳에 있다.
+- **기법 11개**: `naive`, `merge`, `chunk`(1 km, 기본), `lod`(3 km, box), `worker`, `stream`(프레임당 4 MiB), `codec`, `shadow`, `ao`(해상도 25~100 %, 기본 100 %), `dpr`(기본 2), `glass`. 등록 표 `src/techniques/registry.js` 하나를 패널, URL 플래그, 측정 기록이 함께 읽는다. 공개 패널에는 `naive`가 없다(`?naive`로만 연다).
+- **측정**: `#perf`(10초 자동 회전), `scripts/measure.mjs`(CDP, vsync·Fast 4G 조건), 결과는 `docs/perf/results.jsonl`, README 결과 표는 `scripts/perf-table.mjs`가 만든다.
+- **성능 결과 요약** (Apple M3 Pro, Chrome 158, 1440×813, dpr 2): 완성 장면 vsync 끔 19.41 ms/프레임(AO를 끄면 4.99 ms). 완성 후 회전 하한(평균 50 fps, p95 33 ms, 120 Hz)은 넘지 못했다(첫 화면 42.7 fps). AO를 기본으로 켜 두기로 한 결정과 수치는 process-log «AO 기본값: 100 % 유지»에 있다. Pages + Fast 4G에서 첫 와이어 1.88 s, 마지막 블록 8.64 s, ready 9.02 s.
+- **배포**: GitHub Pages(`gh-pages` 브랜치, `scripts/deploy.mjs`). 원본 SHP가 저장소에 없어 로컬에서 빌드·검증한 결과물만 올린다. Claude 아티팩트 게시와 16 MiB 상한은 없어졌다.
+- **기록**: [README.md](README.md)(How·결과 표·Learned), [docs/process-log.md](docs/process-log.md)(V2 절과 성공 기준 대조표), [docs/scripts.md](docs/scripts.md)(명령과 옵션).
+- **유지되는 V1 규칙**: npm 의존성 없음, three.js 0.187.0 importmap, 인증키는 환경변수로만, 원본은 `maps/raw/`에 보존, 데이터 계약(그래프용 노드 공유 요구만 없어짐), 코드에 주석 없음(AGENTS.md).
 
 ## Objective
 
