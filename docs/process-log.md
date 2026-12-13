@@ -2015,3 +2015,22 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **스모크에서 만난 문제**: `--shots`로 단계마다 `Page.captureScreenshot`을 찍으면 그 뒤 전체 화면 요청이 거부됐다. `--shots` 없이는 통과했다. 그래서 전체 화면 버튼을 누르기 직전에 `Page.bringToFront`를 다시 보낸다. 두 경우 모두 통과한다.
 - **선택자 함정**: `body.text-hidden …, body.text-hidden #info { … }`를 `#info` 규칙보다 앞에 두었다. 그러자 `page.test.mjs`의 `ruleBody('#info')`가 그 규칙을 먼저 집어 기존 테스트가 깨졌다. 숨김 규칙을 스타일 끝(`#labels` 앞)으로 옮겼다.
 - **확인**: 테스트 826개, 빌드·verify 통과. 스모크(1440×813) 통과: 전체 화면에 들어가면 `fullscreenElement`가 채워지고 글자가 숨는다. 제목·패널·정보 카드가 숨고 버튼 줄·출처는 남으며, 숨김 중 소방서를 눌러도 카드가 뜨지 않는다. 다시 누르면 둘 다 풀린다. 콘솔 에러 0건. 스크린샷: `docs/perf/screens/v3/task11-desktop-fullscreen.png`.
+
+### Task 12: 측정 틀에서 패널 펼치기, 라벨 피하기 대상 갱신 (2026-12-14)
+
+- **RED**: `menu.test.mjs`에 다음을 더하고 실패를 봤다.
+  - 측정 틀 펼침 3개
+  - `labelObstacleIds` 2개
+  - 기존 테스트도 상태 모양 대신 `openPanels(...)`로 비교하도록 고쳤다.
+  
+  `page.test.mjs`에는 «측정이 쓰는 패널 DOM은 닫혀 있어도 문서에 있다»를 더했다.
+- **상태**: `initialMenu({ expandAll })`가 `{ open, all }`을 만든다. `openPanels(state)`가 열린 패널 목록을 낸다.
+  - `all`일 때 버튼이나 `Esc`를 누르면 모두 닫히고 보통 규칙(하나만)으로 돌아간다. `Esc`일 때 돌려줄 버튼이 하나로 정해지지 않으므로 포커스는 옮기지 않는다.
+  - `app.js`는 `perfRequest(location.hash)`를 맨 앞에서 한 번 읽어 `connectMenu(document, { expandAll })`에 넘긴다.
+  - 측정 스크립트는 `#layers input[type=checkbox]`를 앱 안에서 `click()`한다. 이 요소는 패널이 닫혀 있어도 문서에 있다.
+- **두 패널을 함께 펼칠 때**: `#panels`는 `gap: 12px`이다. 레이어 패널은 `flex: none`으로 높이를 지키고, 기법 패널이 줄어 스크롤된다. V2 왼쪽 열과 같은 방식이다.
+- **라벨 장애물**: `labelObstacleIds(state)` = 제목, 버튼 줄, 열린 패널, 정보 카드, 출처.
+  - 닫힌 패널은 목록에서 빠진다. 숨은 정보 카드와 글자 숨김 중의 제목은 크기가 0이라 걸러진다.
+  - `ResizeObserver`는 후보 여섯 개(제목, 버튼 줄, 두 패널, 정보 카드, 출처)를 모두 본다. 그래서 패널을 열고 닫아 크기가 0↔n으로 바뀔 때마다 장애물을 다시 잰다.
+- **확인**: 테스트 832개, 빌드·verify 통과. localhost에서 `#perf`로 다시 불러와 두 패널이 열리고 버튼 두 개가 `aria-expanded="true"`인 것을 봤다. 측정 배치는 돌리지 않았다.
+  - 처음엔 `/`에서 `/#perf`로 옮겨 해시만 바뀌었다. 문서를 다시 읽지 않아 이전 빌드를 보고 있었다. 쿼리를 붙여 새로 불러왔다.

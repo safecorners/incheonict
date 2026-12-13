@@ -75,8 +75,9 @@
   #menu .round[aria-expanded="true"], #menu .round[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
   #menu-fullscreen .exit, #menu-fullscreen[aria-pressed="true"] .enter { display: none; }
   #menu-fullscreen[aria-pressed="true"] .exit { display: block; }
-  #panels { position: fixed; top: 72px; right: 16px; z-index: 2; display: flex; flex-direction: column; max-height: calc(100vh - 88px); pointer-events: none; }
+  #panels { position: fixed; top: 72px; right: 16px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-height: calc(100vh - 88px); pointer-events: none; }
   #panels > .card { position: relative; pointer-events: auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  #panels > #layers { flex: none; }
   #panels > .card[hidden] { display: none; }
   .panel > h2:first-of-type { margin-right: 32px; }
   #title h1 { margin: 0; font-size: clamp(32px, 4.4vw, 52px); font-weight: 800; line-height: 1; letter-spacing: .04em; color: var(--ink); text-shadow: 0 0 2px var(--label-halo), 0 0 6px var(--label-halo), 0 0 14px var(--label-halo); }

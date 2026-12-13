@@ -23,7 +23,7 @@ import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBuffer
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
-import { connectMenu } from './ui/menu.js';
+import { connectMenu, labelObstacleIds } from './ui/menu.js';
 import { createFullscreenToggle, documentFullscreenApi } from './ui/fullscreen.js';
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
@@ -50,7 +50,8 @@ function linkForTechnique(row) {
 const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시했습니다: ${unknownFlags.join(', ')}` : null;
 if (unknownFlagNotice) console.warn(unknownFlagNotice);
 
-const menu = connectMenu(document);
+const perfRun = perfRequest(window.location.hash);
+const menu = connectMenu(document, { expandAll: Boolean(perfRun) });
 const fullscreenButton = document.getElementById('menu-fullscreen');
 const fullscreen = createFullscreenToggle(documentFullscreenApi(document), {
   onTextHidden(on) {
@@ -408,17 +409,17 @@ const labelCandidates = [...stationLabelCandidates(data.stations.stations), ...r
 const labels = createLabelLayer(document.getElementById('labels'), labelCandidates, {
   isShown: (kind) => (kind === 'station' ? layerById.stations : layerById.roads).object3d.visible,
 });
-const panels = ['title', 'layers', 'techniques', 'info', 'source'].map((id) => document.getElementById(id));
+const obstacleCandidates = ['title', 'menu', 'layers', 'techniques', 'info', 'source'].map((id) => document.getElementById(id));
 let obstacles = [];
 function measureObstacles() {
-  obstacles = panels.filter((p) => !p.hidden).map((p) => {
+  obstacles = labelObstacleIds(menu.state()).map((id) => document.getElementById(id)).filter((p) => !p.hidden).map((p) => {
     const r = p.getBoundingClientRect();
     return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
   }).filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
 }
 measureObstacles();
 new ResizeObserver(measureObstacles).observe(document.body);
-for (const p of panels) new ResizeObserver(measureObstacles).observe(p);
+for (const p of obstacleCandidates) new ResizeObserver(measureObstacles).observe(p);
 
 runtimeTechniques.lod = (distance_m) => buildingLayer.setLod(distance_m);
 runtimeTechniques.lodShape = (shape) => buildingLayer.setLodShape(shape);
@@ -442,7 +443,6 @@ function moveCameraToDistance(distance_m) {
   controls.update();
 }
 
-const perfRun = perfRequest(window.location.hash);
 if (perfRun) {
   for (const box of document.querySelectorAll('#layers input[type=checkbox]')) {
     if (!box.checked) box.click();

@@ -119,6 +119,12 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(ruleBody('body.text-hidden #menu:hover, body.text-hidden #menu:focus-within') ?? '', /opacity:\s*1/);
   });
 
+  test('측정 스크립트가 쓰는 패널 DOM(#layers, #techniques)은 닫혀 있어도 문서에 있다', () => {
+    assert.match(html, /<section id="layers"[^>]*\bhidden\b/);
+    assert.match(html, /<section id="techniques"[^>]*\bhidden\b/);
+    assert.doesNotMatch(ruleBody('#panels > .card[hidden]') ?? '', /content-visibility|contain:/);
+  });
+
   test('모눈종이는 완성(finished) 상태에서 사라진다', () => {
     assert.match(ruleBody('#map.finished::before') ?? '', /opacity:\s*0/);
   });

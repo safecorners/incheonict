@@ -5,19 +5,30 @@ export const MENU_PANELS = [
 
 const buttonOf = (panel) => MENU_PANELS.find((p) => p.panel === panel)?.button ?? null;
 
-export const initialMenu = () => ({ open: null });
+export const initialMenu = ({ expandAll = false } = {}) => ({ open: null, all: expandAll });
+
+export function openPanels(state) {
+  if (state.all) return MENU_PANELS.map((p) => p.panel);
+  return state.open ? [state.open] : [];
+}
 
 export function pressMenuButton(state, panel) {
   if (!buttonOf(panel)) throw new Error(`메뉴에 없는 패널: ${panel}`);
-  return { open: state.open === panel ? null : panel };
+  if (state.all) return initialMenu();
+  return { open: state.open === panel ? null : panel, all: false };
 }
 
 export function closeMenu(state) {
-  return { state: { open: null }, focus: state.open ? buttonOf(state.open) : null };
+  return { state: initialMenu(), focus: state.open ? buttonOf(state.open) : null };
 }
 
 export function menuAriaExpanded(state) {
-  return Object.fromEntries(MENU_PANELS.map(({ panel, button }) => [button, String(state.open === panel)]));
+  const open = openPanels(state);
+  return Object.fromEntries(MENU_PANELS.map(({ panel, button }) => [button, String(open.includes(panel))]));
+}
+
+export function labelObstacleIds(state) {
+  return ['title', 'menu', ...openPanels(state), 'info', 'source'];
 }
 
 function closeButton(label, onClose) {
@@ -30,13 +41,14 @@ function closeButton(label, onClose) {
   return button;
 }
 
-export function connectMenu(doc = document) {
-  let state = initialMenu();
+export function connectMenu(doc = document, { expandAll = false } = {}) {
+  let state = initialMenu({ expandAll });
   const panelOf = (id) => doc.getElementById(id);
 
   function render() {
     for (const [button, expanded] of Object.entries(menuAriaExpanded(state))) doc.getElementById(button).setAttribute('aria-expanded', expanded);
-    for (const { panel } of MENU_PANELS) panelOf(panel).hidden = state.open !== panel;
+    const open = openPanels(state);
+    for (const { panel } of MENU_PANELS) panelOf(panel).hidden = !open.includes(panel);
   }
 
   function close() {
@@ -53,7 +65,7 @@ export function connectMenu(doc = document) {
     });
   }
   doc.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !state.open) return;
+    if (e.key !== 'Escape' || !openPanels(state).length) return;
     e.stopPropagation();
     close();
   }, true);
