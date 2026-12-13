@@ -254,7 +254,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Acceptance criteria:**
 - [x] 조각 나누기가 모든 건물을 정확히 한 번씩 담는다(테스트).
 - [x] 확대한 시점에서 그리는 삼각형 수가 `merge`보다 줄어든다(`renderer.info`, 3 km 시점 1,756,337 vs 5,243,973).
-- [ ] (M3) 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다. — 측정 결과 기록함(500 m·1 km·2 km), 고르기는 naive 뒤 사용자 결정
+- [x] (M3) 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다. — 1 km 유지(사용자 결정, process-log «기본값 인터뷰»)
 
 **Verification:**
 - [x] `node --test tests/`
@@ -421,6 +421,30 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Dependencies:** Task R4, Task M3
 **Estimated scope:** M
+
+### Task 19a: AO 해상도 슬라이더
+**Description:** AO를 계산하는 버퍼만 화면 픽셀의 일부(예: 25%~100%)로 줄여 그리고, 장면은 원래 해상도로 그린다. 패널에서는 `lod`처럼 체크박스(켬·끔)와 슬라이더로 바꾼다. 실행 중에 바로 적용한다. 기본값은 M4a 측정으로 정한다.
+
+**Acceptance criteria:**
+- [ ] 슬라이더 값에 따라 GTAO 버퍼 크기가 바뀌고, 창 크기·dpr 변경에도 비율을 지킨다(테스트).
+- [ ] URL 플래그로 왕복한다(테스트).
+- [ ] 앱 안 브라우저에서 값별 화면을 확인한다(시간 수치는 쓰지 않는다).
+
+**Verification:**
+- [ ] `node --test tests/`, 공통 검증 명령
+
+**Dependencies:** Task 19
+**Estimated scope:** S
+
+### Task M4a: AO 해상도 측정과 기본값 결정
+**Description:** AO 해상도 단계별로 vsync 끔 프레임과 vsync 켬 회전 하한을 잰다(사용자 승인 후). 하한을 넘는 가장 높은 해상도를 기본값으로 하고, 결정과 수치를 적는다. 넘는 값이 없으면 AO를 기본에서 끈다.
+
+**Acceptance criteria:**
+- [ ] 단계별 측정 줄이 `results.jsonl`에 있다.
+- [ ] 기본값과 이유가 process-log에 있고, 기본값으로 회전 하한(첫 화면, 가까이)을 넘는다.
+
+**Dependencies:** Task 19a
+**Estimated scope:** S
 
 ### Checkpoint 4: 화면
 - [ ] 기법 11개 모두 토글·측정 완료
