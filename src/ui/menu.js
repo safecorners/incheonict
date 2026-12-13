@@ -27,6 +27,10 @@ export function menuAriaExpanded(state) {
   return Object.fromEntries(MENU_PANELS.map(({ panel, button }) => [button, String(open.includes(panel))]));
 }
 
+export function menuBodyClass(state) {
+  return { 'menu-open': openPanels(state).length > 0 };
+}
+
 export function labelObstacleIds(state) {
   return ['title', 'menu', ...openPanels(state), 'info', 'source'];
 }
@@ -49,6 +53,7 @@ export function connectMenu(doc = document, { expandAll = false } = {}) {
     for (const [button, expanded] of Object.entries(menuAriaExpanded(state))) doc.getElementById(button).setAttribute('aria-expanded', expanded);
     const open = openPanels(state);
     for (const { panel } of MENU_PANELS) panelOf(panel).hidden = !open.includes(panel);
+    for (const [name, on] of Object.entries(menuBodyClass(state))) doc.body.classList.toggle(name, on);
   }
 
   function close() {

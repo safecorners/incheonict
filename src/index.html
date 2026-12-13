@@ -137,6 +137,16 @@
   #source .date { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #source .note { font-size: 11px; }
   #source li.excluded .data { color: var(--ink-muted); }
+  @media (max-width: 599px) {
+    #title { top: 14px; left: 16px; }
+    #title h1 { font-size: 28px; letter-spacing: .02em; }
+    #menu { top: 14px; right: 12px; gap: 6px; }
+    #panels { top: 96px; left: 12px; right: 12px; align-items: stretch; max-height: calc(100vh - 148px); }
+    #panels > .card { max-width: none; min-width: 0; }
+    #info { top: 96px; left: 12px; right: 12px; width: auto; max-height: calc(50vh - 104px); }
+    body.menu-open #info { display: none; }
+    #source { max-height: 45vh; }
+  }
   body.text-hidden #title, body.text-hidden #panels, body.text-hidden #info { display: none; }
   body.text-hidden #menu { opacity: .45; transition: opacity .2s; }
   body.text-hidden #menu:hover, body.text-hidden #menu:focus-within { opacity: 1; }

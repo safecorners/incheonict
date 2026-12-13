@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MENU_PANELS, initialMenu, pressMenuButton, closeMenu, menuAriaExpanded, openPanels, labelObstacleIds } from '../src/ui/menu.js';
+import { MENU_PANELS, initialMenu, pressMenuButton, closeMenu, menuAriaExpanded, openPanels, labelObstacleIds, menuBodyClass } from '../src/ui/menu.js';
 
 describe('메뉴 상태 (레이어·기법 패널, 한 번에 하나)', () => {
   test('패널은 레이어와 기법 두 개이고 버튼 id와 짝이 있다', () => {
@@ -73,5 +73,13 @@ describe('labelObstacleIds (라벨이 피하는 요소)', () => {
 
   test('닫힌 패널은 빠진다', () => {
     assert.ok(!labelObstacleIds(pressMenuButton(initialMenu(), 'layers')).includes('techniques'));
+  });
+});
+
+describe('menuBodyClass (좁은 화면에서 정보 카드를 숨기는 표시)', () => {
+  test('패널이 하나라도 열려 있으면 body에 menu-open을 단다', () => {
+    assert.deepEqual(menuBodyClass(initialMenu()), { 'menu-open': false });
+    assert.deepEqual(menuBodyClass(pressMenuButton(initialMenu(), 'layers')), { 'menu-open': true });
+    assert.deepEqual(menuBodyClass(initialMenu({ expandAll: true })), { 'menu-open': true });
   });
 });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { runMain } from './lib/common.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -136,7 +136,6 @@ async function main(args) {
       console.log(`${found.length ? '✖' : '✓'} ${step.name}: 열림 ${seen.open.join(',') || '없음'}, 포커스 ${seen.focus}`);
     }
 
-    await page.click('menu-layers');
     const point = await page.evaluate(FACILITY_POINT_EXPRESSION);
     if (point) await page.clickAt(point);
     await sleep(300);
@@ -147,14 +146,24 @@ async function main(args) {
     ];
     problems.push(...cardFound);
     await page.shot(shots, '4-info');
-    console.log(`${cardFound.length ? '✖' : '✓'} 정보 카드 + 레이어 패널: ${Object.keys(withCard).filter((id) => withCard[id]).join(', ')}`);
+    console.log(`${cardFound.length ? '✖' : '✓'} 정보 카드: ${Object.keys(withCard).filter((id) => withCard[id]).join(', ')}`);
+
+    await page.click('menu-layers');
+    const withPanel = await page.json(BOXES_EXPRESSION);
+    const panelFound = [
+      ...infoWithPanelProblems(o.viewport, withPanel.info),
+      ...overlappingPairs(withPanel).map((pair) => `정보 카드 + 레이어 패널: ${pair} 겹침`),
+    ];
+    problems.push(...panelFound);
+    await page.shot(shots, '5-info-layers');
+    console.log(`${panelFound.length ? '✖' : '✓'} 정보 카드 + 레이어 패널: ${Object.keys(withPanel).filter((id) => withPanel[id]).join(', ')}`);
 
     await page.click('source-toggle');
     const source = await page.json(SOURCE_EXPRESSION);
     const expanded = await page.json(BOXES_EXPRESSION);
     const sourceFound = [...opensUpwardProblems(source), ...overlappingPairs(expanded).map((pair) => `출처 펼침: ${pair} 겹침`)];
     problems.push(...sourceFound);
-    await page.shot(shots, '5-source');
+    await page.shot(shots, '6-source');
     console.log(`${sourceFound.length ? '✖' : '✓'} 출처 펼침: 목록 ${source.list ? `${Math.round(source.list.y0)}~${Math.round(source.list.y1)}` : '없음'}, 접힌 줄 ${Math.round(source.toggle.y0)}`);
 
     await page.click('source-toggle');
@@ -167,7 +176,7 @@ async function main(args) {
     if (point) await page.clickAt(point);
     await sleep(300);
     const afterPick = await page.json(BOXES_EXPRESSION);
-    await page.shot(shots, '6-fullscreen');
+    await page.shot(shots, '7-fullscreen');
     await page.click('menu-fullscreen');
     await sleep(800);
     const left = await page.json(FULLSCREEN_EXPRESSION);

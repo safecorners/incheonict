@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, FIRST_SCREEN } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, FIRST_SCREEN } from '../scripts/lib/smoke-ui.mjs';
 
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
 
@@ -75,5 +75,18 @@ describe('opensUpwardProblems (출처 펼침 방향)', () => {
   test('목록이 접힌 줄 아래에 있거나 없으면 실패한다', () => {
     assert.deepEqual(opensUpwardProblems({ list: box(500, 800, 900, 900), toggle: box(500, 772, 900, 796) }), ['출처 목록이 접힌 줄 위로 펼쳐지지 않습니다']);
     assert.deepEqual(opensUpwardProblems({ list: null, toggle: box(500, 772, 900, 796) }), ['출처 목록이 펼쳐지지 않습니다']);
+  });
+});
+
+describe('infoWithPanelProblems (패널을 열었을 때 정보 카드)', () => {
+  const info = box(16, 112, 316, 380);
+  test('넓은 화면에서는 정보 카드가 패널과 함께 남는다', () => {
+    assert.deepEqual(infoWithPanelProblems([1440, 813], info), []);
+    assert.deepEqual(infoWithPanelProblems([1440, 813], null), ['넓은 화면에서 패널을 열자 정보 카드가 사라졌습니다']);
+  });
+
+  test('좁은 화면(600 px 미만)에서는 정보 카드가 먼저 숨는다', () => {
+    assert.deepEqual(infoWithPanelProblems([375, 812], null), []);
+    assert.deepEqual(infoWithPanelProblems([375, 812], info), ['좁은 화면에서 패널을 열었는데 정보 카드가 숨지 않았습니다']);
   });
 });

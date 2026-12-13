@@ -72,3 +72,10 @@ export function opensUpwardProblems({ list, toggle }) {
   if (list.y1 > toggle.y0) return ['출처 목록이 접힌 줄 위로 펼쳐지지 않습니다'];
   return [];
 }
+
+export const NARROW_MAX_PX = 599;
+
+export function infoWithPanelProblems([width], info) {
+  if (width <= NARROW_MAX_PX) return info ? ['좁은 화면에서 패널을 열었는데 정보 카드가 숨지 않았습니다'] : [];
+  return info ? [] : ['넓은 화면에서 패널을 열자 정보 카드가 사라졌습니다'];
+}

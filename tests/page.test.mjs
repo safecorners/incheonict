@@ -125,6 +125,40 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.doesNotMatch(ruleBody('#panels > .card[hidden]') ?? '', /content-visibility|contain:/);
   });
 
+  const narrow = () => html.match(/@media \(max-width: 599px\) \{([\s\S]*?)\n  \}/)?.[1] ?? '';
+  const narrowRule = (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return narrow().match(new RegExp(`(?:^|[\\s}])${escaped}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? null;
+  };
+
+  test('좁은 화면(600 px 미만)에서 열린 패널은 좌우 여백만 빼고 화면 폭으로 제목 아래에 열린다', () => {
+    const panels = narrowRule('#panels') ?? '';
+    assert.match(panels, /left:\s*\d+px/);
+    assert.match(panels, /right:\s*\d+px/);
+    assert.match(panels, /top:\s*\d+px/);
+    assert.match(narrowRule('#panels > .card') ?? '', /max-width:\s*none/);
+  });
+
+  test('좁은 화면에서 정보 카드는 제목 아래에서 화면 폭에 맞춰 줄고, 패널이 열리면 먼저 숨는다', () => {
+    const info = narrowRule('#info') ?? '';
+    assert.match(info, /left:\s*\d+px/);
+    assert.match(info, /right:\s*\d+px/);
+    assert.match(info, /width:\s*auto/);
+    assert.match(narrowRule('body.menu-open #info') ?? '', /display:\s*none/);
+  });
+
+  test('좁은 화면에서 펼친 출처와 정보 카드는 높이 한도로 서로 닿지 않는다 (카드 아래 끝 50vh − 8 px < 출처 위 끝 55vh − 12 px)', () => {
+    assert.match(narrowRule('#info') ?? '', /top:\s*96px/);
+    assert.match(narrowRule('#info') ?? '', /max-height:\s*calc\(50vh - 104px\)/);
+    assert.match(narrowRule('#source') ?? '', /max-height:\s*45vh/);
+  });
+
+  test('출처 접힌 줄은 화면 폭 안에서 말줄임한다', () => {
+    assert.match(ruleBody('#source') ?? '', /max-width:\s*calc\(100vw - \d+px\)/);
+    const toggle = ruleBody('#source .source-toggle') ?? '';
+    for (const rule of [/white-space:\s*nowrap/, /overflow:\s*hidden/, /text-overflow:\s*ellipsis/]) assert.match(toggle, rule);
+  });
+
   test('모눈종이는 완성(finished) 상태에서 사라진다', () => {
     assert.match(ruleBody('#map.finished::before') ?? '', /opacity:\s*0/);
   });
