@@ -7,11 +7,11 @@ import { prepareData } from '../scripts/build.mjs';
 import { regionView } from '../scripts/lib/common.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
-const NAMDONG = JSON.parse(readFileSync(new URL('../regions/namdong.json', import.meta.url), 'utf8'));
-const entry = (id) => regionView(manifest.sources.find((s) => s.id === id), 'namdong');
+const INCHEON = JSON.parse(readFileSync(new URL('../regions/incheon.json', import.meta.url), 'utf8'));
+const entry = (id) => regionView(manifest.sources.find((s) => s.id === id), 'incheon');
 
-describe('buildCredits (실제 manifest, 남동구)', () => {
-  const credits = buildCredits(manifest, NAMDONG);
+describe('buildCredits (실제 manifest, 인천)', () => {
+  const credits = buildCredits(manifest, INCHEON);
   const byId = Object.fromEntries(credits.sources.map((s) => [s.id, s]));
 
   test('7개 소스가 정해진 순서로 모두 있다', () => {
@@ -34,7 +34,7 @@ describe('buildCredits (실제 manifest, 남동구)', () => {
 
   test('OSM 기준일은 manifest에 기록된 Overpass osmBase 중 가장 늦은 날짜다', () => {
     const q = entry('osm').queries;
-    const bases = [q.boundary.osmBase, q.roads.osmBase, ...q.water.map((w) => w.osmBase)].sort();
+    const bases = [q.boundary, ...[q.roads].flat(), ...q.water].map((part) => part.osmBase).sort();
     assert.equal(byId.osm.referenceDate, bases.at(-1).slice(0, 10));
   });
 
@@ -51,11 +51,10 @@ describe('buildCredits (실제 manifest, 남동구)', () => {
     assert.ok(SOURCE_ORDER.filter((id) => id !== 'satellite').every((id) => byId[id].included === true));
   });
 
-  test('필수 표기: ⓒ 브이월드, OSM 기여자, 시흥시 건물 없음', () => {
+  test('필수 표기: ⓒ 브이월드, OSM 기여자', () => {
     const text = JSON.stringify(credits);
     assert.match(text, /ⓒ 브이월드/);
     assert.match(text, /© OpenStreetMap contributors/);
-    assert.match(byId.buildings.note, /시흥시\(경기\) 구역은 건물 없음/);
   });
 
   test('건물 출처에 근거 데이터셋 번호(공공데이터포털 15029175)와 이용허락범위가 있다', () => {
@@ -67,7 +66,7 @@ describe('buildCredits (실제 manifest, 남동구)', () => {
 describe('buildCredits (잘못된 manifest)', () => {
   test('소스가 빠지면 조용히 넘어가지 않고 실패한다', () => {
     const broken = { sources: manifest.sources.filter((s) => s.id !== 'centers') };
-    assert.throws(() => buildCredits(broken, NAMDONG), /centers/);
+    assert.throws(() => buildCredits(broken, INCHEON), /centers/);
   });
 
   test('그 지역 정제 기록이 없어 기준일을 못 정하면 실패한다', () => {
@@ -77,18 +76,18 @@ describe('buildCredits (잘못된 manifest)', () => {
 
 describe('buildCredits (지역별 기록)', () => {
   test('지역마다 그 지역 정제 기록의 기준일을 쓴다', () => {
-    const copyNamdongAs = (id, patchBuildings) => ({
-      sources: manifest.sources.map((s) => (s.regions ? { ...s, regions: { ...s.regions, [id]: { ...s.regions.namdong, ...(s.id === 'buildings' ? patchBuildings : {}) } } } : s)),
+    const copyIncheonAs = (id, patchBuildings) => ({
+      sources: manifest.sources.map((s) => (s.regions ? { ...s, regions: { ...s.regions, [id]: { ...s.regions.incheon, ...(s.id === 'buildings' ? patchBuildings : {}) } } } : s)),
     });
-    const both = copyNamdongAs('other', { referenceDate: '2020-01-02' });
+    const both = copyIncheonAs('other', { referenceDate: '2020-01-02' });
     assert.equal(buildCredits(both, { id: 'other' }).sources.find((s) => s.id === 'buildings').referenceDate, '2020-01-02');
-    assert.equal(buildCredits(both, NAMDONG).sources.find((s) => s.id === 'buildings').referenceDate, entry('buildings').referenceDate);
+    assert.equal(buildCredits(both, INCHEON).sources.find((s) => s.id === 'buildings').referenceDate, entry('buildings').referenceDate);
   });
 
   test('지역 설정의 creditNotes가 소스 주석이 된다 (없으면 주석 없음)', () => {
-    const withNote = buildCredits(manifest, { id: 'namdong', creditNotes: { buildings: '메모' } });
+    const withNote = buildCredits(manifest, { id: 'incheon', creditNotes: { buildings: '메모' } });
     assert.equal(withNote.sources.find((s) => s.id === 'buildings').note, '메모');
-    const without = buildCredits(manifest, { id: 'namdong' });
+    const without = buildCredits(manifest, { id: 'incheon' });
     assert.equal(without.sources.find((s) => s.id === 'buildings').note, undefined);
   });
 });
@@ -101,9 +100,9 @@ describe('prepareData + manifest', () => {
       schoolzones: { meta: {}, zones: [] }, stations: { meta: {}, stations: [] }, buildings: { meta: {}, buildings: [] },
       manifest,
     };
-    const block = prepareData(d, { region: NAMDONG }).blocks.find(([id]) => id === 'data-credits');
+    const block = prepareData(d, { region: INCHEON }).blocks.find(([id]) => id === 'data-credits');
     assert.ok(block);
-    assert.deepEqual(block[1], buildCredits(manifest, NAMDONG));
+    assert.deepEqual(block[1], buildCredits(manifest, INCHEON));
   });
 });
 
@@ -134,6 +133,6 @@ describe('creditDateSpan (접힌 줄의 기준일 범위)', () => {
   });
 
   test('실제 manifest로 만든 출처에서도 계산된다', () => {
-    assert.match(creditDateSpan(buildCredits(manifest, NAMDONG).sources), /^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/);
+    assert.match(creditDateSpan(buildCredits(manifest, INCHEON).sources), /^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/);
   });
 });

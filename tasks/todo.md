@@ -63,9 +63,9 @@ node scripts/smoke-ui.mjs
 - `region.test.mjs`의 «namdong 설정에 V1 고정값» 테스트는 지운다.
 
 **수용 기준:**
-- [ ] 다음 테스트에 `namdong` 지역 값이 없다: `deploy`, `verify`, `build`, `common`, `credits`, `measure`, `measure-plan`, `region`. 예외는 임시 폴더 접두사인데, 이것도 `incheon-`으로 바꾼다.
-- [ ] `stations.test.mjs`의 `NAMDONG_ROW`(남동소방서 보정 데이터)와 `tests/fixtures/overpass-small.json`은 그대로다.
-- [ ] 바꾼 테스트가 모두 통과한다.
+- [x] 다음 테스트에 `namdong` 지역 값이 없다: `deploy`, `verify`, `build`, `common`, `credits`, `measure`, `measure-plan`, `region`. 예외는 임시 폴더 접두사인데, 이것도 `incheon-`으로 바꾼다.
+- [x] `stations.test.mjs`의 `NAMDONG_ROW`(남동소방서 보정 데이터)와 `tests/fixtures/overpass-small.json`은 그대로다.
+- [x] 바꾼 테스트가 모두 통과한다.
 
 **검증:** `node --test tests/`, `grep -rln -i namdong tests/`의 결과가 `stations.test.mjs`, `fixtures/overpass-small.json`, Task 4에서 지울 `compare-processed.test.mjs`뿐
 

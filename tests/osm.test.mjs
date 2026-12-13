@@ -11,7 +11,7 @@ import { ROOT } from '../scripts/lib/common.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/overpass-small.json', import.meta.url), 'utf8'));
 const WINDOW = [126.69, 37.41, 126.77, 37.48];
-const NAMDONG_OFFICE = [126.7320, 37.4463];
+const DISTRICT_OFFICE = [126.7320, 37.4463];
 
 const isClosed = (ring) => ring.length >= 4 && ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1];
 
@@ -70,7 +70,7 @@ describe('경계', () => {
     assert.equal(b.geometry.type, 'Polygon');
     assert.equal(b.geometry.coordinates.length, 2);
     assert.ok(b.geometry.coordinates.every(isClosed));
-    assert.ok(pointInGeometry(NAMDONG_OFFICE, b.geometry));
+    assert.ok(pointInGeometry(DISTRICT_OFFICE, b.geometry));
     assert.equal(pointInGeometry([126.725, 37.445], b.geometry), false, '구멍 안');
   });
 
@@ -294,7 +294,7 @@ describe('실데이터 (maps/processed/incheon)', { skip: !haveProcessed && '정
     for (const g of [b.geometry, ...b.exclude.map((e) => e.geometry)]) {
       for (const poly of polygonsOf(g)) for (const ring of poly) assert.ok(isClosed(ring));
     }
-    assert.ok(pointInGeometry(NAMDONG_OFFICE, b.geometry));
+    assert.ok(pointInGeometry(DISTRICT_OFFICE, b.geometry));
     assert.equal(b.name, '인천 내륙');
   });
 
@@ -408,25 +408,25 @@ describe('recordFetchedAt (지역 수집 기록의 수집 시각)', () => {
 import { osmRecordFor } from '../scripts/process/osm.mjs';
 
 describe('osmRecordFor (manifest에서 이 지역의 OSM 수집 기록을 꺼낸다)', () => {
-  const entry = { id: 'osm', source: 'OSM', regions: { namdong: { queries: { boundary: { file: 'a' } }, fetchedAt: 'T' } } };
+  const entry = { id: 'osm', source: 'OSM', regions: { incheon: { queries: { boundary: { file: 'a' } }, fetchedAt: 'T' } } };
 
   test('그 지역 기록에 공유 필드를 얹어 돌려준다', () => {
-    const r = osmRecordFor(entry, { id: 'namdong' });
+    const r = osmRecordFor(entry, { id: 'incheon' });
     assert.equal(r.source, 'OSM');
     assert.equal(r.queries.boundary.file, 'a');
   });
 
   test('그 지역 기록이 없으면 수집 명령과 함께 멈춘다 (다른 지역 원본으로 정제·빌드하지 않게)', () => {
-    assert.throws(() => osmRecordFor(entry, { id: 'incheon' }), /collect-osm\.mjs --region incheon/);
+    assert.throws(() => osmRecordFor(entry, { id: 'other' }), /collect-osm\.mjs --region other/);
   });
 
   test('osm 항목 자체가 없어도 멈춘다', () => {
-    assert.throws(() => osmRecordFor(undefined, { id: 'namdong' }), /collect-osm/);
+    assert.throws(() => osmRecordFor(undefined, { id: 'incheon' }), /collect-osm/);
   });
 
-  test('저장소 manifest에 남동구 OSM 기록이 있다', () => {
+  test('저장소 manifest에 인천 OSM 기록이 있다', () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
-    assert.ok(osmRecordFor(manifest.sources.find((s) => s.id === 'osm'), { id: 'namdong' }).queries.roads);
+    assert.ok(osmRecordFor(manifest.sources.find((s) => s.id === 'osm'), { id: 'incheon' }).queries.roads);
   });
 });
 
@@ -569,6 +569,6 @@ describe('readSavedSource (원본 옆 출처 파일 읽기)', () => {
 
 describe('retryAdvice (모든 서버가 실패했을 때 다시 실행 안내)', () => {
   test('지역을 적어 기본 지역이 아닌 수집도 같은 지역으로 다시 실행하게 한다', () => {
-    assert.match(retryAdvice('namdong'), /node scripts\/collect-osm\.mjs --region namdong --via-vpn/);
+    assert.match(retryAdvice('other'), /node scripts\/collect-osm\.mjs --region other --via-vpn/);
   });
 });

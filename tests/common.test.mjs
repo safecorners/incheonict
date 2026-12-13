@@ -9,7 +9,7 @@ import {
   readKey, maskUrl, redactSecrets, fetchWithRetry, cachedFetch, writeManifestEntry, readManifestEntry, regionView, writeRegionRecord, appendProcessLog, nowKst,
 } from '../scripts/lib/common.mjs';
 
-const tempDir = () => mkdtemp(join(tmpdir(), 'namdong-common-'));
+const tempDir = () => mkdtemp(join(tmpdir(), 'incheon-common-'));
 const noSleep = async () => {};
 
 describe('readKey', () => {
@@ -186,8 +186,8 @@ describe('writeManifestEntry', () => {
 
 describe('지역별 manifest 기록', () => {
   test('regionView: 공유 필드 위에 그 지역 기록을 얹고, 다른 지역 기록은 보이지 않는다', () => {
-    const entry = { id: 'hydrants', source: 'S', counts: { raw: 10 }, regions: { namdong: { counts: { raw: 10, inWindow: 3 } }, incheon: { counts: { raw: 10, inWindow: 7 } } } };
-    assert.deepEqual(regionView(entry, 'namdong'), { id: 'hydrants', source: 'S', counts: { raw: 10, inWindow: 3 } });
+    const entry = { id: 'hydrants', source: 'S', counts: { raw: 10 }, regions: { other: { counts: { raw: 10, inWindow: 3 } }, incheon: { counts: { raw: 10, inWindow: 7 } } } };
+    assert.deepEqual(regionView(entry, 'other'), { id: 'hydrants', source: 'S', counts: { raw: 10, inWindow: 3 } });
     assert.equal(regionView(entry, 'incheon').counts.inWindow, 7);
   });
 
@@ -199,11 +199,11 @@ describe('지역별 manifest 기록', () => {
   test('writeRegionRecord: 그 지역 기록만 바꾸고 다른 지역과 공유 필드는 보존한다', async () => {
     const dir = await tempDir();
     const path = join(dir, 'manifest.json');
-    await writeManifestEntry({ id: 'hydrants', source: 'S', regions: { namdong: { counts: { inWindow: 3 } } } }, { path, env: {} });
+    await writeManifestEntry({ id: 'hydrants', source: 'S', regions: { other: { counts: { inWindow: 3 } } } }, { path, env: {} });
     await writeRegionRecord('hydrants', 'incheon', { counts: { inWindow: 7 } }, { path, env: {} });
     const e = await readManifestEntry('hydrants', { path });
     assert.equal(e.source, 'S');
-    assert.deepEqual(e.regions, { namdong: { counts: { inWindow: 3 } }, incheon: { counts: { inWindow: 7 } } });
+    assert.deepEqual(e.regions, { other: { counts: { inWindow: 3 } }, incheon: { counts: { inWindow: 7 } } });
   });
 
   test('writeRegionRecord: 함수를 주면 쓰는 순간의 그 지역 기록에 적용한다', async () => {

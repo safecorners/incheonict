@@ -182,7 +182,7 @@ describe('measureBuildProblems (측정 빌드가 목록과 맞는가)', () => {
   });
 
   test('다른 지역으로 만든 빌드를 알아챈다 (--skip-builds로 남은 빌드)', () => {
-    assert.match(measureBuildProblems({ name: 'main', args: [] }, info({ region: 'namdong' }), 'incheon').join(), /main: 지역 namdong/);
+    assert.match(measureBuildProblems({ name: 'main', args: [] }, info({ region: 'other' }), 'incheon').join(), /main: 지역 other/);
   });
 
   test('변형·조각 크기가 인자와 다르면 알아챈다', () => {

@@ -1905,3 +1905,14 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **OSM 실데이터**: «경계가 닫혀 있고 남동구청을 포함한다»를 인천 경계로 옮겼다. 인천 경계는 포함(MultiPolygon)과 제외(영종구)가 따로 있어, 두 쪽 고리가 모두 닫혔는지 본다. 남동구청은 포함 경계 안이다. 도로 검사(노드 id, oneway, «남동대로»)와 수계·창 검사는 경로만 바꿨다.
 - **V1 재현 테스트 두 개를 지웠다**: «namdong 경계 쿼리는 V1 원본 쿼리와 같다», «namdong 집중구역 bbox는 V1 window.json과 같다». 둘 다 `--region namdong` 재생성 = V1을 지키던 것이라 V3에서 함께 빠진다. `focusBbox`의 검사는 인천 설정과 인천 `window.json`의 `focus.bbox` 비교로 다시 뒀다.
 - 지역 이름을 예시 값으로만 쓰는 `osmRecordFor`, `retryAdvice` 테스트는 Task 3에서 바꾼다.
+
+### Task 3: 지역 이름 예시 값을 `incheon`으로 (2026-12-14)
+
+- `deploy`, `verify`, `build`, `measure`는 `'namdong'`을 `'incheon'`으로 바꿨다(임시 폴더 접두사 포함).
+- 두 지역을 나란히 놓아야 뜻이 있는 예시는 다른 쪽을 `'other'`로 했다. `common`의 `regionView`·`writeRegionRecord`, `measure-plan`의 «다른 지역으로 만든 빌드», `osm`의 «그 지역 기록이 없으면 멈춘다»와 `retryAdvice`(기본 지역이 아닌 지역)가 그렇다.
+- `credits`는 `regions/incheon.json`과 인천 manifest 기록을 읽는다. 바꾸면서 두 가지를 고쳤다.
+  - OSM 기준일 검사가 `q.roads.osmBase`(타일 하나)를 가정하고 있었다. 인천은 도로를 3×3 타일로 받아 `roads`가 배열이다. 검사를 `[q.roads].flat()`으로 바꿔 두 모양을 모두 받게 했다. 구현(`credits.mjs`)은 원래 배열을 처리하고 있었다.
+  - «시흥시 건물 없음» 표기는 남동구 설정의 `creditNotes`였다. 인천에는 없으므로 필수 표기 검사에서 뺐다. `creditNotes`가 주석이 되는 동작은 «지역 설정의 creditNotes가 소스 주석이 된다»가 테스트 안에서 만든 지역 객체로 계속 지킨다.
+- `region`: «namdong 설정에 V1 고정값», «clipTo가 없으면 V1처럼 데이터 창으로 자른다»(남동구 설정 사실)를 지웠다. 직사각형 창으로 자르는 코드 경로(`regionArea`)는 인천 설정에서 `clipTo`를 뺀 객체로 계속 검사한다.
+- `osm.test.mjs`의 남동구청 좌표 상수 `NAMDONG_OFFICE`는 지역 값이 아니지만 `grep -i namdong`에 걸려 `DISTRICT_OFFICE`로 이름을 바꿨다.
+- 남은 `namdong`: `stations.test.mjs`(남동소방서 보정 데이터), `fixtures/overpass-small.json`(남동구 경계 태그). 둘 다 스펙의 예외다.

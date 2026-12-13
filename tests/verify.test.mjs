@@ -133,7 +133,7 @@ describe('verifyHtml', () => {
 
 describe('verify.mjs CLI', () => {
   test('키 문자열을 넣은 파일에는 0이 아닌 코드로 실패하고 키를 출력하지 않는다', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'namdong-verify-'));
+    const dir = await mkdtemp(join(tmpdir(), 'incheon-verify-'));
     const file = join(dir, 'bad.html');
     await writeFile(file, page({ body: '<p>VW-KEY-1234</p>' }));
     const r = spawnSync(process.execPath, [VERIFY, file], { env: { ...process.env, VWORLD_API_KEY: 'VW-KEY-1234' }, encoding: 'utf8' });
@@ -142,7 +142,7 @@ describe('verify.mjs CLI', () => {
   });
 
   test('깨끗한 파일은 0으로 끝난다', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'namdong-verify-'));
+    const dir = await mkdtemp(join(tmpdir(), 'incheon-verify-'));
     const file = join(dir, 'ok.html');
     await writeFile(file, page());
     const r = spawnSync(process.execPath, [VERIFY, file, '--no-repo-files'], { env: { ...process.env, VWORLD_API_KEY: 'VW-KEY-1234' }, encoding: 'utf8' });
@@ -158,7 +158,7 @@ describe('verifyTarget (검사할 파일)', () => {
   });
 
   test('--region으로 지역 빌드 결과를 고른다', async () => {
-    assert.match((await verifyTarget(['--region', 'namdong'])).file, /dist\/namdong-map\.html$/);
+    assert.match((await verifyTarget(['--region', 'incheon'])).file, /dist\/incheon-map\.html$/);
   });
 
   test('파일 경로를 주면 그 파일이고, --no-repo-files로 저장소 파일 검사를 뺀다', async () => {

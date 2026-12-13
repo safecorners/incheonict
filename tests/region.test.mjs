@@ -7,18 +7,6 @@ import { loadRegion, parseRegionArgs, processedDir, outputPath, regionArea, DEFA
 import { readFileSync, existsSync } from 'node:fs';
 
 describe('지역 설정', () => {
-  test('namdong 설정에 V1 고정값(원점, 경계 이름, 버퍼, 초점, 출력 이름)이 그대로 있다', async () => {
-    const r = await loadRegion('namdong');
-    assert.equal(r.id, 'namdong');
-    assert.deepEqual(r.origin, { lon: 126.7317, lat: 37.447 });
-    assert.deepEqual(r.aoi.within, { name: '인천광역시', adminLevel: 4 });
-    assert.deepEqual(r.aoi.include, [{ name: '남동구', adminLevel: 6 }]);
-    assert.deepEqual(r.aoi.exclude, []);
-    assert.equal(r.buffer_m, 2000);
-    assert.deepEqual(r.focus, { name: '간석오거리역 집중구역', center: [126.7079, 37.468], size_m: [2000, 1500], osmNode: 11379638577 });
-    assert.equal(r.output, 'namdong-map.html');
-  });
-
   test('incheon 설정: 강화·옹진·영종을 뺀 8개 구를 포함하고, 영종구를 제외 경계로 두며, 버퍼 없이 AOI로 자른다', async () => {
     const r = await loadRegion('incheon');
     assert.equal(r.id, 'incheon');
@@ -32,32 +20,28 @@ describe('지역 설정', () => {
     assert.ok(Number.isFinite(r.origin.lon) && Number.isFinite(r.origin.lat));
   });
 
-  test('clipTo가 없으면 V1처럼 데이터 창(직사각형)으로 자른다', async () => {
-    assert.equal((await loadRegion('namdong')).clipTo, undefined);
-  });
-
   test('없는 지역은 가능한 지역 목록과 함께 실패한다', async () => {
-    await assert.rejects(loadRegion('seoul'), /알 수 없는 지역: seoul .*namdong/);
+    await assert.rejects(loadRegion('seoul'), /알 수 없는 지역: seoul .*incheon/);
   });
 
   test('지역 id에 경로 문자가 들어가면 거부한다', async () => {
     await assert.rejects(loadRegion('../package'), /알 수 없는 지역/);
   });
 
-  test('정제 폴더와 출력 경로는 지역마다 다르다', async () => {
-    const r = await loadRegion('namdong');
-    assert.equal(processedDir(r), join(ROOT, 'maps', 'processed', 'namdong'));
-    assert.equal(outputPath(r), join(ROOT, 'dist', 'namdong-map.html'));
+  test('정제 폴더와 출력 경로는 지역 id와 출력 이름으로 정한다', async () => {
+    const r = await loadRegion('incheon');
+    assert.equal(processedDir(r), join(ROOT, 'maps', 'processed', 'incheon'));
+    assert.equal(outputPath(r), join(ROOT, 'dist', 'incheon-map.html'));
   });
 });
 
 describe('--region 인자', () => {
   test('--region 값을 떼어 내고 나머지 인자를 남긴다', () => {
-    assert.deepEqual(parseRegionArgs(['osm', '--region', 'namdong', 'hydrants']), { region: 'namdong', rest: ['osm', 'hydrants'] });
+    assert.deepEqual(parseRegionArgs(['osm', '--region', 'incheon', 'hydrants']), { region: 'incheon', rest: ['osm', 'hydrants'] });
   });
 
   test('--region=값 형식도 받는다', () => {
-    assert.deepEqual(parseRegionArgs(['--region=namdong']), { region: 'namdong', rest: [] });
+    assert.deepEqual(parseRegionArgs(['--region=incheon']), { region: 'incheon', rest: [] });
   });
 
   test('없으면 기본 지역', () => {
@@ -74,8 +58,8 @@ describe('--region 인자', () => {
 });
 
 describe('regionArea (정제가 자르는 범위)', () => {
-  test('clipTo가 없으면 window.json의 bbox(V1 직사각형 창)다', async () => {
-    const r = await loadRegion('namdong');
+  test('clipTo가 없으면 window.json의 bbox(직사각형 창)다', { skip: !existsSync(join(ROOT, 'maps', 'processed', 'incheon', 'window.json')) && '정제 결과 없음' }, async () => {
+    const { clipTo, ...r } = await loadRegion('incheon');
     const win = JSON.parse(readFileSync(join(processedDir(r), 'window.json'), 'utf8'));
     assert.deepEqual(await regionArea(r), win.bbox);
   });

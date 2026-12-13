@@ -95,7 +95,7 @@ describe('resultLine', () => {
   };
   const line = resultLine({
     perf, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'),
-    build: { commit: 'abc123', dirty: false, region: 'namdong' }, flags: 'naive, worker=off', run: 1,
+    build: { commit: 'abc123', dirty: false, region: 'incheon' }, flags: 'naive, worker=off', run: 1,
     env: { device: 'Apple M3 Pro', os: 'darwin 25.6.0', chrome: 'Chrome/158.0' }, consoleErrors: 0, at: '2026-12-12T22:00:00+09:00',
   });
 

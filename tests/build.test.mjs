@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { bundleModules, jsonScript } from '../scripts/build.mjs';
 
 async function project(files) {
-  const dir = await mkdtemp(join(tmpdir(), 'namdong-build-'));
+  const dir = await mkdtemp(join(tmpdir(), 'incheon-build-'));
   for (const [name, text] of Object.entries(files)) {
     await mkdir(join(dir, name, '..'), { recursive: true });
     await writeFile(join(dir, name), text);
@@ -231,7 +231,7 @@ import { parseBuildArgs } from '../scripts/build.mjs';
 
 describe('parseBuildArgs', () => {
   test('--region과 축소 옵션을 함께 받는다', () => {
-    assert.deepEqual(parseBuildArgs(['--region', 'namdong', '--min-area', '20']), { region: 'namdong', minArea_m2: 20 });
+    assert.deepEqual(parseBuildArgs(['--region', 'incheon', '--min-area', '20']), { region: 'incheon', minArea_m2: 20 });
   });
 
   test('--variant codec-json을 받고, 변형 HTML은 dist/variants/에 쓴다', () => {
@@ -275,7 +275,7 @@ describe('스트리밍 HTML 조립', () => {
   test('prepareData는 블록을 가벼운 순서(DATA_BLOCK_ORDER)로 준다', () => {
     const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
     const d = { ...PROCESSED(), manifest };
-    const kinds = prepareData(d, { region: { id: 'namdong' } }).blocks.map(([id]) => blockKind(id));
+    const kinds = prepareData(d, { region: { id: 'incheon' } }).blocks.map(([id]) => blockKind(id));
     assert.deepEqual([...new Set(kinds)], DATA_BLOCK_ORDER);
   });
 
@@ -319,11 +319,11 @@ describe('스트리밍 HTML 조립', () => {
   });
 
   test('빌드 정보(소스 커밋·지역)를 <meta name="build">로 새긴다', () => {
-    const h = assembleHtml(TEMPLATE, { boot: '', app: '', blocks: rendered, build: { commit: 'abc"1', dirty: true, region: 'namdong' } });
+    const h = assembleHtml(TEMPLATE, { boot: '', app: '', blocks: rendered, build: { commit: 'abc"1', dirty: true, region: 'incheon' } });
     const m = /<meta name="build" content="([^"]*)">/.exec(h);
     assert.ok(m && h.indexOf(m[0]) < h.indexOf('</head>'));
     const decoded = m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-    assert.deepEqual(JSON.parse(decoded), { commit: 'abc"1', dirty: true, region: 'namdong' });
+    assert.deepEqual(JSON.parse(decoded), { commit: 'abc"1', dirty: true, region: 'incheon' });
   });
 
   test('자리표시자가 없으면 실패한다', () => {
