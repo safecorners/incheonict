@@ -136,6 +136,10 @@
   #source .date { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #source .note { font-size: 11px; }
   #source li.excluded .data { color: var(--ink-muted); }
+  body.text-hidden #title, body.text-hidden #panels, body.text-hidden #info { display: none; }
+  body.text-hidden #menu { opacity: .45; transition: opacity .2s; }
+  body.text-hidden #menu:hover, body.text-hidden #menu:focus-within { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { body.text-hidden #menu { transition: none; } }
   #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
   .label {
     position: absolute; left: 0; top: 0; height: 18px; line-height: 18px; text-align: center; white-space: nowrap;

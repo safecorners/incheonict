@@ -24,6 +24,7 @@ import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
 import { connectMenu } from './ui/menu.js';
+import { createFullscreenToggle, documentFullscreenApi } from './ui/fullscreen.js';
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
@@ -50,6 +51,14 @@ const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시�
 if (unknownFlagNotice) console.warn(unknownFlagNotice);
 
 const menu = connectMenu(document);
+const fullscreenButton = document.getElementById('menu-fullscreen');
+const fullscreen = createFullscreenToggle(documentFullscreenApi(document), {
+  onTextHidden(on) {
+    document.body.classList.toggle('text-hidden', on);
+    fullscreenButton.setAttribute('aria-pressed', String(on));
+  },
+});
+fullscreenButton.addEventListener('click', () => fullscreen.press());
 const runtimeTechniques = {};
 const showGlassPanels = (on) => document.body.classList.toggle('no-glass', !on);
 showGlassPanels(techniques.glass);
@@ -329,6 +338,7 @@ function showSelection(hitInfo) {
 }
 
 function select(hitInfo, pin) {
+  if (hitInfo && fullscreen.textHidden()) return;
   if (!hitInfo) {
     if (pin) { selected = null; card.hide(true); showSelection(null); } else if (!card.isPinned()) { card.hide(); showSelection(null); }
     return;

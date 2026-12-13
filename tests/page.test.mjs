@@ -109,6 +109,16 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.doesNotMatch(source, /(?:^|[\s;])(?:top|right):/);
   });
 
+  test('글자 숨김(body.text-hidden)은 제목·패널·정보 카드를 숨기고 출처는 남긴다', () => {
+    assert.match(ruleBody('body.text-hidden #title, body.text-hidden #panels, body.text-hidden #info') ?? '', /display:\s*none/);
+    assert.doesNotMatch(html, /body\.text-hidden #source/);
+  });
+
+  test('글자 숨김 중 버튼 줄은 흐리게 남고, 올리거나 포커스하면 또렷해진다', () => {
+    assert.match(ruleBody('body.text-hidden #menu') ?? '', /opacity:\s*0?\.\d+/);
+    assert.match(ruleBody('body.text-hidden #menu:hover, body.text-hidden #menu:focus-within') ?? '', /opacity:\s*1/);
+  });
+
   test('모눈종이는 완성(finished) 상태에서 사라진다', () => {
     assert.match(ruleBody('#map.finished::before') ?? '', /opacity:\s*0/);
   });

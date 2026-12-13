@@ -244,13 +244,13 @@ node scripts/smoke-ui.mjs
 - **아이콘과 상태 알림**: 아이콘은 «들어가기»와 «나오기»로 바뀌고, `aria-pressed`로 상태를 알린다.
 
 **수용 기준:**
-- [ ] `fullscreen.js` 단위 테스트가 다음을 검사한다.
+- [x] `fullscreen.js` 단위 테스트가 다음을 검사한다.
   - 지원할 때: 누르면 전체 화면 요청과 함께 글자 숨김이 켜진다.
   - `fullscreenchange`로 빠져나오면 글자 숨김이 꺼진다.
   - 다시 누르면 `exitFullscreen`을 부른다.
   - 지원하지 않을 때와 요청이 거부될 때는 글자 숨김만 바뀐다.
-- [ ] 글자 숨김 중에는 시설을 눌러도 정보 카드가 뜨지 않는다(단위 또는 스모크).
-- [ ] 스모크: CDP 클릭으로 `document.fullscreenElement`가 채워지고 글자가 숨는다. 다시 누르면 둘 다 풀린다(성공 기준 7). 이 항목은 작업 초반에 먼저 확인한다(plan 위험 2번).
+- [x] 글자 숨김 중에는 시설을 눌러도 정보 카드가 뜨지 않는다(단위 또는 스모크).
+- [x] 스모크: CDP 클릭으로 `document.fullscreenElement`가 채워지고 글자가 숨는다. 다시 누르면 둘 다 풀린다(성공 기준 7). 이 항목은 작업 초반에 먼저 확인한다(plan 위험 2번).
 
 **검증:** `node --test tests/`, 빌드·verify, `node scripts/smoke-ui.mjs`
 

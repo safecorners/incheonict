@@ -157,6 +157,31 @@ async function main(args) {
     await page.shot(shots, '5-source');
     console.log(`${sourceFound.length ? '✖' : '✓'} 출처 펼침: 목록 ${source.list ? `${Math.round(source.list.y0)}~${Math.round(source.list.y1)}` : '없음'}, 접힌 줄 ${Math.round(source.toggle.y0)}`);
 
+    await page.click('source-toggle');
+    const FULLSCREEN_EXPRESSION = "JSON.stringify({ element: Boolean(document.fullscreenElement), textHidden: document.body.classList.contains('text-hidden'), pressed: document.getElementById('menu-fullscreen').getAttribute('aria-pressed') })";
+    await cdp.send('Page.bringToFront');
+    await page.click('menu-fullscreen');
+    await sleep(800);
+    const entered = await page.json(FULLSCREEN_EXPRESSION);
+    const hiddenBoxes = await page.json(BOXES_EXPRESSION);
+    if (point) await page.clickAt(point);
+    await sleep(300);
+    const afterPick = await page.json(BOXES_EXPRESSION);
+    await page.shot(shots, '6-fullscreen');
+    await page.click('menu-fullscreen');
+    await sleep(800);
+    const left = await page.json(FULLSCREEN_EXPRESSION);
+    const fullscreenFound = [
+      ...(entered.element ? [] : ['전체 화면: document.fullscreenElement가 비어 있습니다']),
+      ...(entered.textHidden && entered.pressed === 'true' ? [] : [`전체 화면: 글자 숨김 ${entered.textHidden}, aria-pressed ${entered.pressed}`]),
+      ...['title', 'panels', 'info'].filter((id) => hiddenBoxes[id]).map((id) => `전체 화면: ${id}가 숨지 않았습니다`),
+      ...['menu', 'source'].filter((id) => !hiddenBoxes[id]).map((id) => `전체 화면: ${id}가 사라졌습니다`),
+      ...(afterPick.info ? ['전체 화면: 글자 숨김 중에 정보 카드가 떴습니다'] : []),
+      ...(!left.element && !left.textHidden && left.pressed === 'false' ? [] : [`전체 화면 나가기: 전체 화면 ${left.element}, 글자 숨김 ${left.textHidden}, aria-pressed ${left.pressed}`]),
+    ];
+    problems.push(...fullscreenFound);
+    console.log(`${fullscreenFound.length ? '✖' : '✓'} 전체 화면: 들어감 ${entered.element}/글자 숨김 ${entered.textHidden} → 나옴 ${left.element}/글자 숨김 ${left.textHidden}`);
+
     problems.push(...errors.map((e) => `콘솔 에러: ${e}`));
     console.log(`${errors.length ? '✖' : '✓'} 콘솔 에러 ${errors.length}건`);
     cdp.close();

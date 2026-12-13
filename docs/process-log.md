@@ -1995,3 +1995,23 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - 레이어 패널을 열고 화면 안의 소방서 하나를 눌러 정보 카드를 띄운다. 인스턴스 위치를 카메라로 투영해 패널·제목·출처를 피한 점을 고른다.
   - 출처를 펼친다. 목록이 접힌 줄 위에 있는지 보고, 두 단계 모두 겹침을 본다.
 - **확인**: 테스트 816개, 빌드·verify 통과. 스모크(1440×813) 통과: 정보 카드 + 레이어 패널이 함께 떠도 겹침이 0이다. 출처 목록 417~768 px, 접힌 줄 776 px. 콘솔 에러 0건. 스크린샷: `docs/perf/screens/v3/task10-desktop-info-source.png`.
+
+### Task 11: 전체 화면 버튼과 글자 숨김 (2026-12-14)
+
+- **위험 먼저 확인** (plan 위험 2번): 작은 시험 페이지에서 CDP `Input.dispatchMouseEvent` 클릭으로 `requestFullscreen()`을 불렀다.
+  - 창을 앞으로 가져오지 않은 첫 시도는 «not granted»로 거부됐다.
+  - `Page.bringToFront` 뒤에 `mouseMoved` → 누름·뗌으로 보내니 허용됐다. 기기 크기 흉내(`setDeviceMetricsOverride`)는 영향이 없었다.
+- **RED → GREEN**: `tests/fullscreen.test.mjs` 8개를 먼저 썼다. 가짜 API로 다음을 검사한다.
+  - 지원할 때: 누르면 요청과 글자 숨김, 다시 누르면 exit
+  - `fullscreenchange`로 빠져나오면 숨김이 풀림
+  - 지원하지 않을 때와 거부될 때: 글자 숨김만 바뀜
+  - `documentFullscreenApi`의 지원 판정
+  
+  그다음 `src/ui/fullscreen.js`를 만들었다. `page.test.mjs`의 글자 숨김 CSS 두 개도 먼저 실패를 봤다.
+- **설계**: `createFullscreenToggle(api, { onTextHidden })`가 글자 숨김 상태 하나를 갖는다. 전체 화면 여부는 늘 `api.fullscreenElement()`에서 읽는다.
+  - 누름: 숨김 중이면 숨김을 풀고, 전체 화면이면 `exitFullscreen`을 부른다. 숨김 중이 아니면 숨김을 켜고, 지원하면 `requestFullscreen`을 부른다. 거부는 조용히 넘긴다.
+  - 이렇게 하면 거부된 뒤 다시 누를 때 `exitFullscreen`을 잘못 부르지 않는다.
+- **화면**: `body.text-hidden`이면 `#title`, `#panels`, `#info`가 `display: none`이다. 버튼 줄은 `opacity: .45`이고, 올리거나 포커스하면 1이다. 출처는 그대로 남는다. 버튼의 `aria-pressed`가 상태를 따르고, 아이콘은 Task 8에서 둔 CSS로 «나오기»로 바뀐다. 글자 숨김 중에는 `select()`가 새 선택을 받지 않아 정보 카드와 선택 고리가 뜨지 않는다.
+- **스모크에서 만난 문제**: `--shots`로 단계마다 `Page.captureScreenshot`을 찍으면 그 뒤 전체 화면 요청이 거부됐다. `--shots` 없이는 통과했다. 그래서 전체 화면 버튼을 누르기 직전에 `Page.bringToFront`를 다시 보낸다. 두 경우 모두 통과한다.
+- **선택자 함정**: `body.text-hidden …, body.text-hidden #info { … }`를 `#info` 규칙보다 앞에 두었다. 그러자 `page.test.mjs`의 `ruleBody('#info')`가 그 규칙을 먼저 집어 기존 테스트가 깨졌다. 숨김 규칙을 스타일 끝(`#labels` 앞)으로 옮겼다.
+- **확인**: 테스트 826개, 빌드·verify 통과. 스모크(1440×813) 통과: 전체 화면에 들어가면 `fullscreenElement`가 채워지고 글자가 숨는다. 제목·패널·정보 카드가 숨고 버튼 줄·출처는 남으며, 숨김 중 소방서를 눌러도 카드가 뜨지 않는다. 다시 누르면 둘 다 풀린다. 콘솔 에러 0건. 스크린샷: `docs/perf/screens/v3/task11-desktop-fullscreen.png`.
