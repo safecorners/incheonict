@@ -92,6 +92,23 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(ruleBody('#panels > .card') ?? '', /overflow:\s*auto/);
   });
 
+  test('정보 카드는 왼쪽 제목 아래에 뜨고, 화면보다 길면 카드 안에서 스크롤된다', () => {
+    const info = ruleBody('#info') ?? '';
+    assert.match(info, /left:\s*\d+px/);
+    assert.match(info, /top:\s*\d+px/);
+    assert.doesNotMatch(info, /(?:^|[\s;])right:/);
+    assert.match(info, /max-height:\s*calc\(100vh - \d+px\)/);
+    assert.match(info, /overflow:\s*auto/);
+  });
+
+  test('출처는 화면 아래 가운데에 붙어 펼치면 위로 자란다', () => {
+    const source = ruleBody('#source') ?? '';
+    assert.match(source, /left:\s*50%/);
+    assert.match(source, /transform:\s*translateX\(-50%\)/);
+    assert.match(source, /bottom:\s*\d+px/);
+    assert.doesNotMatch(source, /(?:^|[\s;])(?:top|right):/);
+  });
+
   test('모눈종이는 완성(finished) 상태에서 사라진다', () => {
     assert.match(ruleBody('#map.finished::before') ?? '', /opacity:\s*0/);
   });

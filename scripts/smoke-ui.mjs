@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { runMain } from './lib/common.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,6 +21,29 @@ const MENU_EXPRESSION = `JSON.stringify({
   open: ['layers', 'techniques'].filter((id) => !document.getElementById(id).hidden),
   focus: document.activeElement?.id || document.activeElement?.tagName.toLowerCase(),
 })`;
+
+const FACILITY_POINT_EXPRESSION = `(() => {
+  const m = window.__incheonMap;
+  const mesh = m.layers.stations.object3d.children.find((c) => c.isInstancedMesh && c.count > 0);
+  const matrix = new m.camera.matrix.constructor();
+  const p = new m.camera.position.constructor();
+  const blocked = ['title', 'menu', 'panels', 'source'].map((id) => document.getElementById(id).getBoundingClientRect());
+  const free = (x, y) => blocked.every((r) => x < r.left - 8 || x > r.right + 8 || y < r.top - 8 || y > r.bottom + 8);
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    p.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld).project(m.camera);
+    const x = ((p.x + 1) / 2) * innerWidth;
+    const y = ((1 - p.y) / 2) * innerHeight;
+    if (x > 40 && x < innerWidth - 40 && y > 40 && y < innerHeight - 40 && free(x, y)) return [x, y];
+  }
+  return null;
+})()`;
+
+const SOURCE_EXPRESSION = `JSON.stringify(Object.fromEntries(['source-list', 'source-toggle'].map((id) => {
+  const el = document.getElementById(id);
+  const r = el.getBoundingClientRect();
+  return [id === 'source-list' ? 'list' : 'toggle', el.hidden || r.height === 0 ? null : { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }];
+})))`;
 
 function chromeArgs(userDataDir, [w, h]) {
   return [
@@ -44,7 +67,9 @@ function createPage(cdp) {
     json: async (expression) => JSON.parse(await evaluate(expression)),
     async click(id) {
       const center = await evaluate(`(() => { const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-      const [x, y] = center;
+      await this.clickAt(center);
+    },
+    async clickAt([x, y]) {
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
       await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
@@ -110,6 +135,27 @@ async function main(args) {
       await page.shot(shots, `${k + 1}-${step.click ?? step.key}`);
       console.log(`${found.length ? '✖' : '✓'} ${step.name}: 열림 ${seen.open.join(',') || '없음'}, 포커스 ${seen.focus}`);
     }
+
+    await page.click('menu-layers');
+    const point = await page.evaluate(FACILITY_POINT_EXPRESSION);
+    if (point) await page.clickAt(point);
+    await sleep(300);
+    const withCard = await page.json(BOXES_EXPRESSION);
+    const cardFound = [
+      ...(withCard.info ? [] : [`정보 카드: 소방서를 눌러도 뜨지 않습니다 (${point ? point.map(Math.round).join(',') : '화면 안 소방서 없음'})`]),
+      ...overlappingPairs(withCard).map((pair) => `정보 카드: ${pair} 겹침`),
+    ];
+    problems.push(...cardFound);
+    await page.shot(shots, '4-info');
+    console.log(`${cardFound.length ? '✖' : '✓'} 정보 카드 + 레이어 패널: ${Object.keys(withCard).filter((id) => withCard[id]).join(', ')}`);
+
+    await page.click('source-toggle');
+    const source = await page.json(SOURCE_EXPRESSION);
+    const expanded = await page.json(BOXES_EXPRESSION);
+    const sourceFound = [...opensUpwardProblems(source), ...overlappingPairs(expanded).map((pair) => `출처 펼침: ${pair} 겹침`)];
+    problems.push(...sourceFound);
+    await page.shot(shots, '5-source');
+    console.log(`${sourceFound.length ? '✖' : '✓'} 출처 펼침: 목록 ${source.list ? `${Math.round(source.list.y0)}~${Math.round(source.list.y1)}` : '없음'}, 접힌 줄 ${Math.round(source.toggle.y0)}`);
 
     problems.push(...errors.map((e) => `콘솔 에러: ${e}`));
     console.log(`${errors.length ? '✖' : '✓'} 콘솔 에러 ${errors.length}건`);

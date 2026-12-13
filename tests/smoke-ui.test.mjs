@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, FIRST_SCREEN } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, FIRST_SCREEN } from '../scripts/lib/smoke-ui.mjs';
 
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
 
@@ -64,5 +64,16 @@ describe('overlappingPairs (보이는 요소끼리 겹침)', () => {
   test('겹치는 쌍만 이름으로 돌려준다 (닿기만 한 것은 겹침이 아니다)', () => {
     const pairs = overlappingPairs({ a: box(0, 0, 10, 10), b: box(5, 5, 15, 15), c: box(10, 0, 20, 5), d: null });
     assert.deepEqual(pairs, ['a↔b']);
+  });
+});
+
+describe('opensUpwardProblems (출처 펼침 방향)', () => {
+  test('펼친 목록이 접힌 줄 위에 있으면 문제 없음', () => {
+    assert.deepEqual(opensUpwardProblems({ list: box(500, 500, 900, 770), toggle: box(500, 772, 900, 796) }), []);
+  });
+
+  test('목록이 접힌 줄 아래에 있거나 없으면 실패한다', () => {
+    assert.deepEqual(opensUpwardProblems({ list: box(500, 800, 900, 900), toggle: box(500, 772, 900, 796) }), ['출처 목록이 접힌 줄 위로 펼쳐지지 않습니다']);
+    assert.deepEqual(opensUpwardProblems({ list: null, toggle: box(500, 772, 900, 796) }), ['출처 목록이 펼쳐지지 않습니다']);
   });
 });

@@ -119,7 +119,7 @@ describe('creditDateText (패널 날짜 문구)', () => {
   });
 });
 
-import { creditDateSpan } from '../src/ui/credits.js';
+import { creditDateSpan, creditSummaryText } from '../src/ui/credits.js';
 
 describe('creditDateSpan (접힌 줄의 기준일 범위)', () => {
   test('실은 소스 기준일(범위 포함)의 가장 이른 날~가장 늦은 날', () => {
@@ -134,5 +134,22 @@ describe('creditDateSpan (접힌 줄의 기준일 범위)', () => {
 
   test('실제 manifest로 만든 출처에서도 계산된다', () => {
     assert.match(creditDateSpan(buildCredits(manifest, INCHEON).sources), /^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('creditSummaryText (출처 접힌 줄)', () => {
+  const sources = buildCredits(manifest, INCHEON).sources;
+
+  test('OSM, 브이월드, 공공데이터포털 표기와 기준 기간을 한 줄에 담는다', () => {
+    assert.equal(creditSummaryText(sources), `© OpenStreetMap · ⓒ 브이월드 · 공공데이터포털 · 기준 ${creditDateSpan(sources)}`);
+  });
+
+  test('필수 저작권 표기 세 개가 빠지지 않는다', () => {
+    const text = creditSummaryText(sources);
+    for (const mark of ['© OpenStreetMap', 'ⓒ 브이월드', '공공데이터포털']) assert.ok(text.includes(mark), mark);
+  });
+
+  test('기준일이 없으면 기준 부분만 뺀다', () => {
+    assert.equal(creditSummaryText([]), '© OpenStreetMap · ⓒ 브이월드 · 공공데이터포털');
   });
 });

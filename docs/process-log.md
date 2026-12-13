@@ -1981,3 +1981,17 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **보이는 요소 판정**: 최상위 컨테이너의 사각형이 0보다 크고 `visibility`·`opacity`로 숨지 않았는지 본다. `#panels`는 자식이 모두 `hidden`이면 크기가 0이라 «안 보임»이 된다. 지도 라벨(`#labels`)과 캔버스는 지도의 일부라 대상에서 뺐다.
 - **실행** (1440×813, `file://`, 8 s): 처음 화면 `title, menu, source` → 레이어(열림 layers, 포커스 menu-layers) → 기법(열림 techniques) → `Esc`(열림 없음, 포커스 menu-techniques). 모든 단계에서 겹침 0, 콘솔 에러 0건으로 통과했다.
 - 정보 카드를 띄워 보는 단계는 Task 10, 휴대폰 크기 실행은 Task 13, 전체 화면 단계는 Task 11에서 더한다.
+
+### Task 10: 정보 카드를 제목 아래로, 출처를 하단 중앙으로 (2026-12-14)
+
+- **RED**: 다음 테스트를 먼저 썼고, 셋 다 없는 함수나 규칙 때문에 실패했다.
+  - `credits.test.mjs`: `creditSummaryText` 3개
+  - `page.test.mjs`: `#info`는 왼쪽·위·스크롤, `#source`는 `left: 50%`, `translateX(-50%)`, `bottom`
+  - `smoke-ui.test.mjs`: `opensUpwardProblems` 2개
+- **접힌 줄**: `creditSummaryText(sources)` = «© OpenStreetMap · ⓒ 브이월드 · 공공데이터포털 · 기준 {creditDateSpan}». 펼친 목록의 소스별 문구(«© OpenStreetMap contributors (ODbL)» 등)는 그대로다.
+- **위로 펼치기**: `<details>`는 요약이 늘 내용보다 위에 와서 «아래에 붙은 줄이 위로 펼쳐지기»를 만들기 어렵다. 그래서 공시(disclosure) 버튼으로 바꿨다. 목록 `ul#source-list`(`hidden`)를 먼저 두고 그 아래 `button#source-toggle`(`aria-controls`, `aria-expanded`)을 둔다. `#source`는 `bottom: 12px`에 붙은 세로 flex라서 목록이 늘면 위로 자란다. 목록은 높이 한도(`max-height: calc(100vh - 96px)`) 안에서 스크롤된다. 접힌 줄은 한 줄이고 넘치면 말줄임한다. 펼침 표시는 ▴/▾다.
+- **정보 카드**: `top: 112px; left: 16px`, `max-height: calc(100vh - 184px)`. 이전의 720 px 미디어 쿼리(카드를 아래로 내리던 규칙)는 출처가 아래 가운데로 오면서 겹치게 되어 지웠다. 좁은 화면 규칙은 Task 13에서 600 px 기준으로 새로 둔다.
+- **스모크에 두 단계를 더했다**:
+  - 레이어 패널을 열고 화면 안의 소방서 하나를 눌러 정보 카드를 띄운다. 인스턴스 위치를 카메라로 투영해 패널·제목·출처를 피한 점을 고른다.
+  - 출처를 펼친다. 목록이 접힌 줄 위에 있는지 보고, 두 단계 모두 겹침을 본다.
+- **확인**: 테스트 816개, 빌드·verify 통과. 스모크(1440×813) 통과: 정보 카드 + 레이어 패널이 함께 떠도 겹침이 0이다. 출처 목록 417~768 px, 접힌 줄 776 px. 콘솔 에러 0건. 스크린샷: `docs/perf/screens/v3/task10-desktop-info-source.png`.

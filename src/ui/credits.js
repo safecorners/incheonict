@@ -17,27 +17,37 @@ const el = (tag, className, text) => {
   return e;
 };
 
+export function creditSummaryText(sources) {
+  const span = creditDateSpan(sources);
+  return `© OpenStreetMap · ⓒ 브이월드 · 공공데이터포털${span ? ` · 기준 ${span}` : ''}`;
+}
+
+function sourceItem(s) {
+  const li = el('li', s.included ? '' : 'excluded');
+  li.dataset.source = s.id;
+  const head = el('div', 'row-head');
+  head.append(el('span', 'data', s.data), el('span', 'date', creditDateText(s)));
+  li.append(head, el('div', 'src', s.source));
+  if (s.note) li.append(el('div', 'note', s.note));
+  return li;
+}
+
 export function createCreditsPanel(root, { sources }, { open = false } = {}) {
   root.replaceChildren();
-  const details = el('details');
-  details.open = open;
-  const summary = el('summary');
-  const span = creditDateSpan(sources);
-  summary.append(
-    el('span', 'summary-title', '출처·기준일'),
-    el('span', 'summary-short', `© OpenStreetMap contributors · ⓒ 브이월드 · 공공데이터포털${span ? ` · 기준 ${span}` : ''}`),
-  );
   const list = el('ul');
-  for (const s of sources) {
-    const li = el('li', s.included ? '' : 'excluded');
-    li.dataset.source = s.id;
-    const head = el('div', 'row-head');
-    head.append(el('span', 'data', s.data), el('span', 'date', creditDateText(s)));
-    li.append(head, el('div', 'src', s.source));
-    if (s.note) li.append(el('div', 'note', s.note));
-    list.append(li);
-  }
-  details.append(summary, list);
-  root.append(details);
-  return details;
+  list.id = 'source-list';
+  list.hidden = !open;
+  list.append(...sources.map(sourceItem));
+  const toggle = el('button', 'source-toggle', creditSummaryText(sources));
+  toggle.type = 'button';
+  toggle.id = 'source-toggle';
+  toggle.setAttribute('aria-controls', list.id);
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.title = '출처와 기준일 펼치기';
+  toggle.addEventListener('click', () => {
+    list.hidden = !list.hidden;
+    toggle.setAttribute('aria-expanded', String(!list.hidden));
+  });
+  root.append(list, toggle);
+  return toggle;
 }

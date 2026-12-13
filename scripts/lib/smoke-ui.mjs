@@ -66,3 +66,9 @@ export function overlappingPairs(boxes) {
   }
   return pairs;
 }
+
+export function opensUpwardProblems({ list, toggle }) {
+  if (!list) return ['출처 목록이 펼쳐지지 않습니다'];
+  if (list.y1 > toggle.y0) return ['출처 목록이 접힌 줄 위로 펼쳐지지 않습니다'];
+  return [];
+}
