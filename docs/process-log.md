@@ -1830,6 +1830,17 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 | 6 | naive와 최종 기본값 비교가 README 결과 표에 | 충족 | README 표 1. naive가 끝나지 못한 사실과 그리기 호출 214,594, 측정 가능한 출발점 merge |
 | 7 | 완성 후 회전 하한(평균 50 fps, p95 33 ms) | **미달, 결정 기록** | 기본값 첫 화면 42.7 fps·p95 25.1 ms, 가까이 37.2 fps·p95 33.4 ms(M4), Pages 42.6 fps. AO 해상도를 낮춰도 첫 화면을 넘는 값이 없다(M4a). SPEC이 요구한 «결정과 수치 기록»: AO를 끄지 않고 100 % 유지(사용자 결정, «AO 기본값: 100 % 유지»). README 표 6 |
 | 8 | 모든 패널이 글래스, `glass` 켬·끔 비용 측정 | 충족 | Task 19 계산된 스타일 확인, Pages 스모크, README 표 4 `phase4/frame-glass-off-fit` |
-| 9 | Pages에서 3·4번 시나리오, 출처 표기 | 충족(재배포 후 출처 문구 완성) | Pages 측정 `load-pages-4g`(콘솔 0, 단계 순서, stage-1 선행), Task 21 스모크. 데이터셋 번호를 더한 출처(문제 9)는 다음 배포에 들어간다 |
+| 9 | Pages에서 3·4번 시나리오, 출처 표기 | 충족 | Pages 측정 `load-pages-4g`(콘솔 0, 단계 순서, stage-1 선행), 최종 배포 `788245d` 스모크(데이터셋 번호를 더한 출처 표시, «최종 배포와 Pages 스모크») |
 | 10 | README에 How, 결과 표, Learned, 플래그, 재생성 명령, 모델 표기 | 충족 | `README.md`, `perf-table --check` |
 | 11 | process-log에 결정·문제·해결 | 충족 | 이 문서의 V2 절 전체 |
+
+### 최종 배포와 Pages 스모크 (2026-12-14)
+
+- **승인**: 사용자가 «푸시하고 배포해»로 승인했다.
+- **올린 것**:
+  - main: `0ab26d4..83166b8`(커밋 4개: 정제 재실행, 출처 고침, Task 20 README, Task 21 기록).
+  - `node scripts/deploy.mjs --region incheon --push`로 gh-pages `4f41f24..788245d`. 파일은 `index.html`, `variants/incheon-map-codec-json.html`. JSON 변형(97.77 MB)의 50 MB 권장 크기 경고는 지난번과 같다.
+- **Pages 빌드**: `pages/builds/latest`가 `788245d`로 `built`. 공개 HTML의 소스 커밋은 `83166b8`이고 «15029175»가 들어 있다. 변형 주소는 200이다.
+- **스모크** (앱 안 브라우저, 시간 수치는 쓰지 않음): `stage-0`~`stage-5`·`ready` 순서, 콘솔 오류 0건, 패널 글래스, naive 선택지 없음. 출처 패널에 «공공데이터포털 15029175 (이용허락범위 제한 없음)»이 보인다. 확인 뒤 탭을 닫았다.
+- **두 조건 측정**: 이번 배포는 출처 문구만 바뀌었다(앱 소스는 `bac1485` 이후 같다). 그래서 `file://`(M4a)와 Pages + Fast 4G(`load-pages-4g`) 측정 줄을 최종 앱의 결과로 쓴다.
+- 성공 기준 9의 «재배포 후 출처 문구 완성»이 채워졌다. Phase 5에서 남은 것은 사람 검토뿐이다.

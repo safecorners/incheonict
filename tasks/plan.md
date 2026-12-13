@@ -136,7 +136,7 @@ T20 README ─ T21 최종 검증·배포·SPEC 반영 ────────�
 
 ### Phase 5: 기록과 마무리
 - [x] Task 20: README (How, 결과 표, Learned, 플래그, 재생성, 모델 표기)
-- [ ] Task 21: 최종 검증, 최종 배포, process-log 마무리, SPEC 반영
+- [x] Task 21: 최종 검증, 최종 배포, process-log 마무리, SPEC 반영
 
 ### Checkpoint: Complete
 - [x] SPEC-incheon-perf 성공 기준 1~11 전부 충족 (대조표, 기준 7은 미달·결정 기록)

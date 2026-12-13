@@ -488,7 +488,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Verification:**
 - [x] 공통 검증 명령 (두 지역)
-- [ ] Pages 최종 스모크 + 두 조건 측정 — 배포본 `4f41f24` 스모크 완료, 두 조건 측정은 같은 앱 소스(`bac1485` 이후 변경 없음)의 M4a·Pages 줄. 출처 고침(`4c0d706`)을 재배포한 뒤 스모크를 한 번 더 한다(배포 승인 대기)
+- [x] Pages 최종 스모크 + 두 조건 측정 — 최종 배포 gh-pages `788245d`(소스 `83166b8`) 스모크 완료. 두 조건 측정은 같은 앱 소스(`bac1485` 이후 변경 없음)의 M4a·Pages 줄 (process-log «최종 배포와 Pages 스모크»)
 
 **Dependencies:** Task 20
 **Files likely touched:** `docs/process-log.md`, `SPEC.md`, `SPEC-incheon-perf.md`
