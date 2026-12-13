@@ -1925,3 +1925,9 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - `.gitignore`의 건물 정제 결과 설명을 «남동구 44 MiB»에서 «인천 87 MiB»로 고쳤다.
 - **결과**: 테스트 781개 통과, 건너뜀 0건. `build.mjs`(14.22 MiB) → `verify.mjs dist/incheon-map.html` 통과.
 - `src/`, `scripts/`, `tests/`, `regions/`, `package.json`에 남은 `namdong`: `stations.test.mjs`(남동소방서 보정), `fixtures/overpass-small.json`(남동구 경계 태그), 그리고 이번에 넣은 `region.test.mjs`의 거부 테스트. 거부 테스트는 지역 값을 «없어야 하는 값»으로 쓰는 것이라 성공 기준 1의 예외로 본다.
+
+### Task 5: README·scripts 문서에서 남동구 명령 정리 (2026-12-14)
+
+- `docs/scripts.md`: 머리말을 «지역은 `incheon`(인천 내륙) 하나이고, `--region`을 빼면 `incheon`이다»로 바꿨다. 명령 표의 `[--region namdong]` 다섯 곳은 `[--region incheon]`으로, `compare-processed.mjs` 행은 지웠다.
+- README: 빌드 크기 표의 `namdong-map.html` 행과 «V1 범위(남동구)는 `--region namdong`이다» 문장을 지웠다. README에는 V1이 남동구였다는 따로 된 역사 설명이 없었다(기법 표의 «V1 방식»은 남동구와 무관한 표현이라 그대로 둔다).
+- 지난 기록(process-log, `tasks/v1`, `tasks/v2`, `results.jsonl`)과 받아 둔 OSM 원본의 `Namdong-gu` 태그는 그대로다. SPEC.md 본문은 Task 16에서 고친다.

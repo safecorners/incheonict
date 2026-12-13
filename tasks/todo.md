@@ -103,8 +103,8 @@ node scripts/smoke-ui.mjs
 **설명:** 지금 쓸 수 있는 명령과 결과물을 설명하는 문서에서 `--region namdong`과 `namdong-map.html`을 뺀다. 지난 기록은 손대지 않는다. 지난 기록은 process-log, `tasks/v1/`, `tasks/v2/`, `results.jsonl`, SPEC.md 부록 D다. SPEC.md 본문은 V3를 합칠 때(Task 16) 고친다.
 
 **수용 기준:**
-- [ ] `docs/scripts.md`의 명령 표에 `--region namdong`이 없다. 지역 옵션은 «지역은 `incheon` 하나»로 설명한다.
-- [ ] README의 «다시 만드는 명령»과 크기 표에서 `namdong-map.html` 행과 «V1 범위는 `--region namdong`» 문장을 뺀다. V1이 남동구였다는 역사 설명은 남긴다.
+- [x] `docs/scripts.md`의 명령 표에 `--region namdong`이 없다. 지역 옵션은 «지역은 `incheon` 하나»로 설명한다.
+- [x] README의 «다시 만드는 명령»과 크기 표에서 `namdong-map.html` 행과 «V1 범위는 `--region namdong`» 문장을 뺀다. V1이 남동구였다는 역사 설명은 남긴다.
 
 **검증:** `grep -n "namdong" README.md docs/scripts.md`의 결과가 역사 설명뿐, `node --test tests/`(README 결과 표 테스트 포함)
 

@@ -58,7 +58,7 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 - [x] Task 2: 남동구에만 있는 실데이터 검사를 인천으로 옮기기
 - [x] Task 3: 지역 이름 예시 값을 `incheon`으로 바꾸기
 - [x] Task 4: 남동구 설정·정제 결과·비교 스크립트 지우고 이름 `incheon-map`으로
-- [ ] Task 5: README·scripts 문서에서 남동구 명령 정리
+- [x] Task 5: README·scripts 문서에서 남동구 명령 정리
 - [ ] Task 6: V1 아티팩트 삭제 (사람 확인)
 
 ### Checkpoint 0: 남동구 제거

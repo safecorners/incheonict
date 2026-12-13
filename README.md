@@ -141,7 +141,6 @@ GTAO 버퍼만 화면 픽셀의 비율로 줄인다. 장면과 합성 버퍼는 
 |---|---|---|---|---|
 | `incheon-map.html` (코덱) | 14.22 MiB | 6.83 MiB | 11.46 MiB (397조각) | 1.07 MiB |
 | `variants/incheon-map-codec-json.html` (JSON 그대로) | 97.77 MiB | 17.76 MiB | – | – |
-| `namdong-map.html` (V1 범위, 코덱) | 7.37 MiB | 3.62 MiB | 5.83 MiB | 612.4 KiB |
 
 ### 읽는 법
 
@@ -206,7 +205,7 @@ node scripts/build.mjs --region incheon --variant codec-json
 node --test tests/
 ```
 
-V1 범위(남동구)는 `--region namdong`이다. 결과물은 `dist/incheon-map.html`, `dist/variants/incheon-map-codec-json.html`이고 더블클릭(`file://`)으로 열린다.
+결과물은 `dist/incheon-map.html`, `dist/variants/incheon-map-codec-json.html`이고 더블클릭(`file://`)으로 열린다.
 
 3. **측정** (Chrome 창을 여러 번 띄운다. 목록 하나에 수십 분 걸린다):
 
