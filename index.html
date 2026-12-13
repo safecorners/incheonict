@@ -18,7 +18,7 @@
 </script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
-<meta name="build" content="{&quot;commit&quot;:&quot;16088a93114341ada83b1a7a7da6f872c8a27744&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;incheon&quot;,&quot;output&quot;:&quot;incheon-map.html&quot;,&quot;variant&quot;:null,&quot;chunk_m&quot;:1000}">
+<meta name="build" content="{&quot;commit&quot;:&quot;e891df4cc28c1377b02a33975cb90ab3e53f3834&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;incheon&quot;,&quot;output&quot;:&quot;incheon-map.html&quot;,&quot;variant&quot;:null,&quot;chunk_m&quot;:1000}">
 <style id="theme">:root{--ink:#2b2f36;--ink-muted:#52575f;--warn:#9a3412;--link:#1a45c4;--card:#ffffff;--card-shadow:0 1px 2px rgba(20, 24, 31, .08), 0 4px 16px rgba(20, 24, 31, .08);--glass-top:rgba(255, 255, 255, 0.84);--glass-bottom:rgba(246, 247, 244, 0.8);--glass-edge:rgba(255, 255, 255, 0.55);--glass-highlight:rgba(255, 255, 255, 0.9);--glass-shadow:0 1px 2px rgba(20, 24, 31, .06), 0 8px 24px rgba(20, 24, 31, .12);--glass-blur:18px;--glass-saturate:1.6;--slider-track:rgba(64, 96, 128, .12);--slider-fill:rgba(64, 96, 128, .24);--hover:#f4f5f7;--hover-strong:#f1f2f4;--paper:#f5f6f2;--grid-major:rgba(64, 96, 128, .16);--grid-minor:rgba(64, 96, 128, .07);--progress-track:rgba(64, 96, 128, .14);--progress-fill:#2b2f36;--finish:#ffffff;--label-station:#b51d16;--label-road-major:#3d424a;--label-road-mid:#555b64;--label-road-minor:#6b7079;--label-halo:#ffffff}</style>
 <script>function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
   const total = Object.values(expect).reduce((s, b) => s + b, 0);
@@ -3504,7 +3504,7 @@ const TECHNIQUES = [
     label: '건물 형상',
     apply: 'reload',
     choices: [
-      { value: 'naive', label: '건물마다 메시' },
+      { value: 'naive', label: '건물마다 메시', inPanel: false },
       { value: 'merge', label: '전체 병합' },
       { value: 'chunk', label: '조각 병합 + 컬링' },
     ],
@@ -3524,7 +3524,7 @@ const TECHNIQUES = [
     default: 'box',
   },
   { id: 'shadow', label: '그림자', apply: 'runtime', default: true },
-  { id: 'ao', label: 'AO 후처리 (GTAO)', apply: 'runtime', default: true },
+  { id: 'ao', label: 'AO 해상도 (GTAO)', apply: 'runtime', range: [25, 100], step: 5, unit: '%', default: 100 },
   {
     id: 'dpr',
     label: '픽셀 비율',
@@ -3616,9 +3616,14 @@ function toFlags(state, techniques) {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
+const shownInPanel = (choice, value) => choice.inPanel !== false || choice.value === value;
+
 function panelRow(t, value) {
   const row = { id: t.id, label: t.label, apply: t.apply };
-  if (isChoice(t)) return { ...row, control: 'choice', options: t.choices.map((c) => ({ ...c, checked: c.value === value })) };
+  if (isChoice(t)) {
+    const options = t.choices.filter((c) => shownInPanel(c, value)).map(({ value: v, label }) => ({ value: v, label, checked: v === value }));
+    return { ...row, control: 'choice', options };
+  }
   if (isRange(t)) {
     const [min, max] = t.range;
     return { ...row, control: 'range', checked: value !== false, value: value === false ? t.default : value, min, max, step: t.step, unit: t.unit };
@@ -3863,7 +3868,20 @@ function normalsFromFacesLikeBuildings(normalMaterial) {
   normalMaterial.needsUpdate = true;
 }
 
-function createComposer({ renderer, scene, camera, aoCamera }) {
+const scaledPixels = (pixels, scale) => Math.max(1, Math.round(pixels * scale));
+
+function scaleBuffersWith(gtao, resolution) {
+  const setFullSize = gtao.setSize.bind(gtao);
+  let screen = [gtao.width, gtao.height];
+  const applyScale = () => setFullSize(scaledPixels(screen[0], resolution.scale), scaledPixels(screen[1], resolution.scale));
+  gtao.setSize = (width, height) => {
+    screen = [width, height];
+    applyScale();
+  };
+  return applyScale;
+}
+
+function createComposer({ renderer, scene, camera, aoCamera, resolution }) {
   const size = renderer.getSize(new THREE.Vector2());
   const pixelRatio = renderer.getPixelRatio();
   const target = new THREE.WebGLRenderTarget(size.x * pixelRatio, size.y * pixelRatio, { type: THREE.HalfFloatType, samples: COMPOSER_MSAA_SAMPLES });
@@ -3873,9 +3891,10 @@ function createComposer({ renderer, scene, camera, aoCamera }) {
   composer.addPass(new RenderPass(scene, camera));
   const gtao = new GTAOPass(scene, aoCamera, size.x * pixelRatio, size.y * pixelRatio);
   normalsFromFacesLikeBuildings(gtao.normalMaterial);
+  const applyResolution = scaleBuffersWith(gtao, resolution);
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
-  return { composer, gtao };
+  return { composer, gtao, applyResolution };
 }
 
 function createAo({ renderer, scene, camera, look }) {
@@ -3890,17 +3909,30 @@ function createAo({ renderer, scene, camera, look }) {
   let post = null;
   let enabled = false;
   let applied = null;
+  const resolution = { scale: 1 };
 
   function syncAoCamera() {
     aoCamera.copy(camera);
     aoCamera.layers.disable(NOT_OCCLUDING_LAYER);
   }
 
+  function setEnabled(on) {
+    enabled = on;
+    if (on && !post) post = createComposer({ renderer, scene, camera, aoCamera, resolution });
+  }
+
+  function setResolution(scale) {
+    resolution.scale = scale;
+    post?.applyResolution();
+  }
+
   return {
     get enabled() { return enabled; },
-    setEnabled(on) {
-      enabled = on;
-      if (on && !post) post = createComposer({ renderer, scene, camera, aoCamera });
+    setEnabled,
+    setResolution,
+    applyTechnique(percentOrOff) {
+      if (percentOrOff !== false) setResolution(percentOrOff / 100);
+      setEnabled(percentOrOff !== false);
     },
     update(viewDistance_m) {
       if (!enabled) return;
@@ -4237,9 +4269,9 @@ async function enterFinishStage() {
   container.classList.add('finished');
   const next = createFinish();
   runtimeTechniques.shadow = (on) => next.sunShadow.setEnabled(on);
-  runtimeTechniques.ao = (on) => next.ao.setEnabled(on);
+  runtimeTechniques.ao = (percentOrOff) => next.ao.applyTechnique(percentOrOff);
   next.sunShadow.setEnabled(techniques.shadow);
-  next.ao.setEnabled(techniques.ao);
+  next.ao.applyTechnique(techniques.ao);
   next.update();
   next.compiling = true;
   finish = next;
