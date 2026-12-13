@@ -1969,3 +1969,15 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **아이콘**: 24 그리드 선 아이콘을 직접 그렸다. 레이어는 겹친 판 세 장, 기법은 슬라이더 두 줄, 전체 화면은 바깥 모서리 네 개, 나오기는 안쪽 모서리 네 개다. 색은 `currentColor`다.
 - **확인**: 테스트 799개 통과. 빌드·verify 통과. localhost에서 봤다. 처음엔 버튼만 보이고, 레이어를 누르면 레이어 패널이 열린다(`aria-expanded` true/false). 기법을 누르면 레이어가 닫히고 기법이 열린다. `Esc`를 누르면 둘 다 닫히고 포커스가 `menu-techniques`로 돌아온다. 콘솔 에러는 0건이다.
 - **남은 것**: 정보 카드가 아직 오른쪽 위에 있어 버튼 줄과 겹칠 수 있다(Task 10). `#perf`일 때 패널 펼치기와 라벨 장애물 갱신은 Task 12다.
+
+### Task 9: UI 스모크 스크립트 (2026-12-14)
+
+- **RED → GREEN**: `tests/smoke-ui.test.mjs`(10개)를 먼저 써서 모듈이 없어 실패하는 것을 봤다. 그다음 판정 함수 `scripts/lib/smoke-ui.mjs`를 만들었다.
+  - `parseSmokeArgs`
+  - `firstScreenProblems`: 최상위 요소 `title`, `menu`, `panels`, `info`, `source` 중 보이는 것이 처음 화면 목록(`title`, `menu`, `source`)과 같은지
+  - `menuProblems`: 한 단계의 열린 패널, `aria-expanded`, 포커스를 기대와 비교
+  - `overlappingPairs`: 닿기만 한 것은 겹침이 아니다
+- **스크립트** `scripts/smoke-ui.mjs`: `scripts/lib/cdp.mjs`로 Chrome을 띄워 `Emulation.setDeviceMetricsOverride`로 크기를 맞춘다. 배율은 1이고 폭 600 미만이면 `mobile`이다. 페이지를 열어 `performance` 마크 `ready`를 기다린다. 클릭은 `Input.dispatchMouseEvent`(누름·뗌)로, `Esc`는 `Input.dispatchKeyEvent`로 보낸다. 단계마다 최상위 요소의 사각형을 다시 재어 겹침도 본다. Playwright 같은 의존성은 쓰지 않았다.
+- **보이는 요소 판정**: 최상위 컨테이너의 사각형이 0보다 크고 `visibility`·`opacity`로 숨지 않았는지 본다. `#panels`는 자식이 모두 `hidden`이면 크기가 0이라 «안 보임»이 된다. 지도 라벨(`#labels`)과 캔버스는 지도의 일부라 대상에서 뺐다.
+- **실행** (1440×813, `file://`, 8 s): 처음 화면 `title, menu, source` → 레이어(열림 layers, 포커스 menu-layers) → 기법(열림 techniques) → `Esc`(열림 없음, 포커스 menu-techniques). 모든 단계에서 겹침 0, 콘솔 에러 0건으로 통과했다.
+- 정보 카드를 띄워 보는 단계는 Task 10, 휴대폰 크기 실행은 Task 13, 전체 화면 단계는 Task 11에서 더한다.

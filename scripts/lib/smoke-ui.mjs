@@ -1,0 +1,68 @@
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { ROOT } from './common.mjs';
+
+export const DEFAULT_VIEWPORT = [1440, 813];
+export const FIRST_SCREEN = ['title', 'menu', 'source'];
+export const TOP_LEVEL = ['title', 'menu', 'panels', 'info', 'source'];
+export const MENU_STEPS = [
+  { name: '레이어 누름', click: 'menu-layers', expect: { open: 'layers', focus: 'menu-layers' } },
+  { name: '기법 누름', click: 'menu-techniques', expect: { open: 'techniques', focus: 'menu-techniques' } },
+  { name: 'Esc', key: 'Escape', expect: { open: null, focus: 'menu-techniques' } },
+];
+
+export function parseSmokeArgs(args) {
+  const o = { viewport: DEFAULT_VIEWPORT, url: pathToFileURL(join(ROOT, 'dist', 'incheon-map.html')).href, chrome: undefined, timeout_s: 120 };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const value = () => {
+      if (i + 1 >= args.length) throw new Error(`${a} 뒤에 값이 필요합니다`);
+      return args[++i];
+    };
+    if (a === '--viewport') {
+      const m = value().match(/^(\d+)x(\d+)$/);
+      if (!m) throw new Error(`--viewport는 «너비x높이»입니다: ${args[i]}`);
+      o.viewport = [Number(m[1]), Number(m[2])];
+    } else if (a === '--url') o.url = value();
+    else if (a === '--chrome') o.chrome = value();
+    else if (a === '--timeout') o.timeout_s = Number(value());
+    else if (a === '--shots') o.shots = value();
+    else throw new Error(`모르는 옵션: ${a}`);
+  }
+  return o;
+}
+
+export function firstScreenProblems(boxes) {
+  return TOP_LEVEL.flatMap((id) => {
+    const expected = FIRST_SCREEN.includes(id);
+    if (expected && !boxes[id]) return [`처음 화면에 ${id}가 보이지 않습니다`];
+    if (!expected && boxes[id]) return [`처음 화면에 ${id}가 보입니다`];
+    return [];
+  });
+}
+
+export function menuProblems(step, seen, expected) {
+  const problems = [];
+  const open = seen.open.join(',');
+  if (open !== (expected.open ?? '')) problems.push(`${step}: 열린 패널 ${open || '없음'} (기대 ${expected.open ?? '없음'})`);
+  for (const [button, value] of Object.entries(seen.expanded)) {
+    const want = String(button === `menu-${expected.open}`);
+    if (value !== want) problems.push(`${step}: ${button} aria-expanded ${value} (기대 ${want})`);
+  }
+  if (seen.focus !== expected.focus) problems.push(`${step}: 포커스 ${seen.focus} (기대 ${expected.focus})`);
+  return problems;
+}
+
+const intersects = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+export function overlappingPairs(boxes) {
+  const shown = Object.entries(boxes).filter(([, b]) => b);
+  const pairs = [];
+  for (let i = 0; i < shown.length; i++) {
+    for (let j = i + 1; j < shown.length; j++) {
+      if (intersects(shown[i][1], shown[j][1])) pairs.push(`${shown[i][0]}↔${shown[j][0]}`);
+    }
+  }
+  return pairs;
+}

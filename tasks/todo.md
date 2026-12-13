@@ -202,11 +202,11 @@ node scripts/smoke-ui.mjs
 **설명:** `scripts/smoke-ui.mjs`를 만든다. `scripts/lib/cdp.mjs`로 Chrome을 화면에 띄워 `dist/incheon-map.html`을 열고, 준비가 끝날 때까지 기다린 뒤 검사한다. 실패하면 0이 아닌 코드와 원인 한 줄을 낸다. 판정 로직(보이는 요소 목록 → 통과/실패, 사각형 겹침)은 순수 함수로 떼어 단위 테스트한다.
 
 **수용 기준:**
-- [ ] 처음 화면에 보이는 요소는 제목, 원형 버튼 세 개, 출처뿐이다(성공 기준 4). 출처 위치는 Task 10 전이므로 아직 오른쪽 아래다.
-- [ ] CDP 클릭으로 레이어 → 기법 → `Esc` 순서로 눌렀을 때 열린 패널과 `aria-expanded`, 포커스가 맞다(성공 기준 5).
-- [ ] 콘솔 에러 0건이다.
-- [ ] `--viewport 1440x813`과 `--viewport 375x812` 옵션을 받는다. 휴대폰 크기의 겹침 판정은 Task 13에서 켠다.
-- [ ] `docs/scripts.md`에 명령과 옵션을 적는다.
+- [x] 처음 화면에 보이는 요소는 제목, 원형 버튼 세 개, 출처뿐이다(성공 기준 4). 출처 위치는 Task 10 전이므로 아직 오른쪽 아래다.
+- [x] CDP 클릭으로 레이어 → 기법 → `Esc` 순서로 눌렀을 때 열린 패널과 `aria-expanded`, 포커스가 맞다(성공 기준 5).
+- [x] 콘솔 에러 0건이다.
+- [x] `--viewport 1440x813`과 `--viewport 375x812` 옵션을 받는다. 휴대폰 크기의 겹침 판정은 Task 13에서 켠다.
+- [x] `docs/scripts.md`에 명령과 옵션을 적는다.
 
 **검증:** `node --test tests/smoke-ui.test.mjs`, `node scripts/smoke-ui.mjs` (Chrome 창이 뜬다고 알리고 실행)
 

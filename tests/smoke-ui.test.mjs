@@ -1,0 +1,68 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, FIRST_SCREEN } from '../scripts/lib/smoke-ui.mjs';
+
+const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
+
+describe('parseSmokeArgs', () => {
+  test('기본은 데스크톱 1440×813, 인천 빌드 결과다', () => {
+    const o = parseSmokeArgs([]);
+    assert.deepEqual(o.viewport, [1440, 813]);
+    assert.match(o.url, /^file:\/\/.*dist\/incheon-map\.html$/);
+  });
+
+  test('--viewport 375x812와 --url을 받는다', () => {
+    const o = parseSmokeArgs(['--viewport', '375x812', '--url', 'http://localhost:8765/']);
+    assert.deepEqual(o.viewport, [375, 812]);
+    assert.equal(o.url, 'http://localhost:8765/');
+  });
+
+  test('잘못된 크기와 모르는 옵션은 멈춘다', () => {
+    assert.throws(() => parseSmokeArgs(['--viewport', 'big']), /--viewport/);
+    assert.throws(() => parseSmokeArgs(['--zoom', '2']), /--zoom/);
+  });
+});
+
+describe('firstScreenProblems (처음 화면에 보이는 요소)', () => {
+  const ok = { title: box(20, 16, 200, 90), menu: box(1270, 16, 1424, 60), source: box(500, 780, 940, 800), panels: null, info: null };
+
+  test('처음 화면은 제목, 버튼 줄, 출처뿐이다', () => {
+    assert.deepEqual(FIRST_SCREEN, ['title', 'menu', 'source']);
+    assert.deepEqual(firstScreenProblems(ok), []);
+  });
+
+  test('그 밖의 요소가 보이면 이름을 대고 실패한다', () => {
+    assert.deepEqual(firstScreenProblems({ ...ok, panels: box(1100, 72, 1424, 300) }), ['처음 화면에 panels가 보입니다']);
+  });
+
+  test('있어야 할 요소가 보이지 않으면 실패한다', () => {
+    assert.deepEqual(firstScreenProblems({ ...ok, menu: null }), ['처음 화면에 menu가 보이지 않습니다']);
+  });
+});
+
+describe('menuProblems (패널 여닫기 한 단계의 기대와 실제)', () => {
+  const seen = { expanded: { 'menu-layers': 'true', 'menu-techniques': 'false' }, open: ['layers'], focus: 'menu-layers' };
+
+  test('열린 패널, aria-expanded, 포커스가 기대와 같으면 문제 없음', () => {
+    assert.deepEqual(menuProblems('레이어 누름', seen, { open: 'layers', focus: 'menu-layers' }), []);
+  });
+
+  test('패널이 둘 열리거나 aria-expanded가 다르면 단계 이름과 함께 알린다', () => {
+    const wrong = { ...seen, open: ['layers', 'techniques'], expanded: { 'menu-layers': 'true', 'menu-techniques': 'true' } };
+    const problems = menuProblems('기법 누름', wrong, { open: 'techniques', focus: 'menu-techniques' });
+    assert.ok(problems.some((p) => /^기법 누름: 열린 패널 layers,techniques \(기대 techniques\)$/.test(p)), problems.join());
+    assert.ok(problems.some((p) => /^기법 누름: menu-layers aria-expanded true \(기대 false\)$/.test(p)), problems.join());
+  });
+
+  test('포커스가 버튼으로 돌아오지 않으면 실패한다', () => {
+    assert.deepEqual(menuProblems('Esc', { expanded: { 'menu-layers': 'false', 'menu-techniques': 'false' }, open: [], focus: 'map' }, { open: null, focus: 'menu-techniques' }), ['Esc: 포커스 map (기대 menu-techniques)']);
+  });
+});
+
+describe('overlappingPairs (보이는 요소끼리 겹침)', () => {
+  test('겹치는 쌍만 이름으로 돌려준다 (닿기만 한 것은 겹침이 아니다)', () => {
+    const pairs = overlappingPairs({ a: box(0, 0, 10, 10), b: box(5, 5, 15, 15), c: box(10, 0, 20, 5), d: null });
+    assert.deepEqual(pairs, ['a↔b']);
+  });
+});
