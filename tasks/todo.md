@@ -237,12 +237,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [x] 워커와 메인 스레드 디코딩 결과가 같다(테스트).
-- [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL). — `file://`·localhost 확인, Pages는 CP3 게시 때
-- [ ] (M3) 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다.
+- [ ] `file://`과 Pages 양쪽에서 워커가 뜬다(Blob URL). — `file://`·localhost 확인. Pages는 아직(M3는 로컬 gzip 서버로 쟀다)
+- [x] (M3) 켬·끔 전후로 로딩 중 긴 작업 수와 단계 시각이 기록되어 있다. (측정 2026-12-13, process-log «측정 M3(naive 제외)·M4»)
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] (M3) `node scripts/measure.mjs --flags worker=off` vs 기본, 두 조건
+- [x] (M3) `node scripts/measure.mjs --flags worker=off` vs 기본, 두 조건
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/loader/worker.js`, `src/data/decode.js`, `scripts/build.mjs`, `tests/worker-decode.test.mjs`
@@ -254,11 +254,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Acceptance criteria:**
 - [x] 조각 나누기가 모든 건물을 정확히 한 번씩 담는다(테스트).
 - [x] 확대한 시점에서 그리는 삼각형 수가 `merge`보다 줄어든다(`renderer.info`, 3 km 시점 1,756,337 vs 5,243,973).
-- [ ] (M3) 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다.
+- [ ] (M3) 조각 크기 후보 2~3개의 측정 결과와 고른 이유가 기록되어 있다. — 측정 결과 기록함(500 m·1 km·2 km), 고르기는 naive 뒤 사용자 결정
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] (M3) `node scripts/measure.mjs --flags merge` vs 기본, vsync 해제, 첫 화면과 `--view near` 각각
+- [x] (M3) `node scripts/measure.mjs --flags merge` vs 기본, vsync 해제, 첫 화면과 `--view near` 각각
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/techniques/chunk.js`, `src/layers/building-mesh.js`, `scripts/build.mjs`, `src/geo/codec.js`, `tests/chunk.test.mjs`
@@ -268,13 +268,13 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 건물 조각이 도착·디코딩되는 대로 프레임당 예산 안에서 GPU에 올린다. 먼저 와이어로 보이고(단계 3), 면이 채워진다(단계 4). `?stream=off`면 모든 조각을 받은 뒤 한꺼번에 올린다.
 
 **Acceptance criteria:**
-- [ ] (M3) Fast 4G에서 첫 건물 와이어(`stage-3`)가 마지막 건물 블록 도착보다 앞선다.
-- [ ] (M3) 업로드 중 회전이 멈추지 않는다(로딩 구간 긴 작업 수 기록, 하한은 없음).
-- [ ] (M3) 켬·끔 전후 단계 시각이 두 조건 모두 기록되어 있다.
+- [x] (M3) Fast 4G에서 첫 건물 와이어(`stage-3`)가 마지막 건물 블록 도착보다 앞선다. (1.9 s 대 7.9 s)
+- [x] (M3) 업로드 중 회전이 멈추지 않는다(로딩 구간 긴 작업 수 기록, 하한은 없음). (Fast 4G 긴 작업 4개, 최대 84 ms)
+- [x] (M3) 켬·끔 전후 단계 시각이 두 조건 모두 기록되어 있다.
 
 **Verification:**
 - [x] `node --test tests/` (프레임 예산 스케줄러 테스트)
-- [ ] (M3) 두 조건 측정 + 단계 3·4 스크린샷
+- [x] (M3) 두 조건 측정 + 단계 3·4 스크린샷 (`incheon-screens-4g-*`)
 
 **Dependencies:** Task 12, 13
 **Files likely touched:** `src/loader/upload-scheduler.js`, `src/techniques/stream.js`, `src/layers/buildings.js`, `tests/upload-scheduler.test.mjs`
@@ -285,12 +285,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [x] 거리 슬라이더를 바꾸면 그리는 삼각형 수가 즉시 바뀐다.
-- [ ] (M3) 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다. — 삼각형 수·고른 이유(첫 화면) 기록함, 프레임 시간은 M3
+- [x] (M3) 단순화 방식 후보의 삼각형 수·프레임 시간 비교와 고른 이유가 기록되어 있다. — box와 roof의 프레임 차이가 0.1 ms 안이라 box 유지 (측정 2026-12-13, process-log «측정 M3(naive 제외)·M4»)
 - [x] 기본 거리에서 첫 화면이 눈에 띄게 달라지지 않는다(스크린샷 비교). — `box` 기본, `roof`는 달라져서 탈락
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] (M3) vsync 해제 측정: `lod=off` vs 기본 vs `roof`, `--view near` 포함
+- [x] (M3) vsync 해제 측정: `lod=off` vs 기본 vs `roof`, `--view near` 포함
 
 **Dependencies:** Task 13
 **Files likely touched:** `src/techniques/lod.js`, `src/layers/building-mesh.js`, `src/ui/technique-panel.js`, `tests/lod.test.mjs`
@@ -301,12 +301,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Acceptance criteria:**
 - [x] 시설 코덱 왕복 오차가 0.05 m 이하이고 속성이 보존된다(테스트).
-- [ ] 두 빌드의 용량(원본, gzip)이 기록되어 있다. (M3) 파싱·디코딩 시간 — 용량 기록함, 시간은 M3
+- [x] 두 빌드의 용량(원본, gzip)이 기록되어 있다. (M3) 파싱·디코딩 시간 (측정 2026-12-13, process-log «측정 M3(naive 제외)·M4»)
 - [x] 배포 스크립트가 변형 파일을 `variants/`로 함께 올린다. (같은 커밋 확인, 100 MiB 한도 확인)
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] `node scripts/build.mjs --region incheon --variant codec-json`, (M3) 두 조건 측정 — 빌드 확인함, 측정은 M3
+- [x] `node scripts/build.mjs --region incheon --variant codec-json`, (M3) 두 조건 측정
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/geo/codec.js`, `src/data/decode.js`, `scripts/build.mjs`, `scripts/deploy.mjs`, `tests/codec.test.mjs`
@@ -359,7 +359,7 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] 단계 0~5 스크린샷 (Pages + Fast 4G) — 측정 승인 뒤
+- [ ] 단계 0~5 스크린샷 (Pages + Fast 4G) — 로컬 gzip 서버 + Fast 4G로 찍음(`incheon-screens-finish-4g-*`). Pages 주소에서는 아직
 
 **Dependencies:** Task 14
 **Files likely touched:** `src/theme.js`, `src/loader/bootstrap.js`, `src/index.html`, `src/layers/base.js`, `tests/theme.test.mjs`
@@ -369,12 +369,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 그림자(방향광 shadow map)와 AO 후처리(0.187.0 addons)를 5단계에 더하고 패널 토글로 둔다. 기본 설정에서 SPEC 성공 기준 7의 회전 하한을 판정한다.
 
 **Acceptance criteria:**
-- [ ] 두 토글이 실행 중에 바로 바뀌고, 각각 켬·끔 프레임 시간이 기록되어 있다.
-- [ ] 기본 설정이 주 화면(120 Hz), vsync 켬에서 평균 50 fps 이상, p95 33 ms 이하다. 못 넘으면 기본값을 끄거나 품질을 낮추고 그 결정과 수치를 기록한다.
+- [x] 두 토글이 실행 중에 바로 바뀌고, 각각 켬·끔 프레임 시간이 기록되어 있다. (측정 2026-12-13, process-log «측정 M3(naive 제외)·M4»)
+- [ ] 기본 설정이 주 화면(120 Hz), vsync 켬에서 평균 50 fps 이상, p95 33 ms 이하다. 못 넘으면 기본값을 끄거나 품질을 낮추고 그 결정과 수치를 기록한다. — 못 넘음(첫 화면 43 fps, 가까이 37 fps·p95 33.4 ms). 기본값 결정 대기
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] `node scripts/measure.mjs --vsync on --repeat 3` (기본값), `--vsync off` (토글별)
+- [x] `node scripts/measure.mjs --vsync on --repeat 3` (기본값), `--vsync off` (토글별)
 
 **Dependencies:** Task 17
 **Files likely touched:** `src/techniques/shadow.js`, `src/techniques/ao.js`, `src/app.js`, `src/theme.js`
@@ -386,11 +386,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Acceptance criteria:**
 - [x] 모든 패널에 `backdrop-filter`가 적용되고, 미지원 시 대체 스타일이 적용된다.
 - [x] 키보드 조작과 대비(WCAG AA 텍스트 4.5:1)가 V1 수준을 유지한다.
-- [ ] `glass` 켬·끔, `dpr` 1/1.5/2의 프레임 시간이 기록되어 있다.
+- [x] `glass` 켬·끔, `dpr` 1/1.5/2의 프레임 시간이 기록되어 있다. (측정 2026-12-13, process-log «측정 M3(naive 제외)·M4»)
 
 **Verification:**
 - [x] `node --test tests/`
-- [ ] 스크린샷(패널 열림), 측정 `--flags glass=off`, `dpr=1|1.5|2`
+- [x] 스크린샷(패널 열림), 측정 `--flags glass=off`, `dpr=1|1.5|2`
 
 **Dependencies:** Task 17
 **Files likely touched:** `src/ui/glass.css`, `src/ui/panel.js`, `src/ui/technique-panel.js`, `src/ui/card.js`, `src/ui/credits.js`
@@ -413,11 +413,11 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** 측정 목록 `docs/perf/runs-phase4.json`을 `node scripts/measure.mjs --plan docs/perf/runs-phase4.json`으로 한 번에 돌린다(M3와 같은 방식, 사용자 확인 후 시작). 기본값(그림자·AO·글래스 켬, dpr 2)을 기준으로 토글 하나씩 바꾼다.
 
 **Acceptance criteria:**
-- [ ] T17·T18·T19의 측정·스크린샷 항목이 `results.jsonl` 줄과 `docs/perf/screens/`로 채워진다.
-- [ ] 회전 하한(평균 50 fps 이상, p95 33 ms 이하, vsync 켬, 120 Hz) 판정. 못 넘으면 기본값이나 품질을 바꾸고 그 결정과 수치를 적는다.
+- [x] T17·T18·T19의 측정·스크린샷 항목이 `results.jsonl` 줄과 `docs/perf/screens/`로 채워진다. (Pages 스크린샷은 제외)
+- [ ] 회전 하한(평균 50 fps 이상, p95 33 ms 이하, vsync 켬, 120 Hz) 판정. 못 넘으면 기본값이나 품질을 바꾸고 그 결정과 수치를 적는다. — 판정: 못 넘음. 바꾸는 결정은 대기
 
 **Verification:**
-- [ ] `results.jsonl`의 새 줄 수 = 측정 목록의 실행 수 × 반복 + 중앙값 줄 (`--dry-run` 기준 61줄)
+- [x] `results.jsonl`의 새 줄 수 = 측정 목록의 실행 수 × 반복 + 중앙값 줄 (`--dry-run` 기준 61줄) — 61줄
 
 **Dependencies:** Task R4, Task M3
 **Estimated scope:** M
