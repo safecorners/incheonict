@@ -10,6 +10,7 @@ import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
 import { markerRadius, quantizeScale } from './layers/facility-data.js';
+import { sortLayers } from './layers/order.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
@@ -272,11 +273,11 @@ scene.add(base.group);
 for (const layer of facilityLayers) scene.add(layer.object3d);
 await buildingLayer.fill(preparedChunks, { queue: uploadQueue, onFirstFace: markAfterRenderOnce('stage-4') });
 
-const layers = [
+const layers = sortLayers([
   { id: 'roads', label: '도로', color: THEME.scene.map.road.major, object3d: base.roads, count: base.counts.roads },
   ...facilityLayers,
   buildingLayer,
-];
+]);
 const pickable = layers.filter((l) => l.pick);
 
 function groundOf({ x0, z0, x1, z1 }) {

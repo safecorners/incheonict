@@ -1,7 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, FIRST_SCREEN } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, FIRST_SCREEN, LAYER_LIST } from '../scripts/lib/smoke-ui.mjs';
+import { LAYER_ORDER } from '../src/layers/order.js';
 
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
 
@@ -88,5 +89,32 @@ describe('infoWithPanelProblems (패널을 열었을 때 정보 카드)', () => 
   test('좁은 화면(600 px 미만)에서는 정보 카드가 먼저 숨는다', () => {
     assert.deepEqual(infoWithPanelProblems([375, 812], null), []);
     assert.deepEqual(infoWithPanelProblems([375, 812], info), ['좁은 화면에서 패널을 열었는데 정보 카드가 숨지 않았습니다']);
+  });
+});
+
+describe('layerListProblems (레이어 패널 목록 순서)', () => {
+  const shown = LAYER_LIST.map(([id, name]) => ({ id, name }));
+
+  test('기대 목록은 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역이고 id 순서는 LAYER_ORDER와 같다', () => {
+    assert.deepEqual(LAYER_LIST.map(([, name]) => name), ['도로', '건물', '소화전·급수탑', '소방서·안전센터', '어린이보호구역']);
+    assert.deepEqual(LAYER_LIST.map(([id]) => id), LAYER_ORDER);
+  });
+
+  test('패널 목록이 기대와 같으면 문제 없음', () => {
+    assert.deepEqual(layerListProblems(shown), []);
+  });
+
+  test('V2 순서(도로, 시설 셋, 건물)면 실제와 기대 순서를 함께 알린다', () => {
+    const v2 = [shown[0], shown[2], shown[3], shown[4], shown[1]];
+    assert.deepEqual(layerListProblems(v2), ['레이어 목록 순서: 도로, 소화전·급수탑, 소방서·안전센터, 어린이보호구역, 건물 (기대 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역)']);
+  });
+
+  test('이름이 id와 짝이 맞지 않으면 실패한다', () => {
+    const swapped = [{ id: 'roads', name: '건물' }, { id: 'buildings', name: '도로' }, ...shown.slice(2)];
+    assert.equal(layerListProblems(swapped).length, 1);
+  });
+
+  test('목록이 비어 있으면 실패한다', () => {
+    assert.deepEqual(layerListProblems([]), ['레이어 목록 순서: 없음 (기대 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역)']);
   });
 });

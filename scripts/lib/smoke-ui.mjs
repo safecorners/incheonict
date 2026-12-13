@@ -79,3 +79,20 @@ export function infoWithPanelProblems([width], info) {
   if (width <= NARROW_MAX_PX) return info ? ['좁은 화면에서 패널을 열었는데 정보 카드가 숨지 않았습니다'] : [];
   return info ? [] : ['넓은 화면에서 패널을 열자 정보 카드가 사라졌습니다'];
 }
+
+export const LAYER_LIST = [
+  ['roads', '도로'],
+  ['buildings', '건물'],
+  ['hydrants', '소화전·급수탑'],
+  ['stations', '소방서·안전센터'],
+  ['schoolzones', '어린이보호구역'],
+];
+
+const listText = (names) => names.join(', ') || '없음';
+
+export function layerListProblems(shown) {
+  const seen = shown.map(({ id, name }) => `${id}:${name}`).join(',');
+  const expected = LAYER_LIST.map(([id, name]) => `${id}:${name}`).join(',');
+  if (seen === expected) return [];
+  return [`레이어 목록 순서: ${listText(shown.map((l) => l.name))} (기대 ${listText(LAYER_LIST.map(([, name]) => name))})`];
+}

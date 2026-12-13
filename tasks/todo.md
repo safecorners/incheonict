@@ -317,9 +317,9 @@ node scripts/smoke-ui.mjs
 **설명:** `src/layers/order.js`에 `LAYER_ORDER = ['roads', 'buildings', 'hydrants', 'stations', 'schoolzones']`를 두고, `app.js`가 레이어 배열을 이 순서로 정렬한다. 지도에서 겹치는 순서(`renderOrder`)는 건드리지 않는다.
 
 **수용 기준:**
-- [ ] 정렬 함수가 순서대로 돌려준다. 목록에 없는 id나 빠진 id가 있으면 오류를 낸다(단위 테스트).
-- [ ] 레이어 패널 목록이 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역 순이다(성공 기준 8, 스모크에서 확인).
-- [ ] `renderOrder` 값은 바뀌지 않는다(기존 테스트 통과).
+- [x] 정렬 함수가 순서대로 돌려준다. 목록에 없는 id나 빠진 id가 있으면 오류를 낸다(단위 테스트).
+- [x] 레이어 패널 목록이 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역 순이다(성공 기준 8, 스모크에서 확인).
+- [x] `renderOrder` 값은 바뀌지 않는다(기존 테스트 통과).
 
 **검증:** `node --test tests/`, 빌드·verify, `node scripts/smoke-ui.mjs`
 
@@ -330,7 +330,8 @@ node scripts/smoke-ui.mjs
 **규모:** S
 
 ### Checkpoint 2
-- [ ] 성공 기준 8 충족, 사람 확인
+- [x] 성공 기준 8 충족(단위 테스트, `smoke-ui.mjs` 데스크톱·휴대폰)
+- [ ] 사람이 레이어 패널 스크린샷(`cp2-layer-order.png`)으로 확인
 
 ---
 

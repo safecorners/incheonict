@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { runMain } from './lib/common.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,6 +21,11 @@ const MENU_EXPRESSION = `JSON.stringify({
   open: ['layers', 'techniques'].filter((id) => !document.getElementById(id).hidden),
   focus: document.activeElement?.id || document.activeElement?.tagName.toLowerCase(),
 })`;
+
+const LAYER_LIST_EXPRESSION = `JSON.stringify([...document.querySelectorAll('#layers li')].map((li) => ({
+  id: li.querySelector('input[data-layer]')?.dataset.layer,
+  name: li.querySelector('.name')?.textContent,
+})))`;
 
 const FACILITY_POINT_EXPRESSION = `(() => {
   const m = window.__incheonMap;
@@ -134,6 +139,12 @@ async function main(args) {
       problems.push(...found);
       await page.shot(shots, `${k + 1}-${step.click ?? step.key}`);
       console.log(`${found.length ? '✖' : '✓'} ${step.name}: 열림 ${seen.open.join(',') || '없음'}, 포커스 ${seen.focus}`);
+      if (seen.open.includes('layers')) {
+        const list = await page.json(LAYER_LIST_EXPRESSION);
+        const listFound = layerListProblems(list);
+        problems.push(...listFound);
+        console.log(`${listFound.length ? '✖' : '✓'} 레이어 목록: ${list.map((l) => l.name).join(', ')}`);
+      }
     }
 
     const point = await page.evaluate(FACILITY_POINT_EXPRESSION);

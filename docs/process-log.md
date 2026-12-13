@@ -2069,3 +2069,32 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - 데스크톱: `cp1-desktop-first.png`, `cp1-desktop-info-layers.png`, `cp1-desktop-fullscreen.png`
   - 휴대폰: `cp1-phone-first.png`, `cp1-phone-techniques.png`, `cp1-phone-info.png`, `cp1-phone-fullscreen.png`
 - 남은 것: 사람 검토.
+
+## Phase 2: 레이어 목록 순서
+
+### Task 14: `LAYER_ORDER`로 도로 → 건물 → 시설 순서 (2026-12-14)
+
+- **왜**: V2까지 레이어 패널은 `app.js`가 배열을 만든 순서(도로, 소화전·급수탑, 소방서·안전센터, 어린이보호구역, 건물)를 그대로 따랐다. 바탕 지도(도로·건물)를 먼저, 소방 시설을 뒤에 두려고 순서를 한곳에 모았다(성공 기준 8).
+- **RED**:
+  - `tests/layer-order.test.mjs`(새): 모듈이 없어 실패했다.
+  - `tests/smoke-ui.test.mjs`: `layerListProblems`·`LAYER_LIST` 내보내기가 없어 실패했다.
+  - 스모크: 새 검사를 붙인 뒤 옛 빌드(`dist`)로 1440×813을 돌렸다. «레이어 목록 순서: 도로, 소화전·급수탑, 소방서·안전센터, 어린이보호구역, 건물»로 실패했다.
+- **`src/layers/order.js`(새)**:
+  - `LAYER_ORDER = ['roads', 'buildings', 'hydrants', 'stations', 'schoolzones']`
+  - `sortLayers(layers)`는 새 배열을 돌려주고 받은 배열은 바꾸지 않는다.
+  - 목록에 없는 id, 빠진 id, 두 번 나온 id가 있으면 그 id를 대고 멈춘다. 레이어를 새로 더하면서 순서 목록을 잊는 일을 빌드 단계가 아니라 첫 실행에서 바로 드러내려는 것이다.
+- **`app.js`**: `layers` 배열을 `sortLayers([...])`로 감쌌다.
+  - 바뀌는 것: 레이어 패널 목록, `layerById`·`pickable`·`setMarkerScale` 순회 순서, `#perf` 결과 카드의 «켜진 레이어» 문자열 순서.
+  - 바뀌지 않는 것: `renderOrder` 값(코드를 건드리지 않음), `scene.add` 순서(`facilityLayers`를 정렬 전에 장면에 넣는다), `#perf`가 체크박스를 모두 켜는 동작(순서와 무관).
+  - `pickAt`은 교차를 가까운 순으로 돌고, 레이어마다 `pick(hit)`가 자기 객체의 교차만 받는다. 그래서 `pickable` 순서가 바뀌어도 고르는 결과는 같다.
+- **스모크**: «레이어 누름» 단계에서 `#layers li`의 `data-layer`와 이름을 읽어 `layerListProblems`로 판정한다. 기대 목록 `LAYER_LIST`는 id와 이름 짝으로 두고, 단위 테스트가 그 id 순서를 `LAYER_ORDER`와 맞춘다.
+- **확인**: 테스트 850개 통과(건너뜀 0). `build.mjs` → `verify.mjs` 통과. `smoke-ui.mjs` 1440×813·375×812 통과(겹침 0, 콘솔 에러 0건). 측정 배치는 돌리지 않았다.
+
+### Checkpoint 2: 레이어 목록 순서 (2026-12-14)
+
+| # | 기준 | 결과 | 근거 |
+|---|---|---|---|
+| 8 | 레이어 패널 목록이 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역 순 | 충족 | `layer-order.test.mjs`, `smoke-ui.test.mjs`, 스모크 «레이어 목록»(두 크기) |
+
+- 스크린샷: `docs/perf/screens/v3/cp2-layer-order.png`(1440×813, 레이어 패널 열림)
+- 남은 것: 사람 확인.
