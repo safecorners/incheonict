@@ -396,6 +396,32 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Files likely touched:** `src/ui/glass.css`, `src/ui/panel.js`, `src/ui/technique-panel.js`, `src/ui/card.js`, `src/ui/credits.js`
 **Estimated scope:** M
 
+### Task R4: Phase 4 코드 리뷰
+**Description:** Task 17~19에서 바뀐 src·scripts·tests를 맥락 없이 새로 띄운 리뷰 에이전트가 읽기만 하며 본다(R3와 같은 방식). 지적 사항은 테스트 먼저 고친다. M4보다 앞선다.
+
+**Acceptance criteria:**
+- [x] 리뷰 범위·발견·고친 것·그대로 둔 것과 이유가 process-log에 있다.
+- [x] 고친 지적 사항마다 테스트가 있다(app.js 배선처럼 단위 테스트가 없는 것은 그렇다고 적는다).
+
+**Verification:**
+- [x] `node --test tests/`, 공통 검증 명령
+
+**Dependencies:** Task 19
+**Estimated scope:** S
+
+### Task M4: Phase 4 측정
+**Description:** 측정 목록 `docs/perf/runs-phase4.json`을 `node scripts/measure.mjs --plan docs/perf/runs-phase4.json`으로 한 번에 돌린다(M3와 같은 방식, 사용자 확인 후 시작). 기본값(그림자·AO·글래스 켬, dpr 2)을 기준으로 토글 하나씩 바꾼다.
+
+**Acceptance criteria:**
+- [ ] T17·T18·T19의 측정·스크린샷 항목이 `results.jsonl` 줄과 `docs/perf/screens/`로 채워진다.
+- [ ] 회전 하한(평균 50 fps 이상, p95 33 ms 이하, vsync 켬, 120 Hz) 판정. 못 넘으면 기본값이나 품질을 바꾸고 그 결정과 수치를 적는다.
+
+**Verification:**
+- [ ] `results.jsonl`의 새 줄 수 = 측정 목록의 실행 수 × 반복 + 중앙값 줄 (`--dry-run` 기준 61줄)
+
+**Dependencies:** Task R4, Task M3
+**Estimated scope:** M
+
 ### Checkpoint 4: 화면
 - [ ] 기법 11개 모두 토글·측정 완료
 - [ ] 회전 하한 충족 또는 기본값 조정 기록
