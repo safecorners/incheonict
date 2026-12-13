@@ -97,7 +97,7 @@ async function runQuery(name, query, { mirrors, network }) {
       init: {
         method: 'POST',
         body: new URLSearchParams({ data: query }),
-        headers: { 'User-Agent': 'namdong-fire-map/0.1 (open data benchmark; node)' },
+        headers: { 'User-Agent': 'incheon-map/0.1 (open data benchmark; node)' },
       },
       timeout_ms: 660_000,
       ...OVERPASS_RETRY,

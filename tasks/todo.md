@@ -80,15 +80,15 @@ node scripts/smoke-ui.mjs
 **설명:** 테스트가 남동구에 기대지 않게 된 뒤 남동구 파일을 지운다.
 
 **수용 기준:**
-- [ ] 다음이 없다.
+- [x] 다음이 없다.
   - `regions/namdong.json`
   - `maps/processed/namdong/`
   - `scripts/compare-processed.mjs`와 `tests/compare-processed.test.mjs`
   - `maps/manifest.json`의 `regions.namdong` 항목
   - 로컬 `dist/namdong-map.html`
-- [ ] `--region namdong`을 주면 «알 수 없는 지역» 오류로 멈춘다(테스트).
-- [ ] `package.json`의 `name`과 `scripts/collect-osm.mjs`의 `User-Agent` 이름이 `incheon-map`이다. `description`에서 V1 남동구 언급을 뺀다.
-- [ ] 성공 기준 1을 만족한다. `src/`, `scripts/`, `tests/`, `regions/`에 남은 `namdong`은 Task 3의 예외뿐이다.
+- [x] `--region namdong`을 주면 «알 수 없는 지역» 오류로 멈춘다(테스트).
+- [x] `package.json`의 `name`과 `scripts/collect-osm.mjs`의 `User-Agent` 이름이 `incheon-map`이다. `description`에서 V1 남동구 언급을 뺀다.
+- [x] 성공 기준 1을 만족한다. `src/`, `scripts/`, `tests/`, `regions/`에 남은 `namdong`은 Task 3의 예외뿐이다.
 
 **검증:** `node --test tests/`, `node scripts/build.mjs && node scripts/verify.mjs dist/incheon-map.html`, `git grep -n -i namdong -- src scripts tests regions package.json`
 

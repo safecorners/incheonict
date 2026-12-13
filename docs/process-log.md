@@ -1916,3 +1916,12 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - `region`: «namdong 설정에 V1 고정값», «clipTo가 없으면 V1처럼 데이터 창으로 자른다»(남동구 설정 사실)를 지웠다. 직사각형 창으로 자르는 코드 경로(`regionArea`)는 인천 설정에서 `clipTo`를 뺀 객체로 계속 검사한다.
 - `osm.test.mjs`의 남동구청 좌표 상수 `NAMDONG_OFFICE`는 지역 값이 아니지만 `grep -i namdong`에 걸려 `DISTRICT_OFFICE`로 이름을 바꿨다.
 - 남은 `namdong`: `stations.test.mjs`(남동소방서 보정 데이터), `fixtures/overpass-small.json`(남동구 경계 태그). 둘 다 스펙의 예외다.
+
+### Task 4: 남동구 설정·정제 결과·비교 스크립트 삭제, 이름 `incheon-map` (2026-12-14)
+
+- **RED**: `region.test.mjs`에 «V1 남동구(namdong)는 지웠으므로 알 수 없는 지역으로 멈춘다»(`알 수 없는 지역: namdong (가능: incheon)`)를 먼저 넣어 실패를 확인했다.
+- **지운 것**: `regions/namdong.json`, `maps/processed/namdong/`(추적 파일 8개와 gitignore된 `buildings.json`), `scripts/compare-processed.mjs`, `tests/compare-processed.test.mjs`(테스트 4개), `maps/manifest.json`의 `regions.namdong` 6곳(osm, hydrants, schoolzones, stations, centers, buildings; 249줄, 다른 줄은 그대로), 로컬 `dist/namdong-map.html`.
+- **이름**: `package.json` `name`을 `incheon-map`으로, `description`을 «인천 내륙 소방 공공데이터 3D 지도. npm 의존성 없음.»으로 바꿨다. Overpass 요청 `User-Agent`도 `incheon-map/0.1`이다. Overpass 캐시 해시는 쿼리 글자로만 정하므로 받아 둔 원본 캐시는 그대로 쓴다.
+- `.gitignore`의 건물 정제 결과 설명을 «남동구 44 MiB»에서 «인천 87 MiB»로 고쳤다.
+- **결과**: 테스트 781개 통과, 건너뜀 0건. `build.mjs`(14.22 MiB) → `verify.mjs dist/incheon-map.html` 통과.
+- `src/`, `scripts/`, `tests/`, `regions/`, `package.json`에 남은 `namdong`: `stations.test.mjs`(남동소방서 보정), `fixtures/overpass-small.json`(남동구 경계 태그), 그리고 이번에 넣은 `region.test.mjs`의 거부 테스트. 거부 테스트는 지역 값을 «없어야 하는 값»으로 쓰는 것이라 성공 기준 1의 예외로 본다.

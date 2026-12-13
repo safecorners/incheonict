@@ -24,6 +24,10 @@ describe('지역 설정', () => {
     await assert.rejects(loadRegion('seoul'), /알 수 없는 지역: seoul .*incheon/);
   });
 
+  test('V1 남동구(namdong)는 지웠으므로 알 수 없는 지역으로 멈춘다', async () => {
+    await assert.rejects(loadRegion('namdong'), /알 수 없는 지역: namdong \(가능: incheon\)/);
+  });
+
   test('지역 id에 경로 문자가 들어가면 거부한다', async () => {
     await assert.rejects(loadRegion('../package'), /알 수 없는 지역/);
   });

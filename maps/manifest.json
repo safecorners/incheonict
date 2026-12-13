@@ -11,99 +11,6 @@
       ],
       "method": "overpass",
       "regions": {
-        "namdong": {
-          "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-          "network": "직접 연결 (VPN 없음)",
-          "fetchedAt": "2026-12-12T11:41:25+09:00",
-          "rawFiles": [
-            "maps/raw/osm/boundary-7f7ace4da8.json",
-            "maps/raw/osm/roads-ed69054829.json",
-            "maps/raw/osm/water-lines-a59d38de08.json",
-            "maps/raw/osm/water-areas-54f3bccece.json",
-            "maps/raw/osm/water-landuse-316f2103e1.json"
-          ],
-          "queries": {
-            "boundary": {
-              "file": "maps/raw/osm/boundary-7f7ace4da8.json",
-              "hash": "7f7ace4da8",
-              "osmBase": "2026-12-12T02:31:28Z",
-              "elements": 1,
-              "server": null,
-              "network": null,
-              "fetchedAt": null
-            },
-            "roads": {
-              "file": "maps/raw/osm/roads-ed69054829.json",
-              "hash": "ed69054829",
-              "osmBase": "2026-12-12T02:33:34Z",
-              "elements": 75880,
-              "server": null,
-              "network": null,
-              "fetchedAt": null
-            },
-            "water": [
-              {
-                "part": "water-lines",
-                "file": "maps/raw/osm/water-lines-a59d38de08.json",
-                "hash": "a59d38de08",
-                "osmBase": "2026-12-12T02:39:34Z",
-                "elements": 61,
-                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-                "network": "직접 연결 (VPN 없음)",
-                "fetchedAt": "2026-12-12T11:41:25+09:00"
-              },
-              {
-                "part": "water-areas",
-                "file": "maps/raw/osm/water-areas-54f3bccece.json",
-                "hash": "54f3bccece",
-                "osmBase": "2026-12-12T02:39:34Z",
-                "elements": 116,
-                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-                "network": "직접 연결 (VPN 없음)",
-                "fetchedAt": "2026-12-12T11:41:25+09:00"
-              },
-              {
-                "part": "water-landuse",
-                "file": "maps/raw/osm/water-landuse-316f2103e1.json",
-                "hash": "316f2103e1",
-                "osmBase": "2026-12-12T02:39:34Z",
-                "elements": 0,
-                "server": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-                "network": "직접 연결 (VPN 없음)",
-                "fetchedAt": "2026-12-12T11:41:25+09:00"
-              }
-            ]
-          },
-          "counts": {
-            "roads": {
-              "raw": 15225,
-              "inWindow": 15117,
-              "split": 3,
-              "reversedOneway": 11,
-              "dropped": {
-                "outOfWindow": 111,
-                "missingNode": 0,
-                "outsideNodes": 1914
-              }
-            },
-            "nodes": 58869,
-            "water": {
-              "raw": 177,
-              "features": 178,
-              "byKind": {
-                "coast": 4,
-                "river": 66,
-                "lake": 108
-              },
-              "dropped": {
-                "outOfWindow": 0,
-                "openRing": 0
-              },
-              "trimmedPolygons": 0
-            }
-          },
-          "processedAt": "2026-12-14T01:19:11+09:00"
-        },
         "incheon": {
           "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter, https://overpass.private.coffee/api/interpreter, https://overpass-api.de/api/interpreter",
           "network": "직접 연결 (VPN 없음), VPN",
@@ -795,34 +702,6 @@
         "raw": 11877
       },
       "regions": {
-        "namdong": {
-          "counts": {
-            "raw": 11877,
-            "byQuery": {
-              "incheon": 10848,
-              "siheung": 1029
-            },
-            "inWindow": 5144,
-            "byType": {
-              "소화전": 4791,
-              "급수탑": 76,
-              "저수조": 65,
-              "비상소화장치": 212
-            },
-            "swappedCoord": 0,
-            "idSuffixed": 0,
-            "dropped": {
-              "outOfWindow": 6733,
-              "noCoord": 0,
-              "unknownType": 0,
-              "duplicate": 0
-            }
-          },
-          "referenceDates": [
-            "2024-02-07"
-          ],
-          "processedAt": "2026-12-14T01:19:11+09:00"
-        },
         "incheon": {
           "counts": {
             "raw": 11877,
@@ -888,49 +767,6 @@
         "raw": 14613
       },
       "regions": {
-        "namdong": {
-          "counts": {
-            "raw": 14613,
-            "inWindow": 369,
-            "byKind": {
-              "초등학교": 147,
-              "어린이집": 108,
-              "특수학교": 7,
-              "유치원": 98,
-              "대안교육기관": 1,
-              "학원": 7,
-              "국제학교": 1
-            },
-            "byInstitution": {
-              "인천광역시 연수구청": 58,
-              "인천광역시 부평구": 37,
-              "경기도 부천시청": 27,
-              "경기도 시흥시청": 55,
-              "인천광역시 남동구": 103,
-              "인천광역시 미추홀구청": 71,
-              "인천광역시 제물포구청": 5,
-              "인천광역시 서해구": 13
-            },
-            "swappedCoord": 0,
-            "idSuffixed": 0,
-            "dropped": {
-              "outOfWindow": 14244,
-              "noCoord": 0,
-              "duplicate": 0
-            }
-          },
-          "referenceDates": [
-            "2025-12-30",
-            "2026-05-28",
-            "2026-07-09",
-            "2026-08-19",
-            "2026-08-24",
-            "2026-09-05",
-            "2026-09-08",
-            "2026-10-31"
-          ],
-          "processedAt": "2026-12-14T01:19:11+09:00"
-        },
         "incheon": {
           "counts": {
             "raw": 14613,
@@ -996,37 +832,6 @@
         "raw": 1216
       },
       "regions": {
-        "namdong": {
-          "counts": {
-            "raw": 1216,
-            "incheon": 57,
-            "inWindow": 26,
-            "byKind": {
-              "안전센터": 22,
-              "소방서": 4
-            },
-            "swappedCoord": {
-              "stations": 57,
-              "centers": 7
-            },
-            "coordSource": {
-              "centers": 11,
-              "stations": 15
-            },
-            "matched": {
-              "name": 30,
-              "address": 3
-            },
-            "dropped": {
-              "otherRegion": 1159,
-              "otherUnit": 16,
-              "noCoord": 0,
-              "outOfWindow": 39
-            },
-            "nameFixes": 1
-          },
-          "processedAt": "2026-12-14T01:19:11+09:00"
-        },
         "incheon": {
           "counts": {
             "raw": 1216,
@@ -1078,16 +883,6 @@
         "raw": 57
       },
       "regions": {
-        "namdong": {
-          "counts": {
-            "raw": 57,
-            "swappedCoord": 7,
-            "noCoord": 7,
-            "otherUnits": 16,
-            "unmatched": 8
-          },
-          "processedAt": "2026-12-14T01:19:11+09:00"
-        },
         "incheon": {
           "counts": {
             "raw": 57,
@@ -1141,50 +936,6 @@
         "raw": 310214
       },
       "regions": {
-        "namdong": {
-          "counts": {
-            "raw": 310214,
-            "candidates": 110640,
-            "kept": 106535,
-            "heightSource": {
-              "default": 26101,
-              "height": 48212,
-              "floors": 32222
-            },
-            "bySigungu": {
-              "28125": 4018,
-              "28140": 59,
-              "28177": 34993,
-              "28185": 16531,
-              "28200": 27100,
-              "28237": 16510,
-              "28275": 7324
-            },
-            "byAddressDistrict": {
-              "제물포구": 4017,
-              "(없음)": 60,
-              "미추홀구": 34993,
-              "연수구": 16531,
-              "남동구": 27100,
-              "부평구": 16510,
-              "서해구": 7324
-            },
-            "areaFromShape": 26441,
-            "withHoles": 27,
-            "multiPart": 0,
-            "idSuffixed": 6,
-            "dropped": {
-              "outOfWindow": 202486,
-              "straddlesWindow": 315,
-              "deleted": 0,
-              "emptyShape": 0,
-              "degenerate": 550,
-              "duplicate": 328
-            }
-          },
-          "referenceDate": "2026-12-06",
-          "processedAt": "2026-12-14T01:19:14+09:00"
-        },
         "incheon": {
           "counts": {
             "raw": 310214,
