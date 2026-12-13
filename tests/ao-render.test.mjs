@@ -70,6 +70,66 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
     assert.equal(composer.pixelRatios.at(-1), 1.5);
   });
 
+  describe('AO 해상도 (GTAO가 계산하는 버퍼만 줄인다)', () => {
+    const gtaoOf = (composer) => composer.passes.find((p) => p instanceof GTAOPass);
+    const bufferSize = (pass) => [pass.width, pass.height];
+
+    test('기본은 화면 픽셀 그대로다', () => {
+      const { ao } = setup();
+      ao.setEnabled(true);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [1600, 1200]);
+    });
+
+    test('켜기 전에 정한 비율로 GTAO 버퍼를 만들고, 장면 합성 버퍼는 화면 픽셀 그대로 둔다', () => {
+      const { ao } = setup();
+      ao.setResolution(0.5);
+      ao.setEnabled(true);
+      const [composer] = composers;
+      assert.deepEqual(bufferSize(gtaoOf(composer)), [800, 600]);
+      assert.deepEqual([composer.renderTarget1.width, composer.renderTarget1.height], [1600, 1200]);
+    });
+
+    test('켠 뒤에 비율을 바꾸면 GTAO 버퍼 크기가 바로 바뀐다', () => {
+      const { ao } = setup();
+      ao.setEnabled(true);
+      ao.setResolution(0.25);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [400, 300]);
+      ao.setResolution(1);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [1600, 1200]);
+    });
+
+    test('창 크기와 픽셀 비율이 바뀌어도 비율을 지킨다', () => {
+      const { ao } = setup();
+      ao.setEnabled(true);
+      ao.setResolution(0.5);
+      ao.setSize(1000, 500);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [1000, 500]);
+      ao.setPixelRatio(1.5);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [750, 375]);
+    });
+
+    test('패널 값(끔이면 false, 켜면 해상도 %)으로 켜고 끄며 비율을 정한다', () => {
+      const { ao } = setup();
+      ao.applyTechnique(50);
+      assert.equal(ao.enabled, true);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [800, 600]);
+      ao.applyTechnique(false);
+      assert.equal(ao.enabled, false);
+      ao.applyTechnique(100);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [1600, 1200]);
+    });
+
+    test('버퍼 크기는 정수 픽셀로 반올림하고 1 픽셀보다 작아지지 않는다', () => {
+      const { ao } = setup();
+      ao.setEnabled(true);
+      ao.setResolution(0.3);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [480, 360]);
+      ao.setSize(1, 1);
+      ao.setPixelRatio(1);
+      assert.deepEqual(bufferSize(gtaoOf(composers[0])), [1, 1]);
+    });
+  });
+
   test('합성 프레임에서는 그림자 지도를 첫 패스에서만 갱신하고, 끝나면 자동 갱신으로 돌려놓는다', () => {
     const { renderer, ao } = setup();
     ao.setEnabled(true);

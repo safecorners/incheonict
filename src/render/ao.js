@@ -21,7 +21,20 @@ function normalsFromFacesLikeBuildings(normalMaterial) {
   normalMaterial.needsUpdate = true;
 }
 
-function createComposer({ renderer, scene, camera, aoCamera }) {
+const scaledPixels = (pixels, scale) => Math.max(1, Math.round(pixels * scale));
+
+function scaleBuffersWith(gtao, resolution) {
+  const setFullSize = gtao.setSize.bind(gtao);
+  let screen = [gtao.width, gtao.height];
+  const applyScale = () => setFullSize(scaledPixels(screen[0], resolution.scale), scaledPixels(screen[1], resolution.scale));
+  gtao.setSize = (width, height) => {
+    screen = [width, height];
+    applyScale();
+  };
+  return applyScale;
+}
+
+function createComposer({ renderer, scene, camera, aoCamera, resolution }) {
   const size = renderer.getSize(new THREE.Vector2());
   const pixelRatio = renderer.getPixelRatio();
   const target = new THREE.WebGLRenderTarget(size.x * pixelRatio, size.y * pixelRatio, { type: THREE.HalfFloatType, samples: COMPOSER_MSAA_SAMPLES });
@@ -31,9 +44,10 @@ function createComposer({ renderer, scene, camera, aoCamera }) {
   composer.addPass(new RenderPass(scene, camera));
   const gtao = new GTAOPass(scene, aoCamera, size.x * pixelRatio, size.y * pixelRatio);
   normalsFromFacesLikeBuildings(gtao.normalMaterial);
+  const applyResolution = scaleBuffersWith(gtao, resolution);
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
-  return { composer, gtao };
+  return { composer, gtao, applyResolution };
 }
 
 export function createAo({ renderer, scene, camera, look }) {
@@ -48,17 +62,30 @@ export function createAo({ renderer, scene, camera, look }) {
   let post = null;
   let enabled = false;
   let applied = null;
+  const resolution = { scale: 1 };
 
   function syncAoCamera() {
     aoCamera.copy(camera);
     aoCamera.layers.disable(NOT_OCCLUDING_LAYER);
   }
 
+  function setEnabled(on) {
+    enabled = on;
+    if (on && !post) post = createComposer({ renderer, scene, camera, aoCamera, resolution });
+  }
+
+  function setResolution(scale) {
+    resolution.scale = scale;
+    post?.applyResolution();
+  }
+
   return {
     get enabled() { return enabled; },
-    setEnabled(on) {
-      enabled = on;
-      if (on && !post) post = createComposer({ renderer, scene, camera, aoCamera });
+    setEnabled,
+    setResolution,
+    applyTechnique(percentOrOff) {
+      if (percentOrOff !== false) setResolution(percentOrOff / 100);
+      setEnabled(percentOrOff !== false);
     },
     update(viewDistance_m) {
       if (!enabled) return;

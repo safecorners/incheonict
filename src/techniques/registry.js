@@ -24,7 +24,7 @@ export const TECHNIQUES = [
     default: 'box',
   },
   { id: 'shadow', label: '그림자', apply: 'runtime', default: true },
-  { id: 'ao', label: 'AO 후처리 (GTAO)', apply: 'runtime', default: true },
+  { id: 'ao', label: 'AO 해상도 (GTAO)', apply: 'runtime', range: [25, 100], step: 5, unit: '%', default: 100 },
   {
     id: 'dpr',
     label: '픽셀 비율',

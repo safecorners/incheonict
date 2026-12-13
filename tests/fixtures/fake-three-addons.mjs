@@ -11,11 +11,26 @@ export class EffectComposer {
     this.sizes = [];
     this.pixelRatios = [];
     this.frames = [];
+    this.pixelRatio = renderer.getPixelRatio();
+    this.width = renderTarget.width;
+    this.height = renderTarget.height;
     composers.push(this);
   }
-  addPass(pass) { this.passes.push(pass); }
-  setSize(width, height) { this.sizes.push([width, height]); }
-  setPixelRatio(ratio) { this.pixelRatios.push(ratio); }
+  addPass(pass) {
+    this.passes.push(pass);
+    pass.setSize(this.width * this.pixelRatio, this.height * this.pixelRatio);
+  }
+  setSize(width, height) {
+    this.sizes.push([width, height]);
+    this.width = width;
+    this.height = height;
+    for (const pass of this.passes) pass.setSize(width * this.pixelRatio, height * this.pixelRatio);
+  }
+  setPixelRatio(ratio) {
+    this.pixelRatios.push(ratio);
+    this.pixelRatio = ratio;
+    this.setSize(this.width, this.height);
+  }
   render() {
     const gtao = this.passes.find((p) => p instanceof GTAOPass);
     this.frames.push({
@@ -27,18 +42,23 @@ export class EffectComposer {
 
 export class RenderPass {
   constructor(scene, camera) { this.scene = scene; this.camera = camera; }
+  setSize() {}
 }
 
 export class GTAOPass {
   constructor(scene, camera, width, height) {
     this.scene = scene;
     this.camera = camera;
-    this.size = [width, height];
+    this.width = width;
+    this.height = height;
     this.normalMaterial = { flatShading: false, needsUpdate: false };
     this.blendIntensity = 1;
     this.materialUpdates = [];
   }
   updateGtaoMaterial(parameters) { this.materialUpdates.push(parameters); }
+  setSize(width, height) { this.width = width; this.height = height; }
 }
 
-export class OutputPass {}
+export class OutputPass {
+  setSize() {}
+}

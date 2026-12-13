@@ -194,13 +194,27 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('?stream=off', TECHNIQUES).state.stream, false);
   });
 
-  test('그림자(shadow)·AO(ao)는 켬·끔이고 기본은 켬, 실행 중에 바로 바뀐다(runtime)', () => {
-    for (const id of ['shadow', 'ao']) {
-      const t = TECHNIQUES.find((x) => x.id === id);
-      assert.ok(t, id);
-      assert.equal(t.default, true, id);
-      assert.equal(t.apply, 'runtime', id);
-      assert.equal(parseFlags(`?${id}=off`, TECHNIQUES).state[id], false, id);
+  test('그림자(shadow)는 켬·끔이고 기본은 켬, 실행 중에 바로 바뀐다(runtime)', () => {
+    const shadow = TECHNIQUES.find((t) => t.id === 'shadow');
+    assert.deepEqual([shadow.default, shadow.apply], [true, 'runtime']);
+    assert.equal(parseFlags('?shadow=off', TECHNIQUES).state.shadow, false);
+  });
+
+  test('AO(ao)는 체크박스로 켜고 끄며 슬라이더로 해상도 25~100 %를 고르고, 실행 중에 바로 바뀐다(runtime)', () => {
+    const ao = TECHNIQUES.find((t) => t.id === 'ao');
+    assert.deepEqual([ao.range, ao.unit, ao.apply], [[25, 100], '%', 'runtime']);
+    assert.ok(ao.default >= 25 && ao.default <= 100);
+    assert.equal(parseFlags('?ao=50', TECHNIQUES).state.ao, 50);
+    assert.equal(parseFlags('?ao=off', TECHNIQUES).state.ao, false);
+    assert.deepEqual(parseFlags('?ao=10', TECHNIQUES).unknown, ['ao=10']);
+    const [row] = panelRows(TECHNIQUES, defaultState(TECHNIQUES)).filter((r) => r.id === 'ao');
+    assert.deepEqual([row.control, row.checked, row.min, row.max], ['range', true, 25, 100]);
+  });
+
+  test('AO 해상도 상태가 URL 플래그로 왕복한다 (끔·단계별 값)', () => {
+    for (const ao of [false, 25, 50, 75, 100]) {
+      const state = { ...defaultState(TECHNIQUES), ao };
+      assert.deepEqual(parseFlags(toFlags(state, TECHNIQUES), TECHNIQUES), { state, unknown: [] }, String(ao));
     }
   });
 

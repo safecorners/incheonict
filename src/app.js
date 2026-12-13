@@ -291,9 +291,9 @@ async function enterFinishStage() {
   container.classList.add('finished');
   const next = createFinish();
   runtimeTechniques.shadow = (on) => next.sunShadow.setEnabled(on);
-  runtimeTechniques.ao = (on) => next.ao.setEnabled(on);
+  runtimeTechniques.ao = (percentOrOff) => next.ao.applyTechnique(percentOrOff);
   next.sunShadow.setEnabled(techniques.shadow);
-  next.ao.setEnabled(techniques.ao);
+  next.ao.applyTechnique(techniques.ao);
   next.update();
   next.compiling = true;
   finish = next;
