@@ -3,7 +3,7 @@
 건물 214,581동이 든 인천 내륙(강화·옹진·영종 제외) 3D 지도를 **HTML 파일 하나**로 만들고, 그 파일이 열리며 모눈종이 위 와이어에서 완성된 지도로 쌓여 가는 과정이 **실제 로딩 그 자체**가 되게 했다. 기법 11개를 패널에서 켜고 끄며 같은 측정 틀로 쟀다.
 
 - 지도: **https://safecorners.github.io/incheonict/** (JSON 빌드 변형: [`variants/incheon-map-codec-json.html`](https://safecorners.github.io/incheonict/variants/incheon-map-codec-json.html), 98 MiB)
-- 스펙: [SPEC-incheon-perf.md](SPEC-incheon-perf.md) (V2), [SPEC.md](SPEC.md) (전체) · 계획: [tasks/plan.md](tasks/plan.md), [tasks/todo.md](tasks/todo.md) · 전 과정 기록: [docs/process-log.md](docs/process-log.md)
+- 스펙: [SPEC.md](SPEC.md) · 계획: [tasks/plan.md](tasks/plan.md), [tasks/todo.md](tasks/todo.md) · 전 과정 기록: [docs/process-log.md](docs/process-log.md)
 - 측정 결과 원본: [docs/perf/results.jsonl](docs/perf/results.jsonl) (한 줄에 측정 한 번), 단계 스크린샷: [docs/perf/screens/](docs/perf/screens/)
 
 npm 의존성이 없다. three.js 0.187.0을 jsdelivr importmap으로 받고, 빌드·측정·배포 도구는 Node.js 26 표준 라이브러리만 쓴다.

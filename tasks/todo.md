@@ -1,6 +1,6 @@
 # Tasks: 인천 내륙 3D 지도 — three.js 성능 탐험 (V2)
 
-Source: [`SPEC-incheon-perf.md`](../SPEC-incheon-perf.md), [`plan.md`](plan.md) (21개 작업, 체크포인트 5개)
+Source: `SPEC-incheon-perf.md`(V2가 끝나 [`SPEC.md`](../SPEC.md)에 합치고 지웠다, 마지막 내용: 커밋 `8c79f8e`), [`plan.md`](plan.md) (21개 작업, 체크포인트 5개)
 
 **공통 완료 조건** (모든 작업)
 - 실패하는 테스트를 먼저 쓴다(RED). 그다음 통과시키고(GREEN) 정리한다.

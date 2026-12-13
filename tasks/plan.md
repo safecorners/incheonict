@@ -1,6 +1,6 @@
 # Implementation Plan: 인천 내륙 3D 지도 — three.js 성능 탐험 (V2)
 
-Source spec: [`SPEC-incheon-perf.md`](../SPEC-incheon-perf.md) (2026-12-12, 열린 질문 모두 해결)
+Source spec: `SPEC-incheon-perf.md` (2026-12-12, 열린 질문 모두 해결). V2가 끝나 [`SPEC.md`](../SPEC.md)에 합치고 지웠다(마지막 내용: 커밋 `8c79f8e`)
 Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 목록은 그곳에 있다)
 V1 계획은 [`tasks/v1/`](v1/plan.md)로 옮겼다(2026-12-12). 옮기기 전에 V1 `plan.md` 목록에 남아 있던 미체크 16칸을 체크했다. V1 todo·process-log상 모두 끝난 작업이다.
 

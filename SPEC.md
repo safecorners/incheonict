@@ -1,69 +1,53 @@
-# Spec: 인천 소방 공공데이터 3D 지도 — V1(남동구) · V2(인천 내륙, 성능 탐험)
+# Spec: 인천 내륙 소방 공공데이터 3D 지도 — three.js 성능 탐험
 
-Status: implemented (V1 2026-12-12, V2 2026-12-14) — V1 승인 당시: Open Questions는 기본값으로 진행하고, 수집 중 확인되면 갱신한다
-Revised (2026-12-12): 불법주정차 단속(`parkingfines`)은 V1에서 쓰지 않고 V2 시뮬레이터 단계로 옮겼다 (→ Out of Scope).
-Revised (2026-12-12): API 실측 점검 결과와 브이월드 SHP 실물 구조를 반영했다 (→ 데이터 소스 «실측 결과», 건물 SHP 처리).
-Revised (2026-12-12, Phase 3): 브이월드 이용약관 제19조(무단 저장 금지, 사전 승낙 없는 복제·제공 금지)에 따라 **위성사진 레이어를 뺐다**. 근거는 process-log Task 15와 manifest `satellite.decision`. 레이어 토글은 5종이 된다.
-Revised (2026-12-12): 주정차금지구역 레이어와 남동소방서 산하 센터 차량 정보 보충을 V3로 옮겼다. Overpass 미러가 모두 실패하면 사용자가 VPN을 켜고 재실행한다.
+Status: implemented — V1(남동구) 2026-12-12, V2(인천 내륙, 성능 탐험) 2026-12-14
+의도: [docs/intent/incheon-perf.md](docs/intent/incheon-perf.md) · 계획: [tasks/plan.md](tasks/plan.md), [tasks/todo.md](tasks/todo.md) (V1: [tasks/v1/](tasks/v1/)) · 기록: [docs/process-log.md](docs/process-log.md) · 결과: [README.md](README.md)
 
-Revised (2026-12-14): V2(인천 내륙 3D 지도 — three.js 성능 탐험)가 끝나 그 결과를 합쳤다 (→ 현재 시스템 (V2)). 아래 «Objective»부터는 V1(남동구)의 스펙으로, 현재 시스템 절과 [SPEC-incheon-perf.md](SPEC-incheon-perf.md)가 바꾼 것 말고는 그대로 유효하다.
+> 이 문서 하나가 현재 시스템을 설명한다. V2는 V1 스펙에서 바뀌는 것만 적은 delta spec(`SPEC-incheon-perf.md`)으로 진행했고, V2가 끝나 이 문서에 합친 뒤 지웠다. delta의 마지막 내용은 커밋 `8c79f8e`에 있다. V1만의 범위와 결과는 부록 D에 있다.
 
-> 전체 프로젝트의 단계 (2026-12-14 기준)
-> - **V1 (완료, 2026-12-12)**: 남동구 지도 데이터를 수집·정제하고 three.js로 렌더링한다. 이 문서의 «Objective» 이하.
-> - **V2 (완료, 2026-12-14)**: 인천 내륙(강화·옹진·영종 제외)으로 넓히고, 실제 로딩이 쌓여 가는 화면과 기법 11개의 성능 탐험을 더하고, GitHub Pages로 공개한다. 바뀐 것만 적은 delta spec은 [SPEC-incheon-perf.md](SPEC-incheon-perf.md)다.
-> - 처음 V2·V3로 계획했던 화재 출동 시뮬레이션과 데이터 보충(주정차금지구역, 남동소방서 산하 센터 차량 정보)은 하지 않는다(2026-12-12 결정). 아래 본문에 남은 «V2 시뮬레이션», «V3» 언급은 그 계획의 흔적이다.
+## 단계
 
-## 현재 시스템 (V2, 2026-12-14)
+| 단계 | 범위 | 상태 |
+|---|---|---|
+| V1 | 남동구 + 2 km 데이터 창. 지도 데이터를 수집·정제하고 three.js로 렌더링한다. Claude 아티팩트로 게시 | 완료 (2026-12-12) |
+| V2 | 인천 내륙(강화·옹진·영종 제외). 실제 로딩이 쌓여 가는 화면, 기법 11개의 성능 탐험, GitHub Pages 공개 | 완료 (2026-12-14) |
 
-- **결과물**: `dist/incheon-map.html`(14.22 MiB, gzip 6.83 MiB) 한 파일. 더블클릭(`file://`)으로 열린다. 공개 주소 https://safecorners.github.io/incheonict/ , 빌드 변형 `variants/incheon-map-codec-json.html`. 남동구 범위는 `--region namdong`으로 같은 도구에서 `dist/namdong-map.html`을 만든다.
-- **범위**: OSM 인천광역시 경계에서 강화군·옹진군·영종구를 뺀 AOI. 건물 214,581동, 소화전 등 9,414, 어린이보호구역 531, 소방서·안전센터 53. 데이터 창 버퍼는 없다. 지역 설정은 `regions/*.json`, 정제 결과는 `maps/processed/<지역>/`.
-- **화면**: 모눈종이(단계 0) → 경계 와이어 → 도로 → 건물 와이어 → 면·시설 → 흰 모형 + 그림자·AO(단계 5, A안)로 쌓이며, 이 과정이 실제 로딩이다. 패널은 프로스티드 글래스다. 색·재질·후처리 값은 `src/theme.js` 한 곳에 있다.
-- **기법 11개**: `naive`, `merge`, `chunk`(1 km, 기본), `lod`(3 km, box), `worker`, `stream`(프레임당 4 MiB), `codec`, `shadow`, `ao`(해상도 25~100 %, 기본 100 %), `dpr`(기본 2), `glass`. 등록 표 `src/techniques/registry.js` 하나를 패널, URL 플래그, 측정 기록이 함께 읽는다. 공개 패널에는 `naive`가 없다(`?naive`로만 연다).
-- **측정**: `#perf`(10초 자동 회전), `scripts/measure.mjs`(CDP, vsync·Fast 4G 조건), 결과는 `docs/perf/results.jsonl`, README 결과 표는 `scripts/perf-table.mjs`가 만든다.
-- **성능 결과 요약** (Apple M3 Pro, Chrome 158, 1440×813, dpr 2): 완성 장면 vsync 끔 19.41 ms/프레임(AO를 끄면 4.99 ms). 완성 후 회전 하한(평균 50 fps, p95 33 ms, 120 Hz)은 넘지 못했다(첫 화면 42.7 fps). AO를 기본으로 켜 두기로 한 결정과 수치는 process-log «AO 기본값: 100 % 유지»에 있다. Pages + Fast 4G에서 첫 와이어 1.88 s, 마지막 블록 8.64 s, ready 9.02 s.
-- **배포**: GitHub Pages(`gh-pages` 브랜치, `scripts/deploy.mjs`). 원본 SHP가 저장소에 없어 로컬에서 빌드·검증한 결과물만 올린다. Claude 아티팩트 게시와 16 MiB 상한은 없어졌다.
-- **기록**: [README.md](README.md)(How·결과 표·Learned), [docs/process-log.md](docs/process-log.md)(V2 절과 성공 기준 대조표), [docs/scripts.md](docs/scripts.md)(명령과 옵션).
-- **유지되는 V1 규칙**: npm 의존성 없음, three.js 0.187.0 importmap, 인증키는 환경변수로만, 원본은 `maps/raw/`에 보존, 데이터 계약(그래프용 노드 공유 요구만 없어짐), 코드에 주석 없음(AGENTS.md).
+- 처음 V2·V3로 계획했던 화재 출동 시뮬레이션과 데이터 보충(불법주정차, 주정차금지구역, 남동소방서 산하 센터 차량 정보)은 하지 않는다(2026-12-12 결정). 점검해 둔 사실은 부록 D에 남긴다.
+- 수집·정제·빌드는 지역 설정 하나로 두 범위를 모두 만든다. 기본 지역은 인천 내륙이고, V1 범위는 `--region namdong`이다.
 
 ## Objective
 
-인천광역시 **남동구**의 소방 관련 공공데이터, OSM 지형 데이터, 브이월드 3D 건물·위성사진을 수집해 정제한다. 그 데이터를 three.js 3D 지도로 렌더링하고, 결과물은 **자체 완결형 HTML 파일 하나**로 만든다.
+인천 내륙 3D 지도를 **자체 완결형 HTML 파일 하나**로 만든다. 그 파일이 열리며 모눈종이 위 와이어프레임에서 완성된 지도로 쌓여 가는데, **그 과정이 실제 로딩 그 자체**다. 이 작업을 통해 three.js가 건물 21만 동 규모를 어떻게 버티는지 탐험한다.
 
-이 프로젝트는 **Opus 5.5 벤치마크**다. 평가 대상은 결과물만이 아니라 다음 **전 과정**이다.
+탐험의 산출물은 두 가지다.
 
-1. 공공데이터 수집 (data.go.kr OpenAPI + OSM Overpass)
-2. 정제 (좌표계 통일, 남동구 필터링, 결측·이상치 처리)
-3. three.js 렌더링
-4. 검증 및 Claude 아티팩트 게시
+- **기록**: 기법마다 같은 측정 틀로 잰 전후 수치와, `How`·`Learned`로 정리한 README
+- **지도**: 기법을 켜고 끄며 비교할 수 있는 패널이 달린 최종 지도. GitHub Pages로 공개한다.
 
-사람의 개입은 아래로 한정한다. **2026-12-12 기준 모두 완료되었다.**
+이 프로젝트는 **Opus 5.5 벤치마크**다. 결과물뿐 아니라 수집, 정제, 렌더링, 기법 실험, 측정, 배포의 전 과정이 평가 대상이고, 모두 `docs/process-log.md`에 기록한다.
 
-- [x] data.go.kr 인증키 발급 → 환경변수 `DATA_GO_KR_SERVICE_KEY` 등록 (Claude 앱 환경변수, 새 세션부터 보임)
-- [x] data.go.kr 데이터셋 6종 활용신청 (모두 승인)
+사람의 개입은 아래로 한정한다. 모두 완료되었다.
+
+- [x] data.go.kr 인증키 발급 → 환경변수 `DATA_GO_KR_SERVICE_KEY`, 데이터셋 6종 활용신청
 - [x] 브이월드 로그인 → **GIS건물통합정보 인천 SHP**(`AL_D010_28_20261209`)와 컬럼정의서를 `maps/raw/manual/vworld-buildings/`에 배치 (정리 기록: `maps/raw/manual/README.md`)
-- [x] 브이월드 인증키 발급 → 환경변수 `VWORLD_API_KEY` 등록 (서비스 URL `localhost`)
-
-V1 결과물은 V2 시뮬레이션의 **바탕**이 된다. 그래서 정제 데이터는 V2가 다시 수집하지 않고 그대로 쓸 수 있는 형태로 만든다 (→ 데이터 계약).
+- [x] 브이월드 인증키 발급 → 환경변수 `VWORLD_API_KEY` (서비스 URL `localhost`)
+- [x] 스펙 결정, 측정·배포 승인, 체크포인트 검토
 
 ### 사용자 시나리오
 
-- 사용자는 HTML을 더블클릭하거나 아티팩트 링크로 열면 남동구 3D 지도를 본다. 지도에는 구 경계, 도로망, 수계·해안선, **3D 건물**, 소방시설이 표시된다.
-- 간석오거리역 집중구역에는 바닥에 **위성사진**이 깔리고, 그 위에 건물이 올라간다.
-- 마우스로 회전·이동·확대할 수 있다 (OrbitControls). 처음 화면은 남동구 전체가 들어오는 비스듬한 시점이다.
-- 레이어 패널에서 레이어별 표시를 켜고 끌 수 있다. 패널에는 레이어별 개수가 함께 표시된다.
-  - 도로
-  - 소화전·급수탑
-  - 소방서·119안전센터
-  - 어린이보호구역
-  - 건물
-  - 위성사진
-- 시설에 마우스를 올리거나 클릭하면 정보 카드가 뜬다.
-  - 안전센터: 이름, 주소, 배치 차량 종류·대수
-  - 소화전: 유형, 관할 센터
+- 방문자는 Pages 주소를 열거나 HTML을 더블클릭(`file://`)한다. 모눈종이 위에 제목과 로딩 %가 바로 뜨고, 구 경계 → 도로 → 건물 와이어 → 건물 면·시설 → 흰 모형과 그림자·AO 순서로 지도가 쌓인다. 로딩 중에도 회전·확대할 수 있다.
+- 지도에는 구 경계, 도로망, 수계·해안선, **3D 건물**, 소화전·급수탑, 소방서·안전센터, 어린이보호구역이 있다.
+- 마우스로 회전·이동·확대한다(OrbitControls). 첫 화면은 인천 내륙 전체가 들어오는 비스듬한 시점이다.
+- **레이어 패널**에서 레이어별 표시를 켜고 끈다. 패널에 레이어별 개수가 있다.
+- **기법 패널**에서 기법 11개를 켜고 끈다. 실행 중 바뀌는 기법은 바로 바뀌고, 새로고침 기법은 URL 플래그를 바꿔 다시 열고, 빌드 변형은 링크로 연다.
+- 시설이나 건물에 마우스를 올리거나 클릭하면 정보 카드가 뜬다.
+  - 안전센터: 이름, 주소, 전화, 배치 차량 종류·대수
+  - 소화전: 유형, 관할 센터, 보호틀, 설치연도, 출수압력
   - 어린이보호구역: 대상 시설명
-  - 건물: 용도, 층수, 높이, 주소 (데이터 창 안 모든 건물)
-- 센터와 주요 도로 이름은 지도 위에 라벨로 표시된다. 확대 수준에 따라 라벨 수를 조절한다.
-- 화면 한쪽에 데이터 출처와 기준일이 표시된다.
+  - 건물: 용도, 층수, 높이, 주소
+- 센터와 주요 도로 이름은 라벨로 표시되고, 확대 수준에 따라 수를 조절한다.
+- 화면 한쪽 출처 패널에 데이터 출처와 기준일이 있다.
+- `#perf`로 열면 10초 자동 회전을 재고 측정 카드에 결과를 띄운다.
 
 ## 데이터 소스
 
@@ -71,45 +55,44 @@ V1 결과물은 V2 시뮬레이션의 **바탕**이 된다. 그래서 정제 데
 |---|---|---|---|
 | `hydrants` | 전국소방용수시설표준데이터 | 소화전·급수탑 위경도, 시설 유형, 관할 안전센터 | 표준데이터 API `api.data.go.kr/openapi/tn_pubr_public_ffus_wtrcns_api` |
 | `schoolzones` | 전국어린이보호구역표준데이터 | 어린이보호구역 위치 | 표준데이터 API `api.data.go.kr/openapi/tn_pubr_public_child_prtc_zn_api` |
-| `stations` | 소방청_전국소방서 좌표현황(XY좌표) | 소방서·안전센터 이름, 주소, 좌표 | odcloud API, namespace `15138232/v1` (현재 최신 기준일 2024-09-01) |
-| `centers` | 인천광역시_119안전센터 위치 | 센터별 배치 차량 종류·대수 | odcloud API, namespace `15159534/v1` (현재 최신 기준일 2026-05-12) |
-| `osm` | OpenStreetMap (Overpass API) | 남동구 행정경계, 도로망, 수계·해안선 | Overpass 미러 (주 서버 차단, 아래 참고) |
-| `buildings` | 브이월드 GIS건물통합정보 (국토교통부) | 건물 외곽선, 층수, 높이, 용도, 주소 | SHP 수동 다운로드 (인천, 로그인 필요) |
-| `satellite` | 브이월드 위성지도 (Satellite) | 집중구역 항공·위성 사진 | WMTS API (`VWORLD_API_KEY`) |
+| `stations` | 소방청_전국소방서 좌표현황(XY좌표) | 소방서·안전센터 이름, 주소, 좌표 | odcloud API `15138232/v1` (기준일 2024-09-01) |
+| `centers` | 인천광역시_119안전센터 위치 | 센터별 배치 차량 종류·대수 | odcloud API `15159534/v1` (기준일 2026-05-12) |
+| `osm` | OpenStreetMap (Overpass API) | 행정경계, 도로망, 수계·해안선 | Overpass 미러 순환 |
+| `buildings` | 국토교통부 GIS건물통합정보 (ⓒ 브이월드), 공공데이터포털 15029175 | 건물 외곽선, 층수, 높이, 용도, 주소 | SHP 수동 다운로드 (인천, 로그인 필요) |
+| `satellite` | 브이월드 위성지도 | — | **쓰지 않는다.** 브이월드 이용약관 제19조(무단 저장·복제 금지). 근거는 process-log V1 Task 15와 manifest `satellite.decision` |
 
-- V1은 data.go.kr 4종을 모두 API로 수집한다. 활용신청한 6종 중 불법주정차 과태료 현황은 V2에서, 주정차금지구역은 V3에서 쓴다. 인증키는 하나(`DATA_GO_KR_SERVICE_KEY`)로 두 계열 모두에 쓴다.
-  - **표준데이터 API**(`api.data.go.kr/openapi/tn_pubr_public_*`): `serviceKey`, `pageNo`, `numOfRows`, `type=json`으로 페이지를 넘기며 받는다. 서버 쪽 지역 필터 파라미터가 있으면 그것을 먼저 쓰고, 없으면 전국을 받아 인천·데이터 창으로 거른다.
-  - **odcloud API**(`api.odcloud.kr/api/<namespace>/uddi:…`): 키 없이 열리는 Swagger(`infuser.odcloud.kr/oas/docs?namespace=<ns>`)에서 **가장 최신 기준일의 uddi 경로를 찾은 다음** `serviceKey`, `page`, `perPage`, `returnType=JSON`으로 호출한다. 기준일과 uddi는 manifest에 기록한다.
-- 응답 필드 이름은 아래 «실측 결과»를 기준으로 하고, 수집 단계에서 달라진 점이 있으면 process-log에 적는다. Swagger에는 필드 스키마가 없다.
-- **인증키 처리**: 등록된 `DATA_GO_KR_SERVICE_KEY`에는 `%`가 들어 있어 Encoding 키로 보인다. 코드는 `decodeURIComponent`로 한 번 디코딩한 값을 `URLSearchParams`에 넣는다(이중 인코딩 방지). 이미 디코딩된 키여도 같은 코드가 동작한다.
+### 수집 규칙
 
-#### 실측 결과 (2026-12-12 API 점검)
+- 인증키는 하나(`DATA_GO_KR_SERVICE_KEY`)로 표준데이터·odcloud 두 계열에 모두 쓴다. 키에 `%`가 있어 `decodeURIComponent`로 한 번 디코딩한 값을 `URLSearchParams`에 넣는다(이중 인코딩 방지).
+  - **표준데이터 API**: `serviceKey`, `pageNo`, `numOfRows`(최대 1000), `type=json`. 응답에 `response` 래퍼가 없다.
+  - **odcloud API**: 키 없이 열리는 Swagger에서 가장 최신 기준일의 uddi 경로를 찾은 다음 `serviceKey`, `page`, `perPage`, `returnType=JSON`으로 호출한다. 기준일과 uddi는 manifest에 기록한다.
+- API 호출이 실패하면 3회까지 재시도한 뒤 원인 코드를 출력하고 멈춘다. 파일 다운로드로 우회하지 않는다.
+- 원본은 `maps/raw/`에 보존하고, 같은 요청은 다시 보내지 않는다. 모든 수집은 `maps/manifest.json`에 기록한다(URL에 인증키를 쓰지 않는다).
+- **Overpass**: `overpass-api.de`가 이 IP를 차단했다. 수집기는 미러 여러 곳을 돌아가며 재시도하고, 지역 설정의 `osmTiles`대로 bbox를 타일로 나눠 질의하고, 실패한 타일은 2×2로 쪼개 다시 받는다. 미러가 모두 실패하면 «VPN을 켠 뒤 다시 실행하세요» 안내와 함께 멈추고, 사용자가 VPN을 켜고 다시 실행한다(`--via-vpn`). 받은 경로는 manifest와 process-log에 남긴다.
+- 스크래핑은 하지 않는다. 로그인이 필요한 파일은 사람이 받는다.
 
-6종 모두 정상 응답(`resultCode 00` / HTTP 200)을 확인했다. V1 수집 4종에 대한 사실은 다음과 같다. 주정차금지구역 점검 결과는 V3 항목(Out of Scope)에 남긴다.
+### 소스별 사실 (2026-12-12 API 점검)
 
 | id | 전체 건수 | 지역 필터 | 좌표 | 수집 방법 |
 |---|---|---|---|---|
-| `hydrants` | 199,507 | `ctprvnNm=인천광역시` → 10,848건, `signguNm=시흥시` → 1,029건 | `latitude` / `longitude` | 인천 + 시흥 두 번 받아 데이터 창으로 거른다 |
-| `schoolzones` | 14,613 | 시도·시군구 파라미터 거부됨. `insttCode=3530000`(남동구만, 103건)만 동작 | 있음 | 전국 14,613건(15회 호출)을 받아 데이터 창으로 거른다 |
-| `stations` | 1,216 (인천 57) | 없음 (`page`, `perPage`, `returnType`뿐) | **`X좌표`=위도, `Y좌표`=경도** (이름과 반대) | 전부 받아 거른다 |
-| `centers` | 57 | 없음 | `경도`/`위도`: 43건 정상, **7건 뒤바뀜**, 7건 비어 있음 | 전부 받아 거른다 |
+| `hydrants` | 199,507 | `ctprvnNm=인천광역시` → 10,848건, `signguNm=시흥시` → 1,029건 | `latitude` / `longitude` | 인천(+ V1은 시흥)을 받아 범위로 거른다 |
+| `schoolzones` | 14,613 | 시도·시군구 파라미터 거부됨 | 있음 | 전국을 받아 범위로 거른다 |
+| `stations` | 1,216 (인천 57) | 없음 | **`X좌표`=위도, `Y좌표`=경도** (이름과 반대) | 전부 받아 거른다 |
+| `centers` | 57 | 없음 | 43건 정상, 7건 뒤바뀜, 7건 비어 있음 | 전부 받아 거른다 |
 
-- 표준데이터 API 응답에는 `response` 래퍼가 없다. `header`와 `body`가 최상위에 있다. `numOfRows` 최대값은 1000이다.
-- odcloud 데이터셋은 각각 uddi 경로가 하나뿐이고, 기준일은 데이터 소스 표와 같다.
 - **좌표 순서 판별**: `stations`와 `centers`는 필드 이름을 믿지 않는다. 값의 범위(위도 33~39, 경도 124~132)로 행마다 판별하고, 뒤바뀐 행 수를 manifest에 기록한다.
-- **`stations` 품질**: 등록일이 2018년으로 오래되었다. 남동소방서와 부평소방서의 주소가 서로 뒤바뀐 것으로 보인다. 이름은 `공단소방서-논현-119 안전센터`, `공단_고잔`처럼 `소방서-센터` 형식이므로 가운데 토막을 센터명으로 쓴다.
-- **`centers` 공백**: 인천 소방서 8곳 산하만 있고, **남동소방서 산하 센터(간석, 만수, 구월, 담방)는 없다.** V1에서는 이 센터들의 위치만 `stations` 좌표로 표시하고 `vehicles`는 `null`로 둔다. 정보 카드에는 차량 항목을 표시하지 않는다. 보충은 V3에서 한다.
-- **센터 좌표 우선순위**: `centers`(2026 기준일) 좌표가 유효하면 그것을 쓰고, 없으면 `stations`(2018) 좌표를 쓴다. 어느 쪽을 썼는지 `coordSource`로 남긴다.
-- API 호출이 실패하면(승인 지연, 일일 한도 초과 등) 3회까지 재시도한 뒤 원인 코드를 출력하고 멈춘다. 파일 다운로드로 우회하지 않는다.
-- 좌표계가 WGS84가 아니면(예: UTM-K, EPSG:5179) 스크립트 안에서 WGS84로 변환한다. 외부 라이브러리 없이 TM 공식을 직접 구현한다.
-- `stations`(좌표)와 `centers`(배치 차량)는 센터 이름으로 결합한다. 이름 표기가 달라 매칭되지 않으면 정규화 규칙(공백, "119", "안전센터" 접미사)을 적용한다. 그래도 남는 것은 process-log에 목록으로 남긴다.
+- **센터 결합**: `stations`(좌표)와 `centers`(차량)를 이름으로 결합한다. 표기가 다르면 정규화(공백, «119», «안전센터» 접미사)하고, 남는 것은 process-log에 목록으로 남긴다. 좌표는 `centers`(2026)가 유효하면 그것을, 없으면 `stations`(2018)를 쓰고 `coordSource`로 남긴다.
+- **`centers` 공백**: 남동소방서 산하 센터(간석, 만수, 구월, 담방)가 없다. 위치만 표시하고 `vehicles: null`로 둔다. 정보 카드에 차량 항목을 표시하지 않는다.
+- **`stations` 품질**: 남동소방서와 부평소방서의 이름·주소가 뒤바뀌어 있어 `centers` 주소로 바로잡는다.
+- 좌표계가 WGS84가 아니면 외부 라이브러리 없이 TM 공식을 직접 구현해 변환한다.
 
-- **건물 SHP 처리**: 실물은 `AL_D010_28_20261209`(인천 전체 310,214건, 데이터 기준일 2026-12-06)이다. `.dbf`가 약 563 MB, `.shp`가 약 54 MB이므로 **스트리밍으로 읽는다.** 파일 전체를 메모리에 올리지 않는다.
-  - npm 의존성 없이 `.shp`(Polygon)와 `.dbf`를 직접 파싱한다.
-  - DBF는 CP949(`TextDecoder('euc-kr')`)로 디코딩한다. `.cpg` 파일은 없다. 빈 문자열 필드는 공백이 아니라 NUL(`\0`)로 채워져 있으므로 NUL과 공백을 함께 잘라낸다.
-  - 좌표계는 `.prj` 기준 **EPSG:5186**(Korea 2000 / Central Belt 2010, TM, 중앙경선 127°, 원점위도 38°, 축척 1.0, 가산 200000/600000 m)이다. WGS84로 변환한다.
-  - 거르기는 시군구 코드(`A23`)가 아니라 **좌표가 데이터 창에 걸리는지**로 한다. 데이터 창이 남동구 밖(부평·미추홀·연수 등)까지 넓기 때문이다. 참고로 남동구(`A23=28200`)만 27,189건이다.
-- **건물 속성 매핑** (컬럼정의서 `테이블정의서(전체)` 시트, 전체 표는 `maps/raw/manual/README.md`):
+### 건물 SHP
+
+- 실물은 `AL_D010_28_20261209`(인천 전체 310,214건, 데이터 기준일 2026-12-06)이다. `.dbf` 약 563 MB, `.shp` 약 54 MB라 **스트리밍으로 읽는다.**
+- npm 의존성 없이 `.shp`(Polygon)와 `.dbf`를 직접 파싱한다. DBF는 CP949(`TextDecoder('euc-kr')`)이고 `.cpg`가 없다. 빈 문자열 필드는 NUL로 채워져 있어 NUL과 공백을 함께 잘라낸다.
+- 좌표계는 `.prj` 기준 **EPSG:5186**(Korea 2000 / Central Belt 2010)이다. WGS84로 변환한다.
+- 거르기는 시군구 코드(`A23`)가 아니라 **좌표**로 한다. 인천 내륙은 꼭짓점이 모두 AOI 안에 든 건물만 남긴다.
+- **속성 매핑** (전체 표는 `maps/raw/manual/README.md`):
 
   | 데이터 계약 | DBF 컬럼 |
   |---|---|
@@ -120,230 +103,369 @@ V1 결과물은 V2 시뮬레이션의 **바탕**이 된다. 그래서 정제 데
   | `address` | `A4` 법정동명 + `A5` 지번 |
   | `name?` | `A24` 건물명 + `A25` 건물동명 (있을 때만) |
   | `area_m2` | `A12` 건축물면적. 0이면 외곽선 면적으로 계산 |
-  | `pnu` | `A2` 고유번호(PNU). V2의 지번 매칭용으로 보존 |
+  | `pnu` | `A2` 고유번호(PNU) |
 
-- **건물 높이**: `A16`이 0보다 크면 그대로 쓴다. 아니면 `A26 × 3 m`, 그것도 없으면 3 m로 두고 `heightSource`(`height`/`floors`/`default`)를 기록한다. 남동구 기준으로 높이를 가진 건물은 52%(14,242건)뿐이라 층수 대체가 꼭 필요하다. 층수를 가진 건물은 25,181건이다.
-- **Overpass 차단 (2026-12-12 발견)**: `overpass-api.de`가 이 IP를 **영구 차단**했다고 응답한다. 미러 서버 두 곳도 점검 시점에는 과부하(504)였다. 그래서 OSM 수집기는 처음부터 미러 여러 곳을 돌아가며 재시도하고, 받은 원본을 캐시해 같은 쿼리를 다시 보내지 않는다. **미러가 모두 실패하면** 수집기는 시도한 서버와 오류를 출력하고 "VPN을 켠 뒤 다시 실행하세요"라는 안내와 함께 0이 아닌 코드로 멈춘다. 사용자가 VPN을 켜면 같은 명령을 다시 실행한다. 이 경우 어떤 네트워크 경로로 받았는지 manifest와 process-log에 기록한다.
-- **브이월드 API 사실 (2026-12-12 점검)**: 키가 동작한다(주소→좌표, 검색, WMTS 배경지도 타일 확인). 데이터 API(`/req/data`)는 `domain=localhost` 파라미터가 없으면 `INCORRECT_KEY`가 난다(`127.0.0.1`도 실패). **위성(Satellite) 레이어 타일은 아직 직접 확인하지 않았다.** Task 13 첫 단계에서 확인한다.
-- **위성 타일 처리**: 줌 17(약 1 m/px) WMTS 타일 약 60장을 받아 `maps/raw/vworld/satellite/z17/x_y.jpeg`로 보관한다. HTML에는 타일별 data URI로 넣고, 런타임에 canvas로 이어 붙여 텍스처 한 장으로 만든다.
-- **브이월드 이용약관**: 수집 전에 위성사진을 저장하고 재배포할 수 있는지 약관을 확인한다. 허용되지 않으면 **위성사진 레이어를 빼고 진행**하고, 판단 근거를 process-log에 기록한다. 화면에는 「ⓒ 브이월드」 출처를 표기한다.
+- **높이**: `A16`이 0보다 크면 그대로, 아니면 `A26 × 3 m`, 그것도 없으면 3 m로 두고 `heightSource`(`height`/`floors`/`default`)를 기록한다. 인천 내륙은 각각 40.8 %, 24.9 %, 34.3 %다.
+- 1 m² 미만 찌꺼기 도형과 완전 중복(같은 id + 같은 첫 꼭짓점)은 버리고 사유별 건수를 남긴다.
 
-### 공간 범위
+## 공간 범위
 
-- **AOI (관심 지역)**: OSM의 남동구 행정경계 폴리곤 (`admin_level=6`).
-- **데이터 창**: AOI bbox + 2 km 버퍼. 도로와 시설은 이 창 안의 것을 수집·렌더링한다. 구 밖은 흐리게 표시해 AOI와 구분한다.
-  - 버퍼를 두는 이유는 V2에서 구 밖 센터가 출동 후보가 될 수 있기 때문이다.
-  - 건물은 인천 SHP만 쓴다. 데이터 창 중 **시흥시(경기) 구역은 건물이 비어 있다.** 화면 출처 영역에 이 점을 표기한다.
-- **집중구역**: 간석오거리역(OSM node 11379638577, 37.4680, 126.7079)을 중심으로 한 약 2 km × 1.5 km 직사각형이다. 남동구, 부평구, 미추홀구 일부를 포함한다. 위성사진은 이 범위에만 깔고, 첫 화면의 카메라 초점도 이곳에 둔다.
+지역 설정은 `regions/<지역>.json`에 있다. AOI 정의, 버퍼, 투영 원점, 첫 화면 초점, 출력 파일 이름이 들어 있다.
 
-### 용량 예산과 초과 시 축소 순서
+| 지역 | AOI | 데이터 창 | 결과 |
+|---|---|---|---|
+| `incheon` (기본) | OSM 인천광역시 경계(`admin_level=4`) 안의 8개 구(제물포·미추홀·연수·남동·부평·계양·서해·검단). 강화군·옹진군·영종구는 뺀다 | AOI 그 자체(`clipTo: "aoi"`, 버퍼 없음) | `dist/incheon-map.html` |
+| `namdong` (V1) | OSM 남동구 경계(`admin_level=6`) | AOI bbox + 2 km 직사각형 | `dist/namdong-map.html` |
 
-HTML 전체 크기는 16 MiB 미만이어야 한다. 빌드 스크립트가 레이어별 바이트 수를 출력한다. 넘치면 아래 순서로 한 단계씩 적용하고, 다시 잴 때마다 process-log에 기록한다.
+- **영종구**는 2026년 7월 개편으로 생긴 구다. SHP의 시군구 코드 `28155`에는 영종구 주소와 함께 제물포구 주소 건물(대부분 `28125`와 중복)이 섞여 있다. 그래서 «영종구 0건»은 **«영종구 주소 0건 + 모든 꼭짓점이 AOI 안»**으로 판정한다(process-log «문제 7», Checkpoint 2 결정).
+- AOI 경계를 넘는 도로(인천대교·영종대교 등)는 경계에서 끊긴다.
+- 이웃한 서울·부천·김포·시흥은 건물 데이터가 없다. V1 데이터 창의 시흥시 구역도 건물이 비어 있고, 출처 패널에 그 점을 표기한다.
+- **소스별 범위** (인천 내륙): 소화전은 인천 원본 10,848건을 AOI로 거른다(시흥 원본은 쓰지 않는다). 어린이보호구역은 전국 원본을, 소방서·센터는 인천 전체를 AOI로 거른다.
+- **결과 건수** (인천 내륙): 건물 214,581, 소화전·급수탑 등 9,414, 어린이보호구역 531, 소방서·안전센터 53, 도로 way 23,222, 수계 435.
+- `--region namdong`으로 다시 만든 정제 결과는 V1과 바이트 단위로 같다(`meta.generatedAt` 제외, `scripts/compare-processed.mjs`).
 
-1. **인코딩 압축**: 좌표를 로컬 0.1 m 정수로 양자화하고, 앞 점과의 차이만 저장하고, 문자열 속성(용도, 도로명 등)은 사전으로 묶는다. 눈에 보이는 손실은 없다.
-2. **소형 부속 건물 제외**: 바닥면적 20 m² 미만 건물을 뺀다. 제외 건수를 manifest에 기록한다.
-3. **데이터 창 축소**: 남동구 + 2 km → 남동구 + 500 m.
+## 데이터 계약 (`maps/processed/<지역>/`)
 
-위성사진(약 2 MB)은 마지막까지 유지한다.
-
-## 데이터 계약 (`maps/processed/`, V2와 공유)
-
-모든 좌표는 WGS84 `[lon, lat]`이다. 파일마다 `meta`(source id, 기준일, 건수)를 포함한다.
+모든 좌표는 WGS84 `[lon, lat]`이다. 파일마다 `meta`(source id, 기준일, 수집·정제 시각, 건수)가 있다.
 
 | 파일 | 형태 | 필수 필드 |
 |---|---|---|
-| `boundary.json` | Polygon / MultiPolygon | `name` |
+| `window.json` | 범위 | `aoiBbox`, `bbox`, `buffer_m`, `origin`, `focus` |
+| `boundary.json` | Polygon / MultiPolygon | `name`, 포함 구 목록 |
 | `roads.json` | way 목록 | `id`, `highway`, `name?`, `oneway`, `nodes: [osmNodeId]` |
-| `nodes.json` | 도로 노드 | `id → [lon, lat]` (way끼리 노드 id를 공유해 V2에서 그래프를 바로 만들 수 있게 한다) |
+| `nodes.json` | 도로 노드 | `id → [lon, lat]`. way끼리 노드 id를 공유한다(그래프용 공유는 더 이상 요구하지 않지만 유지한다) |
 | `water.json` | Polygon / LineString 목록 | `kind` (coast, river, lake) |
-| `hydrants.json` | Point 목록 | `id`, `type` (소화전/급수탑/저수조 등), `center?` |
-| `stations.json` | Point 목록 | `id`, `name`, `kind` (소방서/안전센터), `parent` (소속 소방서), `address`, `coordSource` (`centers`/`stations`), `vehicles: {종류: 대수} \| null` |
-| `schoolzones.json` | Point 목록 | `id`, `facility`, `radius_m` (기본 300) |
+| `hydrants.json` | Point 목록 | `id`, `type` (소화전/급수탑/저수조/비상소화장치), `center?`, `coord` |
+| `stations.json` | Point 목록 | `id`, `name`, `kind` (소방서/안전센터), `parent`, `address`, `coord`, `coordSource` (`centers`/`stations`), `vehicles: {종류: 대수} \| null` |
+| `schoolzones.json` | Point 목록 | `id`, `facility`, `radius_m` (기본 300), `coord` |
 | `buildings.json` | Polygon 목록 (원본 외곽선) | `id`, `ring: [[lon, lat]…]`, `height_m`, `heightSource`, `floors?`, `use?`, `address?`, `name?`, `area_m2`, `pnu` |
-| `satellite.json` | 타일 색인 | `zoom`, `tiles: [{x, y, file, bbox}]`, `bbox`, `attribution` |
 
-## 시각 스타일 (확정: 화이트톤)
+- `buildings.json`(인천 87 MiB)은 원본 SHP에서 다시 만들 수 있어 저장소에 올리지 않는다. 나머지 정제 결과는 올린다.
+- 정제할 때 지역별 건수와 버린 사유별 건수를 manifest `<소스>.regions.<지역>`에 기록한다.
 
-밝은 화이트톤 지도로 만든다. 건물 모형을 흰 종이로 만든 듯한 깨끗한 톤이고, 데이터 레이어만 색으로 드러난다.
+## 쌓여 가는 화면 = 실제 로딩
 
-| 요소 | 색·표현 |
-|---|---|
-| 배경·지면 | 흰색 `#ffffff`. 남동구 밖 데이터 창은 옅은 회색 `#f1f2f4`로 구분 |
-| 구 경계 | 진회색 `#4a4f57` 실선 |
-| 수계·해안선 | 옅은 청회색 `#dbe6ef` 면. 하천·해안선 **선**은 흰 바탕에서 보이도록 한 단계 진한 `#c3d4e3` (Checkpoint 1 승인, 2026-12-12) |
-| 도로 | 등급별 회색 `#c9ccd1`~`#9aa0a8`, 간선일수록 굵고 진하게 |
-| 건물 | 흰색~아주 옅은 회색 매트 재질. 방향광과 앰비언트 오클루전 느낌의 음영으로 형태를 드러냄 |
-| 위성사진 | 집중구역 바닥에만 원색 그대로. 경계는 흰 지면으로 부드럽게 페이드 |
-| 소방서·안전센터 | 소방 레드 `#d7261e` |
-| 소화전·급수탑 | 진한 파랑 `#1f5fbf` (흰 바탕에서 시안은 대비가 낮아 대체) |
-| 어린이보호구역 | 앰버 `#e89a00` 반투명 원 (흰 바탕에서 노랑은 대비가 낮아 대체) |
-| UI 패널·라벨 | 흰 카드, 진회색 텍스트, 얇은 그림자. 글꼴은 Pretendard(jsdelivr) 또는 시스템 산세리프 |
+HTML 파일 하나 안에서 로딩 단계를 나누고, 각 단계가 끝나는 대로 화면에 쌓는다.
 
-- 데이터 레이어 색은 흰 바탕에서 WCAG 3:1 이상의 대비를 낸다.
-- 다크 모드 테마는 만들지 않는다. 사용자 설정과 관계없이 화이트톤으로 표시한다.
+| 단계 | 화면 | 실제로 일어나는 일 |
+|---|---|---|
+| 0 | 모눈종이 바탕, 제목, 로딩 % | HTML/CSS만으로 즉시 그린다. three.js를 받기 전이다 |
+| 1 | 구 경계·해안선 와이어 | 가장 작은 데이터 블록을 받고 파싱한다 |
+| 2 | 도로 선 | 도로 블록을 받고 디코딩한다 |
+| 3 | 건물 와이어프레임이 가까운 조각부터 나타남 | 건물 조각 블록을 받는 대로 워커에서 준비하고, 조각마다 GPU에 올린다 |
+| 4 | 건물 면이 채워지고 시설·구역이 올라옴 | 면 인덱스·색과 시설 인스턴스를 올리고 와이어를 거둔다 |
+| 5 | 흰 모형 + 그림자·AO로 완성 | 셰이더를 미리 컴파일하고 그림자·AO를 켠다. 모눈종이가 0.9초에 걸쳐 사라진다 |
+
+- **HTML 스트리밍**: 데이터 블록은 가벼운 것부터 문서 앞쪽에 있다. 부트스트랩(classic 스크립트)이 블록 도착을 알리고, 앱은 **문서 파싱이 끝나기 전에 시작해** 이미 도착한 블록부터 처리한다.
+- **워커**: 워커는 HTML 안에 든 코드로 뜬다(classic Blob 워커, 외부 파일 없음). 조각 JSON 텍스트를 받아 타입 배열로 풀고 transfer로 돌려준다.
+- **나눠서 올리기**: 건물은 1 km 격자 조각(인천 397개) 단위이고, 첫 화면 초점에서 가까운 조각이 먼저 온다. 한 프레임에 새로 올리는 버퍼 바이트를 4 MiB로 묶어 로딩 중에도 회전·확대가 멈추지 않는다. 예산보다 큰 조각도 프레임마다 하나는 올린다.
+- **로딩 %**: (받은 바이트 + 처리한 바이트) / (2 × 예상 바이트). 흉내 내는 진행률은 쓰지 않는다.
+- 단계가 끝날 때마다 `performance.mark('stage-N')`을, 블록이 도착할 때마다 `block:<id>`를 남긴다. 측정 틀이 이 표시를 읽는다.
+
+## 측정 틀
+
+모든 기법을 이 틀 하나로 잰다.
+
+**지표**
+
+| 구분 | 지표 | 출처 |
+|---|---|---|
+| 기계와 무관 | draw call, 삼각형 수, 지오메트리·텍스처 수 (한 프레임의 모든 패스 합) | `renderer.info` |
+| 기계와 무관 | 레이어별 바이트, HTML 크기(원본, gzip) | 빌드 출력, `verify.mjs` |
+| 기계와 무관 | GPU 버퍼 바이트 합(추정) | 앱이 만든 버퍼 크기 합 |
+| 기계마다 다름 | 프레임 시간(평균, p95, 최대, 50 ms 초과 횟수) | `#perf` 첫 바퀴 2초 + 10초 자동 회전 |
+| 기계마다 다름 | 단계·블록 시각, 로딩 CPU 시간(메인 파싱·디코딩, 조각 파싱·준비), 조각 준비 위치(워커/메인), 메인 스레드 긴 작업(50 ms 초과) | `performance.mark`, Long Tasks |
+| 기계마다 다름 | JS 힙 (ready, 회전 뒤) | `performance.memory` (Chrome) |
+
+**측정 조건**
+
+- Chrome을 임시 프로필로 띄워 CDP로 연다(`scripts/measure.mjs`). 창 1440×813, DPR 2, 전체 레이어. 측정 창은 주 화면에 띄운다. 숨겨진 창은 rAF가 묶여 수치가 틀린다.
+- **회전**: vsync 켬(실사용, 회전 하한 판정)과 vsync·프레임 제한 해제(`--disable-gpu-vsync --disable-frame-rate-limit`, 기법 비교). 시점은 첫 화면(`#perf`)과 목표점에서 2 km(`#perf:near`) 두 가지다.
+- **로딩**: `file://`(받는 시간이 없는 순수 처리)과 Pages 주소 + DevTools «Fast 4G»(받기 1,012,500 B/s, 지연 165 ms). 같은 조건을 로컬 gzip 서버에 걸어 잴 수도 있다. 스로틀 없는 측정은 비교에 쓰지 않고, «Slow 4G»는 재지 않는다.
+- 측정 목록(`docs/perf/runs-*.json`)의 실행마다 3회 재고 중앙값 줄을 더한다. 결과는 JSON 한 줄씩 `docs/perf/results.jsonl`에 쌓이고, 기기·Chrome 버전·WebGL 렌더러·조건·빌드 커밋을 함께 남긴다. 커밋하지 않은 변경으로 만든 빌드는 재지 않는다.
+- **기준 기기**: Apple M3 Pro, Chrome 158, 내장 디스플레이 120 Hz.
+- 측정 도구도 npm 의존성이 없다. 측정은 Chrome 창을 여러 번 띄우므로 사람의 승인을 받고 돈다.
+
+## 기법과 토글
+
+기법은 등록 표 `src/techniques/registry.js` 하나로 선언한다. 패널, URL 플래그, 측정 기록이 모두 이 표를 읽는다.
+
+| id | 기법 | 끄고 켜는 방법 | 기본값 | 보려는 것 |
+|---|---|---|---|---|
+| `naive` | 건물마다 `Mesh` 하나 (출발점) | `?naive` (공개 패널에는 없음) | — | 약 21만 draw call에서 무엇이 먼저 무너지는가 |
+| `merge` | 전체 병합 지오메트리 (V1 방식) | 패널 → 새로고침 `?merge` | — | 출발점 대비 효과 |
+| `chunk` | 1 km 조각별 병합 + 시야 밖 조각 컬링 | 패널 → 새로고침 | 켬 | 회전·확대 시 그리는 양 감소 |
+| `lod` | 먼 조각을 bbox 상자(`box`) 또는 지붕면(`roof`)으로 | 패널 (거리 500~8000 m) | 3000 m, `box` | 먼 거리 삼각형 감소 |
+| `worker` | 워커 준비 vs 메인 스레드 준비 | 패널 → 새로고침 `?worker=off` | 켬 | 로딩 중 메인 스레드 긴 작업 |
+| `stream` | 와이어 → 면 단계 업로드 vs 한꺼번에 | 패널 → 새로고침 `?stream=off` | 켬 | 첫 화면까지 시간, 끊김 |
+| `codec` | 압축 코덱 vs JSON 그대로 | 빌드 변형 `variants/incheon-map-codec-json.html` (패널 링크) | 코덱 | 용량, 파싱·디코딩 시간 |
+| `shadow` | 방향광 그림자 (4096²) | 패널 | 켬 | 프레임 시간 비용 |
+| `ao` | GTAO 후처리, 해상도 25~100 % | 패널 (`?ao=50`, `?ao=off`) | 100 % | 프레임 시간 비용 |
+| `dpr` | 픽셀 비율 1 / 1.5 / 2 | 패널 | 2 | 해상도 비용 |
+| `glass` | 패널 프로스티드 글래스 (`backdrop-filter`) | 패널 | 켬 | 캔버스 위 HTML 흐림의 매 프레임 비용 |
+
+- `naive`는 인천 규모에서 띄우는 동안 측정 기기 전체가 멈춰 시간을 재지 못했다. «측정 불가(기기 멈춤)»와 센 그리기 호출 214,594를 기록하고, 비교의 출발점은 `merge`다(2026-12-13 사용자 결정). 방문자 기기도 멈출 수 있어 공개 패널에서 뺐다.
+- 측정으로 고른 값: 조각 1 km, 단순화 `box`, 업로드 예산 프레임당 4 MiB, AO 100 %. 이유는 process-log «기본값 인터뷰», «업로드 예산 4 MiB 확정», «AO 기본값: 100 % 유지»에 있다.
+- 기법별 결과는 README 결과 표에 있다.
+
+## 화면과 패널
+
+- 모든 패널과 글자는 **HTML 요소로 캔버스 위에 떠 있다.** 제목은 클릭을 받지 않아(`pointer-events: none`) 그 위에서 끌어도 지도가 돈다. 링크와 컨트롤만 클릭을 받는다. 제목·레이어·기법 패널은 왼쪽 한 열에 있고, 화면 높이를 넘으면 기법 패널이 스크롤된다.
+- **프로스티드 글래스**: 레이어 패널, 기법 패널, 측정·정보 카드, 출처 패널, 원형 버튼에 `backdrop-filter: blur(18px) saturate(1.6)`, 흰색에서 모눈종이 색으로 가는 반투명 그라디언트, 안쪽 1 px 하이라이트, 부드러운 바깥 그림자, 둥근 모서리(14 px)를 쓴다. 슬라이더는 이름과 값이 막대 안에 들어 있고, 실제 `input[type=range]`가 막대를 덮어 키보드와 보조기술이 그대로 동작한다. `backdrop-filter`가 없으면 불투명 바탕을 쓴다.
+- **테마**: 색, 재질, 빛, 후처리, 글래스 값은 `src/theme.js`의 `THEME_A` 한 곳에 있다. 페이지 색은 빌드가 CSS 변수로 부트스트랩 앞에 넣어 단계 0부터 테마 색으로 그린다. 단계 로딩, 기법 토글, 측정 틀은 테마와 무관하다. 다른 완성 톤을 시험할 때는 테마를 하나 더하면 된다.
+- **완성 톤 A안** (V1 화이트톤 + 그림자·AO):
+
+  | 요소 | 색·표현 |
+  |---|---|
+  | 단계 0~4 바탕 | 모눈종이 `#f5f6f2`, 모눈선은 청회색 반투명 |
+  | 완성 바탕·지면 | 흰색 `#ffffff`. AOI 밖은 `#f1f2f4` |
+  | 구 경계 | `#4a4f57` 실선 |
+  | 수계·해안선 | 면 `#dbe6ef`, 선 `#c3d4e3` |
+  | 도로 | 등급별 `#c9ccd1`~`#9aa0a8`, 간선일수록 굵고 진하게 |
+  | 건물 | 면 `#f5f5f3`, 와이어 `#7b8594`. 그림자와 AO로 형태가 드러난다 |
+  | 소방서·안전센터 | `#d7261e` |
+  | 소화전·급수탑 | `#1f5fbf` |
+  | 어린이보호구역 | `#e89a00` 반투명 원 |
+  | 글자 | 본문 `#2b2f36`, 흐린 글자 `#52575f`. 글꼴은 Pretendard(jsdelivr) 또는 시스템 산세리프 |
+
+- 패널 글자는 지도에서 가장 어두운 면 색 위 글래스에서도 WCAG AA 4.5:1을 지킨다(테스트). 데이터 레이어 색은 흰 바탕에서 3:1 이상이다. 다크 모드는 만들지 않는다.
+- 레퍼런스(ttillberg/codevember-2026)의 색값, 글꼴 조합, 레이아웃은 옮기지 않는다.
+
+## 배포
+
+- 공개 주소는 **https://safecorners.github.io/incheonict/** 이다(저장소 `safecorners/incheonict`, `gh-pages` 브랜치). 최종 결과물은 `index.html`, 빌드 변형은 `variants/*.html`이다.
+- **로컬에서 빌드하고 `verify.mjs`를 통과한 결과물만 올린다.** 빌드에 저장소에 없는 원본 SHP(약 620 MB)가 필요해 CI에서 빌드할 수 없다. 커밋하지 않은 변경으로 만든 빌드는 올리지 않는다.
+- 공개된 HTML의 `<meta name="build">`에 소스 커밋, 지역, 변형이 있어 그 빌드의 소스를 찾아갈 수 있다.
+- GitHub 파일 한도(100 MiB)를 넘는 파일이 있으면 올리기 전에 멈춘다. JSON 변형은 97.77 MiB다.
+- **출처 표기** (화면 출처 패널):
+  - 건물: 국토교통부 GIS건물통합정보 (ⓒ 브이월드), 기준일 2026-12-06, 공공데이터포털 15029175(«이용허락범위 제한 없음»)
+  - 도로·경계·수계: © OpenStreetMap contributors, ODbL
+  - 시설: data.go.kr 데이터셋명과 기준일
+- 건물 데이터 공개 배포의 근거: 브이월드 약관 제19조는 다운로드 자료에 각 라이선스를 따르게 하고, 저작권정책상 국토교통부 저작물은 출처 표시 후 자유 이용이며, 공공데이터포털의 같은 데이터(15029175)는 «이용허락범위 제한 없음»이다(2026-12-12 결정). HTML에는 화면에 필요한 필드만 압축해 넣는다.
+
+## README
+
+저장소 루트 `README.md`에 다음이 있다.
+
+- 한 줄 소개와 Pages 링크, 쌓여 가는 화면
+- **How**: 기법마다 파일 경로와 무엇을 왜 그렇게 했는지
+- **결과 표**: `node scripts/perf-table.mjs`가 `results.jsonl`의 중앙값 줄에서 만든 출력 그대로. 기계와 무관한 지표와 기계마다 다른 지표를 나누고, 행마다 측정 줄을 적고, 측정 기기를 적는다. README가 출력과 같은지 테스트한다.
+- **Learned**, 플래그 목록, 다시 만드는 명령, 출처, 어느 모델과 사람이 무엇을 했는지
 
 ## Tech Stack
 
-- **수집·정제·빌드**: Node.js 26, **npm 의존성 없음** (내장 `fetch`, `node:fs`, `node:test`)
-- **앱**: three.js. 정확한 버전은 Plan 단계에서 고정하며, 릴리스된 지 2주 이상 지난 버전을 쓴다. `cdn.jsdelivr.net/npm/three@<ver>`에서 importmap(ESM)으로 불러오고, OrbitControls 같은 addons도 같은 버전을 쓴다.
-- 그 밖의 외부 리소스는 쓰지 않는다(예외: Pretendard 웹폰트를 jsdelivr에서 불러올 수 있다). 데이터, CSS, 아이콘은 모두 HTML에 인라인으로 넣는다. 라벨은 canvas 텍스처 또는 CSS2DRenderer로 그린다. 외부 지도 타일 URL은 아티팩트 CSP에서 차단되므로 쓰지 않는다. 위성사진도 미리 받아 data URI로 넣는다.
-- **배포**: Claude 아티팩트 (단일 HTML, 16 MiB 미만). 게시가 실패하거나 외부 공유가 막힐 때만 GitHub Pages로 대체한다.
+- **수집·정제·빌드·측정·배포**: Node.js 26, **npm 의존성 없음** (내장 `fetch`, `node:fs`, `node:test`, `node:zlib`, CDP는 내장 `WebSocket`)
+- **앱**: three.js **0.187.0**. `cdn.jsdelivr.net/npm/three@0.187.0`에서 importmap(ESM)으로 받는다. addons(OrbitControls, `Line2`·`LineSegments2`, `EffectComposer`, `GTAOPass`, `OutputPass`)도 같은 버전이다.
+- 그 밖의 외부 리소스는 Pretendard 웹폰트(jsdelivr)뿐이다. 데이터, CSS, 아이콘, 워커 코드는 모두 HTML 안에 있다. 외부 지도 타일은 쓰지 않는다.
+- 빌드는 직접 만든 번들러다. 로컬 모듈을 하나로 묶어 템플릿의 자리표시자(`@BOOT`, `@APP`, `@DATA`)에 넣는다. Vite·TypeScript로 옮기지 않는다.
+- **좌표·코덱**: WGS84 `[lon, lat]`, 지역 원점 기준 로컬 평면(m) 투영. 건물·도로는 로컬 0.1 m 양자화 + 차분 varint + 문자열 사전, 시설은 0.05 m 양자화 범용 점 코덱(`src/geo/codec.js`).
 
 ## Commands
 
 ```bash
-# 1. 수집 (data.go.kr) — 데이터셋 단위 또는 전체
-node scripts/collect-datago.mjs            # 전체
-node scripts/collect-datago.mjs hydrants   # 하나만
+# 수집
+node scripts/collect-datago.mjs [hydrants …]
+node scripts/collect-osm.mjs [--region namdong] [--only boundary] [--via-vpn]
+node scripts/collect-vworld.mjs [buildings] [satellite]
 
-# 2. 수집 (OSM Overpass)
-node scripts/collect-osm.mjs
+# 정제 → maps/processed/<지역>/
+node scripts/process.mjs [--region incheon|namdong] [osm hydrants schoolzones stations buildings]
+node scripts/compare-processed.mjs <기준 폴더> <비교 폴더>
 
-# 2b. 수집 (브이월드) — 위성 타일 다운로드 + 수동 SHP 존재 확인
-node scripts/collect-vworld.mjs
+# 빌드 · 검증 → dist/<지역>-map.html, dist/variants/
+node scripts/build.mjs [--region incheon|namdong] [--variant codec-json] [--chunk <m>]
+node scripts/verify.mjs [--region <지역> | <html>]
 
-# 3. 정제 → maps/processed/*.json
-node scripts/process.mjs
-
-# 4. 단일 HTML 빌드 → dist/namdong-map.html
-node scripts/build.mjs
-
-# 5. 테스트 / 결과물 검증
+# 테스트
 node --test tests/
-node scripts/verify.mjs dist/namdong-map.html
+
+# 미리보기 · 측정 · 결과 표
+node scripts/serve.mjs [포트] [--rate <KiB/s>]
+node scripts/measure.mjs --plan docs/perf/runs-phase4.json
+node scripts/measure.mjs [--url <file://… | https://…>] [--throttle none|fast4g] [--vsync on|off] [--repeat N] [--flags "a,b"]
+node scripts/perf-table.mjs [--check README.md]
+
+# 배포 — 빌드 → 검증 → gh-pages 커밋 → 푸시
+node scripts/deploy.mjs --region incheon --push
 ```
+
+모든 옵션은 [docs/scripts.md](docs/scripts.md)에 있다.
 
 ## Project Structure
 
 ```
-SPEC.md                    → 이 문서
+SPEC.md                     → 이 문서
+README.md                   → How / 결과 표 / Learned
+AGENTS.md                   → 작업 규칙 (주석 금지, 인증키, 언어)
+regions/                    → 지역 설정 (incheon, namdong)
 maps/
-  raw/datago/<id>/         → data.go.kr 원본 응답 (페이지별 JSON, 손대지 않음)
-  raw/manual/              → 사람이 직접 받은 파일 (현재는 브이월드 SHP만)
-  raw/osm/                 → Overpass 원본 응답
-  raw/manual/vworld-buildings/ → 사람이 받은 GIS건물통합정보 SHP 세트 (.shp .shx .dbf .prj)
-  raw/vworld/satellite/    → 위성 WMTS 타일 원본
-  processed/               → 정제 결과 (데이터 계약 참조)
-  manifest.json            → 소스별 수집 기록
-scripts/                   → 수집·정제·빌드·검증 스크립트 (.mjs)
+  raw/datago/<id>/          → data.go.kr 원본 응답 (페이지별)
+  raw/osm/                  → Overpass 원본 응답과 받은 경로 기록
+  raw/manual/vworld-buildings/ → 사람이 받은 SHP 세트 (gitignore)
+  processed/<지역>/         → 정제 결과 (데이터 계약)
+  manifest.json             → 소스별·지역별 수집·정제 기록
+scripts/                    → 수집·정제·빌드·검증·측정·배포 (.mjs)
+  process/                  → 소스별 정제
+  lib/                      → SHP/DBF 파서, 조각 나누기, CDP, 측정 목록, 출처 등
 src/
-  index.html               → 앱 템플릿 (데이터 자리표시자 포함)
-  app.js                   → three.js 앱 진입점
-  layers/                  → 레이어별 메시 생성 (roads, facilities, zones …)
-  geo/                     → 좌표 변환, 투영, point-in-polygon (스크립트와 앱이 공유)
-scripts/lib/shp.mjs        → 무의존성 SHP/DBF 파서
-tests/                     → node:test 단위·데이터 검증 테스트
-dist/namdong-map.html      → 최종 결과물
-docs/process-log.md        → 벤치마크용 과정 기록 (결정, 문제, 해결)
-```
-
-`maps/manifest.json`의 항목 예시는 다음과 같다. **URL에 인증키를 절대 기록하지 않는다.**
-
-```json
-{
-  "id": "hydrants",
-  "source": "data.go.kr 전국소방용수시설표준데이터",
-  "endpoint": "https://api.data.go.kr/openapi/tn_pubr_public_...",
-  "method": "openapi",
-  "fetchedAt": "2026-12-12T10:30:00+09:00",
-  "rawFiles": ["maps/raw/datago/hydrants/page-001.json"],
-  "counts": { "raw": 120345, "inWindow": 2140, "dropped": { "noCoord": 12, "outOfWindow": 118193 } }
-}
+  index.html                → 앱 템플릿 (자리표시자 포함)
+  app.js, perf.js, theme.js → 앱 진입점, 측정 틀, 테마
+  loader/                   → 부트스트랩, 블록 도착 신호, 업로드 큐
+  data/                     → 블록 디코딩, 건물 조각 준비
+  workers/                  → 조각 준비 워커
+  layers/                   → 레이어별 메시와 와이어 단계
+  render/                   → 그림자, AO, 셰이더 미리 컴파일
+  techniques/               → 기법 등록 표, URL 플래그, 기법별 구현
+  ui/                       → 패널, 기법 패널, 카드, 출처
+  geo/                      → 좌표 변환, 투영, AOI, 코덱 (스크립트와 앱이 공유)
+tests/                      → node:test 단위·데이터·결과물 테스트
+docs/
+  process-log.md            → 과정 기록 (결정, 문제, 해결, 측정 해석, 대조표)
+  scripts.md                → 명령과 옵션
+  perf/runs-*.json          → 측정 목록
+  perf/results.jsonl        → 측정 결과 (한 줄에 측정 한 번)
+  perf/screens/             → 단계 스크린샷
+dist/                       → 빌드 결과물 (gitignore)
+tasks/                      → V2 계획·작업 목록, tasks/v1/ V1 계획
 ```
 
 ## Code Style
 
-ES 모듈과 순수 함수를 쓴다. 단위는 변수 이름에 붙인다(`_m`, `_s`, `_kmh`). 좌표 순서는 항상 `[lon, lat]`이다.
-
-```js
-// src/geo/project.js — 남동구 중심 기준 로컬 평면(m) 투영. 스크립트와 앱이 공유한다.
-export const ORIGIN = { lon: 126.7317, lat: 37.4470 };
-const R = 6378137;
-
-export function toLocal([lon, lat], o = ORIGIN) {
-  const x_m = (lon - o.lon) * (Math.PI / 180) * R * Math.cos(o.lat * Math.PI / 180);
-  const z_m = -(lat - o.lat) * (Math.PI / 180) * R; // three.js: 북쪽 = -z
-  return [x_m, z_m];
-}
-```
-
-- 파일·함수 이름은 kebab-case 파일과 camelCase 함수로 짓는다.
+- ES 모듈과 순수 함수를 쓴다. 단위는 변수 이름에 붙인다(`_m`, `_ms`, `_bytes`). 좌표 순서는 항상 `[lon, lat]`이다. 파일은 kebab-case, 함수는 camelCase다.
+- **코드에 주석을 쓰지 않는다**(`src/`, `scripts/`, `tests/`, AGENTS.md). 무엇을 하는지는 이름으로, 기대 동작과 경계 조건은 테스트로, 왜 그렇게 했는지는 process-log와 커밋 메시지로 옮긴다. 테스트가 이 규칙을 강제한다.
 - 스크립트는 실패하면 0이 아닌 종료 코드와 원인 한 줄을 출력한다.
-- 렌더링 원칙
-  - 같은 종류의 시설은 `InstancedMesh` 하나로 그린다.
-  - 도로는 등급별로 병합한 `LineSegments`(또는 폭이 있는 리본 메시)로 그린다.
-  - 레이어 하나의 draw call은 1~3회로 제한한다.
-  - 선택(피킹)은 Raycaster와 instanceId를 쓴다.
-  - 건물은 `ExtrudeGeometry`를 건물마다 따로 두지 않고, 전체를 병합한 `BufferGeometry` 1~2개로 만든다. 피킹은 삼각형 인덱스에서 건물 id를 찾는 대응 표로 한다.
+- 기법은 등록 표 하나로 선언한다. 기법마다 패널과 측정에 따로 손대지 않는다.
+
+  ```js
+  export const TECHNIQUES = [
+    { id: 'worker', label: '워커에서 조각 준비', apply: 'reload', default: true },
+    { id: 'lod', label: '먼 조각 단순화', apply: 'runtime', range: [500, 8000], step: 100, unit: 'm', default: 3000 },
+    { id: 'codec', label: '압축 코덱', apply: 'build', default: true, variant: 'codec-json' },
+  ];
+  ```
+
+- **렌더링 원칙**
+  - 같은 종류의 시설은 `InstancedMesh` 하나로 그린다. 도로는 등급별로 병합한 선으로 그린다.
+  - 건물은 조각마다 병합한 `BufferGeometry`로 그린다. 조각 상자는 빌드 때 계산해 컬링에 쓴다. 피킹은 광선이 지나는 조각의 삼각형 → 건물 대응 표로 한다.
+  - 정점이 65,536개 미만인 지오메트리는 16비트 인덱스를 쓴다.
+- 측정 수치는 반올림하지 않은 원값으로 저장한다. 표에 옮길 때만 반올림한다.
 
 ## Testing Strategy
 
 | 수준 | 대상 | 도구 |
 |---|---|---|
-| 단위 | 좌표 변환(UTM-K, EPSG:5186 ↔ WGS84, 알려진 기준점 오차 1 m 미만), 로컬 투영, point-in-polygon, 센터 이름 정규화·매칭, SHP/DBF 파서(작은 고정 픽스처), CP949 디코딩, 좌표 양자화 왕복 오차 0.05 m 이하 | `node --test` |
-| 데이터 검증 | 데이터 계약 필드 존재, 소스별 0건 아님, 모든 좌표가 데이터 창 안, `roads`의 모든 노드 id가 `nodes`에 존재, 건물 `height_m` > 0, 위성 타일이 집중구역을 빈틈없이 덮음, manifest와 건수 일치 | `node --test tests/data.test.mjs` |
-| 결과물 검증 | 파일 크기 16 MiB 미만(레이어별 바이트 내역 출력), 외부 호스트는 jsdelivr만(three.js, 웹폰트), 두 인증키 문자열 모두 미포함, 외부 `fetch(` 없음 | `scripts/verify.mjs` |
-| 브라우저 스모크 | `file://`로 열었을 때 콘솔 에러 0건. 레이어 토글, 시설 클릭 정보 카드, 회전·확대 동작 확인. 스크린샷 기록 | in-app 브라우저 |
-| 게시 확인 | 아티팩트로 게시한 뒤 같은 스모크 시나리오 반복 | claude-artifacts |
+| 단위 | 좌표 변환(EPSG:5186 ↔ WGS84, 기준점 오차 1 m 미만), 투영, AOI 판정, point-in-polygon, SHP/DBF 파서, CP949, 코덱 왕복 오차, 센터 이름 정규화, 조각 나누기, 워커 결과 = 메인 스레드 결과, 블록 순서가 섞여도 같은 결과, 업로드 큐, 와이어 수명, LOD 판정, 그림자 맞춤, AO 버퍼 비율, 등록 표 ↔ URL 플래그, 측정 통계, 결과 표 | `node --test` |
+| 데이터 검증 | 정제 결과가 계약을 따르고 모든 좌표가 범위 안, 소스별 0건 아님, 영종구 주소 0건, manifest와 건수 일치, `--region namdong` 재생성 = V1 | `node --test`, `compare-processed.mjs` |
+| 결과물 검증 | 외부 호스트는 jsdelivr뿐, 인증키 문자열 없음, 외부 `fetch(` 없음, 깨진 글자, 데이터 블록이 가벼운 순서로 배치, 도착 신호, 레이어별 바이트 (크기는 상한 없이 출력) | `scripts/verify.mjs`, `tests/build.test.mjs` |
+| 규칙 | 코드 주석 없음, 테마 밖 색 리터럴 없음, 글자 대비 WCAG AA | `tests/no-comments.test.mjs`, `tests/theme.test.mjs` |
+| 브라우저 스모크 | `file://`와 Pages 양쪽에서 콘솔 에러 0건, 단계 0→5 순서, 기법 토글이 `renderer.info`를 바꿈, 글래스 패널, 출처 표시 | 측정 스크립트 + 화면에 띄운 브라우저 |
+| 성능 측정 | 기법별 전후 (측정 틀) | `scripts/measure.mjs` |
 
 ## Boundaries
 
 - **Always**
   - 인증키는 `process.env.DATA_GO_KR_SERVICE_KEY`, `process.env.VWORLD_API_KEY`에서만 읽는다.
-  - 원본은 `maps/raw/`에 그대로 보존한다. 가공은 `processed/`에서만 한다.
-  - 모든 수집은 `manifest.json`에 기록한다.
-  - 버린 레코드는 사유별 건수를 남긴다.
+  - 원본은 `maps/raw/`에 그대로 보존하고, 가공은 `processed/`에서만 한다. 모든 수집은 manifest에 기록하고, 버린 레코드는 사유별 건수를 남긴다.
+  - 기법을 넣거나 바꿀 때마다 같은 측정 틀로 전후를 재고, 측정 기기와 조건을 함께 기록한다. 성능 결과는 `results.jsonl`에 쌓고 README 표는 거기서 만든다.
   - 주요 결정과 문제는 `docs/process-log.md`에 기록한다.
 - **Ask first**
-  - npm 의존성을 추가할 때
-  - 이 문서의 데이터 소스 표에 없는 데이터를 쓸 때
-  - 공간 범위나 데이터 계약을 바꿀 때
-  - GitHub Pages처럼 공개 배포할 때
-  - git 저장소를 초기화할 때
+  - 측정 배치를 돌릴 때(Chrome 창을 여러 번 띄운다)
+  - GitHub Pages에 배포하거나 공개 저장소에 푸시할 때
+  - 범위(AOI)나 데이터 계약을 바꿀 때, 데이터 소스 표에 없는 데이터를 쓸 때
+  - three.js 버전을 바꿀 때, npm 의존성을 추가할 때
 - **Never**
-  - 인증키를 파일, 로그, HTML, manifest, process-log에 쓰지 않는다.
-  - 수집에 실패한 데이터를 지어내거나 임의 값으로 채우지 않는다. 실패는 실패로 보고한다.
-  - data.go.kr이나 브이월드 웹페이지를 스크래핑해 파일을 자동으로 받지 않는다. 로그인이 필요한 파일과 파일데이터는 사람이 받는다.
-  - 브이월드 약관이 허용하지 않는 방식으로 위성사진을 저장하거나 게시하지 않는다.
-  - 지도 타일 이미지 같은 차단 리소스에 의존하지 않는다.
-  - 시뮬레이션 기능(화재 발생, 경로 탐색, 차량 이동)을 V1에 넣지 않는다.
+  - 인증키를 파일, 로그, HTML, manifest, process-log, 커밋에 쓰지 않는다.
+  - 수집에 실패한 데이터, 진행률, 측정 수치를 지어내거나 흉내 내지 않는다. 수치 없이 «빨라졌다»고 쓰지 않는다.
+  - data.go.kr이나 브이월드 웹페이지를 스크래핑하지 않는다. 브이월드 약관이 허용하지 않는 방식으로 위성사진을 저장하거나 게시하지 않는다.
+  - 숨겨진 in-app 브라우저 패널에서 잰 수치를 성능 결과로 쓰지 않는다. `naive`처럼 무거운 모드를 앱 안 브라우저에 띄우지 않는다.
+  - 레퍼런스(ttillberg/codevember-2026)의 코드, 색값, 에셋을 복사하지 않는다.
 
-## Success Criteria
+## Success Criteria (V2)
 
-1. `maps/raw/`에 7개 소스(data.go.kr 4, OSM, 브이월드 2)의 원본이 모두 있고(위성사진은 약관상 제외된 경우 그 근거 기록으로 대신한다), `manifest.json`에 소스별 건수, 수집 시각, 수집 방식이 기록되어 있다.
-2. `maps/processed/`가 데이터 계약을 따르고, 모든 좌표는 WGS84이며 데이터 창 안에 있다. 소스별 건수는 0보다 크다.
-3. `node --test tests/`가 전부 통과한다.
-4. `dist/namdong-map.html` 하나만 더블클릭해서(`file://`) 열리고, 콘솔 에러가 0건이다.
-5. 파일 크기가 16 MiB 미만이고, 외부 요청은 three.js CDN뿐이다.
-6. 첫 화면에 남동구 경계, 도로망, 수계, 3D 건물, 시설·구역 레이어가 모두 보인다. 집중구역에는 위성사진 위에 건물이 정합된다(도로·건물과 사진의 어긋남이 눈으로 보기에 수 m 이내). 화면에 표시된 레이어별 개수는 `processed/`의 건수와 일치한다.
-7. 레이어 토글 6종(도로, 소화전·급수탑, 소방서·안전센터, 어린이보호구역, 건물, 위성사진)이 각각 동작한다. 시설이나 건물을 클릭하면 데이터 계약 필드가 담긴 정보 카드가 뜬다.
-8. M 시리즈 맥북 Chrome에서 건물과 위성사진을 포함한 전체 레이어를 켜고 회전할 때 평균 50 fps 이상이다.
-9. Claude 아티팩트로 게시되고, 게시된 페이지에서 4번과 7번 시나리오가 동작한다.
-10. `docs/process-log.md`에 수집부터 게시까지 단계별 결정, 문제, 해결이 기록되어 있다.
+판정과 근거는 process-log «SPEC 성공 기준 대조표 (V2)»에 있다.
 
-## Out of Scope (Deferred)
+| # | 기준 | 결과 |
+|---|---|---|
+| 1 | `maps/processed/incheon/`이 데이터 계약을 따르고, 모든 좌표가 AOI 안이며, 소스별 건수가 0보다 크다. 영종구 건물 0건. manifest에 지역별 건수 | 충족 |
+| 2 | `node --test tests/`가 전부 통과한다(V1 테스트 포함). `--region namdong` 재생성 결과는 V1과 같다 | 충족 (789개) |
+| 3 | `dist/incheon-map.html`을 `file://`로 열면 콘솔 에러 0건. 외부 요청은 jsdelivr `/npm/`뿐 | 충족 |
+| 4 | 로딩이 단계 0→5 순서로 쌓이고, 같은 측정 안에서 `stage-1`이 마지막 데이터 블록 도착보다 앞선다 | 충족 (Pages + Fast 4G: 1.88 s 대 8.64 s) |
+| 5 | 기법 11개가 모두 토글로 동작하고, 각 기법의 전후 결과(기계와 무관·기계마다 다른 지표, 기기, 조건)가 `results.jsonl`에 있다 | 충족 (`naive`는 측정 불가 기록을 완료로 인정) |
+| 6 | 출발점(`naive`)과 최종 기본 설정의 비교가 README 결과 표에 있다. 끝나지 못했다면 그 사실과 그때까지의 수치 | 충족 |
+| 7 | 최종 기본 설정(A안, 전체 레이어, DPR 2)을 기준 기기 주 화면(120 Hz)에서 vsync를 켜고 회전할 때 평균 50 fps 이상, p95 33 ms 이하. 로딩 중에는 하한이 없다. 못 넘으면 기본값을 끄거나 낮추고 그 결정과 수치를 기록한다 | **미달** — 첫 화면 42.7 fps, 가까이 37.2 fps. AO를 끄지 않고 100 %로 두기로 결정하고 기록했다. 사람 검토에서 미달을 받아들이고 V2를 마쳤다 |
+| 8 | 모든 패널이 프로스티드 글래스이고, `glass` 켬·끔 비용이 측정되어 있다 | 충족 |
+| 9 | Pages 주소에서 3·4번 시나리오가 동작하고, 화면에 출처 표기가 보인다 | 충족 |
+| 10 | `README.md`에 How, 결과 표, Learned, 플래그 목록, 재생성 명령, 모델 표기가 있다 | 충족 |
+| 11 | `docs/process-log.md`에 결정, 문제, 해결이 이어서 기록되어 있다 | 충족 |
 
-- **화재 출동 시뮬레이션 전체**는 V2 delta spec으로 미룬다. 여기에는 화재 발생, 출동 편성, 도로 경로 탐색, 차량 이동, 구역별 속도 규칙, 용수시설 연결이 포함된다.
-- **불법주정차 단속 데이터(`parkingfines`, odcloud `15155782/v1`)**는 V2 시뮬레이터 단계에서 쓴다. 활용신청은 승인되어 있다. 2026-12-12 API 점검 결과를 V2 스펙의 출발점으로 남긴다.
-  - 57,662건이다. 위치는 좌표 없이 `간석동 50-1` 같은 지번 주소로만 온다. 고유 주소는 5,238개이고, 도로명 형식은 0.1% 미만이다.
-  - 따라서 OSM 도로명 매칭은 쓸 수 없다. 검토한 대안은 건물 SHP 지번(PNU) 매칭 후 남은 주소만 브이월드 지오코더로 찾는 방식(추천), 그리고 법정동별 집계다.
-- **V3: 원천 데이터 부족으로 뺀 정보 보충**. 2026-12-12 점검 결과를 V3 스펙의 출발점으로 남긴다.
-  - **주정차금지구역(`noparking`)**: 인천 728건, 남동구 12건이다. 좌표가 없고 도로명·구간 문자열만 있다. `signguNm`으로 거를 수 있고, 남동구 `signguCode`는 표준 `28200`이 아니라 `35120`이다. 검토한 방안은 OSM 도로명 매칭과 브이월드 지오코더다.
-  - **남동소방서 산하 센터 차량 정보**: `centers`(15159534)에 간석·만수·구월·담방 센터가 없다. 다른 공식 출처를 찾아 보충해야 한다.
-- 연소·확산 물리 (바람, 건물 재질, 연기)는 필요한 데이터가 없어서 제외한다.
-- 경기도(시흥시) 건물 데이터: 경기도 SHP가 매우 커서 제외한다.
-- 집중구역 밖 위성사진: 용량 때문에 제외한다.
-- 건물 외벽 텍스처, 지붕 모양: 외곽선을 높이만큼 돌출시킨 단순 형태로 충분하다.
-- 지형 고도(DEM): 지면은 평면으로 둔다.
-- 남동구 외 지역 (인천 전체, 강화·옹진).
-- 서버·백엔드, 데이터 자동 갱신.
-- GitHub Pages 배포는 아티팩트 게시가 실패할 때만 진행한다.
+## Out of Scope
 
-## Open Questions
+- 화재 출동 시뮬레이션 전체(화재 발생, 출동 편성, 경로 탐색, 차량 이동)와 도달권·사각지대 같은 분석 레이어
+- 불법주정차 데이터(`parkingfines`), 주정차금지구역, 남동소방서 산하 센터 차량 정보 보충 (점검 결과는 부록 D)
+- 강화군·옹진군·영종구와 그 밖의 섬, 이웃 시(경기도) 건물
+- 별도 파일로 된 타일을 필요할 때 받는 스트리밍: 파일 하나라는 성격과 맞지 않는다.
+- Vite·TypeScript로 옮기기, 모바일 성능 목표, 굴절이 있는 리퀴드 글래스
+- 완성 톤 B안(야경)·C안(사실적): 시험한다면 테마를 더하는 별도 스펙으로 한다(부록 C).
+- 위성사진(약관), 지형 고도(DEM), 건물 외벽 텍스처·지붕 모양
+- 서버·백엔드, 데이터 자동 갱신, Claude 아티팩트 게시
 
-1. ~~주정차금지구역 좌표~~ → 점검 결과 좌표가 없음이 확인되었다. V3로 옮긴다 (4번 참고).
-2. ~~브이월드 SHP 파일 구성~~ → 해결 (2026-12-12): 인천 전체가 파일 하나(`AL_D010_28_20261209`)로 제공된다.
-3. ~~불법주정차 단속 데이터의 V1 역할~~ → 해결 (2026-12-12): V1에서 쓰지 않고 V2로 옮긴다.
-4. ~~주정차금지구역 그리기~~ → 해결 (2026-12-12): V1에서 빼고 V3로 옮긴다.
-5. ~~남동소방서 산하 센터 차량 정보~~ → 해결 (2026-12-12): V1은 위치만 표시하고 차량 정보 보충은 V3로 옮긴다.
-6. ~~Overpass 미러가 모두 실패할 때~~ → 해결 (2026-12-12): 수집기가 멈추고 안내하면 사용자가 VPN을 켠 뒤 재실행한다.
+---
+
+## 부록 A. 결정 기록
+
+V2 스펙 검토(2026-12-12)와 진행 중에 사람이 정한 것이다. 자세한 경위는 process-log에 있다.
+
+1. **영종구**: 범위에서 뺀다.
+2. **건물 데이터 공개 배포**: 출처를 표기하고 공개 배포한다(근거는 «배포» 절). 첫 공개는 실행 직전에 한 번 더 확인했다.
+3. **완성 톤**: A안(V1 화이트톤 + 그림자·AO).
+4. **회전 하한**: 완성 후 회전에만 둔다. 평균 50 fps 이상, p95 33 ms 이하. 로딩 중에는 측정만 한다.
+5. **로딩 측정 조건**: `file://`와 Pages + «Fast 4G» 두 가지로 고정한다.
+6. **영종 0건의 해석**: «영종구 주소 0건 + 모든 꼭짓점이 AOI 안» (Checkpoint 2, 2026-12-13).
+7. **구현과 측정을 나눈다**: 구현을 먼저 끝내고 측정은 승인 뒤 한꺼번에 돈다(2026-12-13).
+8. **naive**: 시간 측정을 포기하고 «측정 불가(기기 멈춤)»와 센 그리기 호출로 기록, 공개 패널에서 뺀다, 이 기록을 완료로 인정한다(2026-12-13).
+9. **기본값**: 조각 1 km(슬라이더 없음), 단순화 `box`, 업로드 예산 4 MiB, AO는 해상도 슬라이더를 두고 기본 100 %(하한을 넘는 해상도가 없어도 끄지 않는다) (2026-12-13~14).
+10. **V2 종료**: 회전 하한 미달을 받아들이고 V2를 마친다(2026-12-14 사람 검토).
+
+## 부록 B. 규모 실측 (2026-12-12, 건물 SHP `AL_D010_28_20261209`)
+
+2026년 7월 행정구역 개편이 반영되어 있다. 원본에는 제물포구, 영종구, 서해구, 검단구가 있고 중구·서구는 없다.
+
+| 시군구 코드 | 이름 | 건물 수 | 외곽선 꼭짓점 |
+|---|---|---|---|
+| 28125 | 제물포구 | 25,127 | 181,712 |
+| 28140 | (주소 비어 있음) | 1,194 | 8,582 |
+| 28155 | 영종구 (제외, 제물포구 주소 중복 포함) | 28,865 | 216,413 |
+| 28177 | 미추홀구 | 38,543 | 258,741 |
+| 28185 | 연수구 | 18,136 | 162,917 |
+| 28200 | 남동구 | 27,189 | 280,157 |
+| 28237 | 부평구 | 33,021 | 258,106 |
+| 28245 | 계양구 | 16,724 | 136,713 |
+| 28275 | 서해구 | 31,342 | 239,074 |
+| 28290 | 검단구 | 26,315 | 175,462 |
+| 28710 | 강화군 (제외) | 46,814 | 293,515 |
+| 28720 | 옹진군 (제외) | 16,944 | 108,554 |
+
+- 시군구 코드로 센 인천 내륙은 217,591동이었다. 좌표로 거르고 중복·찌꺼기를 뺀 실제 결과는 214,581동이다.
+- 실측 결과: 건물 블록 11.46 MiB(397조각), HTML 14.22 MiB(gzip 6.83 MiB), 완성 장면 삼각형 842만, 그리기 호출 1,219(그림자·AO 패스 포함).
+- V1의 병합 방식은 인천 규모에서도 vsync를 풀면 4.88 ms/프레임으로 120 Hz 상한(8.3 ms) 안이었다. 그래서 기법 비교는 vsync를 푼 프레임 시간과 로딩·메모리를 같은 무게로 쟀다.
+
+## 부록 C. 완성 톤 세 안
+
+| 안 | 완성 모습 | 성능 탐험에 주는 의미 | 상태 |
+|---|---|---|---|
+| **A. V1 화이트톤 + 빛** | 흰 종이 건물 모형. 그림자와 AO로 형태가 드러난다. 모눈종이와 같은 «종이» 세계라 전환이 자연스럽다 | 그림자·AO 비용이 핵심 측정 대상 | **채택, 구현** |
+| B. 어두운 야경 톤 | 짙은 남색 바탕에 윤곽과 도로가 빛나고 시설이 점등된 것처럼 보인다 | 발광(bloom) 후처리 비용이 더해진다 | 후보 |
+| C. 사실적 톤 | 색과 재질이 있는 도시 | 위성사진·외벽 텍스처가 없어 표현이 제한된다 | 후보 |
+
+## 부록 D. V1 기록 (남동구, 2026-12-12)
+
+- **범위**: OSM 남동구 경계 + 2 km 데이터 창(버퍼는 구 밖 센터를 출동 후보로 쓰려던 것). 건물 106,535동(인천 SHP만, 시흥시 구역은 비어 있음).
+- **결과물**: `dist/namdong-map.html` 8.27 MiB(그때 기준). 건물 병합 지오메트리 1개, 장면 draw call 14회, 삼각형 2,827,586개. 모든 데이터를 파싱한 **뒤에** 한 번에 장면을 만들어 로딩 중에는 빈 화면이었다. Claude 아티팩트(비공개, CSP, 16 MiB 상한)로 게시했다.
+- **성능**: M3 Pro, DPR 2, 외부 모니터 60 Hz에서 60.0 fps, vsync를 풀면 2.4 ms/프레임.
+- **용량 예산**(V1): 16 MiB 미만이 상한이었고, 넘치면 인코딩 압축 → 20 m² 미만 부속 건물 제외 → 데이터 창 축소 순서로 줄이기로 했다. 1단계(인코딩 압축)만으로 들어갔다. V2에서는 상한이 없어지고 용량은 측정 대상이 됐다.
+- **위성사진**: 집중구역(간석오거리역 주변 2 km × 1.5 km)에 깔 계획이었으나 브이월드 이용약관 제19조 때문에 뺐다. 레이어 토글은 5종이 됐다.
+- **성공 기준 10개**: 모두 충족했다(대조표: process-log «SPEC 성공 기준 대조표 (V1, 2026-12-12)»). V1 테스트 228개는 V2에서도 계속 통과한다.
+- **하지 않기로 한 계획의 점검 결과** (2026-12-12):
+  - **불법주정차 단속**(`parkingfines`, odcloud `15155782/v1`): 57,662건. 좌표 없이 `간석동 50-1` 같은 지번 주소로만 온다(고유 주소 5,238개). OSM 도로명 매칭은 쓸 수 없고, 건물 SHP 지번(PNU) 매칭 후 남은 주소만 브이월드 지오코더로 찾는 방식이 후보였다.
+  - **주정차금지구역**(`noparking`): 인천 728건, 남동구 12건. 좌표가 없고 도로명·구간 문자열만 있다. 남동구 `signguCode`는 표준 `28200`이 아니라 `35120`이다.
+  - **남동소방서 산하 센터 차량 정보**: `centers`(15159534)에 간석·만수·구월·담방 센터가 없다. 다른 공식 출처가 필요하다.
