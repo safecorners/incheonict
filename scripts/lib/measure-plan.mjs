@@ -9,18 +9,22 @@ import { parseFlags } from '../../src/techniques/flags.js';
 export const PLAN_RUN_DEFAULTS = { build: 'main', load: 'file', throttle: 'none', vsync: 'on', view: 'fit', flags: '', repeat: 1, screens: false, timeout_s: 180 };
 const DESCRIPTIVE_KEYS = ['name', 'for', 'note'];
 const RUN_KEYS = new Set([...DESCRIPTIVE_KEYS, ...Object.keys(PLAN_RUN_DEFAULTS)]);
-const CHOICES = { load: ['file', 'network'], throttle: ['none', 'fast4g'], vsync: ['on', 'off'], view: ['fit', 'near'] };
+const CHOICES = { load: ['file', 'network', 'pages'], throttle: ['none', 'fast4g'], vsync: ['on', 'off'], view: ['fit', 'near'] };
 
 const flagList = (flags) => flags.split(',').map((s) => s.trim()).filter(Boolean);
 
 export const isNaiveRun = (run) => parseFlags(`?${flagList(run.flags).join('&')}`, TECHNIQUES).state.mesh === 'naive';
 
-function checkRun(run, builds) {
+const isHttpUrl = (url) => typeof url === 'string' && /^https?:\/\//.test(url);
+const fetchesOverNetwork = (run) => run.load === 'network' || run.load === 'pages';
+
+function checkRun(run, builds, pages) {
   const fail = (why) => { throw new Error(`${run.name}: ${why}`); };
   for (const key of Object.keys(run)) if (!RUN_KEYS.has(key)) fail(`모르는 키 ${key}`);
-  if (!builds.has(run.build)) fail(`빌드 ${run.build}이 목록의 builds에 없습니다`);
+  if (run.load === 'pages' && !isHttpUrl(pages)) fail(`load: pages 실행에는 목록의 pages에 http(s) 주소가 있어야 합니다: ${pages}`);
+  if (run.load !== 'pages' && !builds.has(run.build)) fail(`빌드 ${run.build}이 목록의 builds에 없습니다`);
   for (const [key, allowed] of Object.entries(CHOICES)) if (!allowed.includes(run[key])) fail(`${key}는 ${allowed.join(' | ')} 중 하나입니다: ${run[key]}`);
-  if (run.throttle !== 'none' && run.load !== 'network') fail('스로틀은 load: network 실행에만 걸립니다');
+  if (run.throttle !== 'none' && !fetchesOverNetwork(run)) fail('스로틀은 load: network·pages 실행에만 걸립니다');
   if (!Number.isInteger(run.repeat) || run.repeat < 1) fail(`repeat은 1 이상의 정수입니다: ${run.repeat}`);
   if (!(typeof run.timeout_s === 'number' && run.timeout_s > 0)) fail(`timeout_s는 양수(초)입니다: ${run.timeout_s}`);
   if (typeof run.screens !== 'boolean') fail(`screens는 true 또는 false입니다: ${run.screens}`);
@@ -38,15 +42,19 @@ export function planRuns(plan) {
     if (seen.has(given.name)) throw new Error(`실행 이름이 겹칩니다: ${given.name}`);
     seen.add(given.name);
     const run = { ...PLAN_RUN_DEFAULTS, ...plan.defaults, ...given };
-    checkRun(run, buildNames);
+    checkRun(run, buildNames, plan.pages);
     return run;
   });
-  return { region: plan.region, builds, runs: [...runs.filter((r) => !isNaiveRun(r)), ...runs.filter(isNaiveRun)] };
+  return { region: plan.region, pages: plan.pages ?? null, builds, runs: [...runs.filter((r) => !isNaiveRun(r)), ...runs.filter(isNaiveRun)] };
 }
 
 export const measureBuildFile = (measureDir, build) => join(measureDir, `${build}.html`);
 
-export function runUrl(run, { measureDir, origin }) {
+export function runUrl(run, { measureDir, origin, pages = null }) {
+  if (run.load === 'pages') {
+    if (!pages) throw new Error(`${run.name ?? run.build}: pages 실행에는 배포 주소(pages)가 필요합니다`);
+    return pages;
+  }
   if (run.load === 'file') return pathToFileURL(measureBuildFile(measureDir, run.build)).href;
   if (!origin) throw new Error(`${run.name ?? run.build}: network 실행에는 로컬 서버 주소가 필요합니다`);
   return `${origin}/${run.build}.html`;

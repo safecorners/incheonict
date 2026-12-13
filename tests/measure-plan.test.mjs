@@ -86,6 +86,32 @@ describe('runUrl (실행할 주소)', () => {
   });
 });
 
+describe('Pages 실행 (load: pages, 배포된 주소를 잰다)', () => {
+  const PAGES = 'https://safecorners.github.io/incheonict/';
+  const pagesPlan = (over = {}) => ({ region: 'incheon', pages: PAGES, builds: {}, runs: [{ name: 'load-pages-4g', load: 'pages', throttle: 'fast4g' }], ...over });
+
+  test('목록의 pages 주소로 재고, 로컬 측정 빌드가 없어도 된다', () => {
+    const { runs, pages } = planRuns(pagesPlan());
+    assert.equal(pages, PAGES);
+    assert.deepEqual([runs[0].load, runs[0].throttle], ['pages', 'fast4g']);
+    assert.equal(runUrl(runs[0], { measureDir: '/d', origin: null, pages }), PAGES);
+  });
+
+  test('스크린샷 실행도 된다', () => {
+    const { runs } = planRuns(pagesPlan({ runs: [{ name: 'screens-pages-4g', load: 'pages', throttle: 'fast4g', screens: true }] }));
+    assert.equal(runs[0].screens, true);
+  });
+
+  test('목록에 pages 주소가 없거나 http(s)가 아니면 실패한다', () => {
+    assert.throws(() => planRuns(pagesPlan({ pages: undefined })), /pages/);
+    assert.throws(() => planRuns(pagesPlan({ pages: 'file:///d/index.html' })), /pages/);
+  });
+
+  test('pages 실행인데 주소를 넘기지 않으면 실패한다', () => {
+    assert.throws(() => runUrl({ build: 'main', load: 'pages' }, { measureDir: '/d', origin: null }), /pages/);
+  });
+});
+
 describe('expectedLines (results.jsonl에 늘어날 줄 수)', () => {
   test('실행마다 반복 수, 반복이 2 이상이면 중앙값 줄 하나 더', () => {
     assert.equal(expectedLines([{ repeat: 3 }, { repeat: 1 }, { repeat: 2 }]), 3 + 1 + 1 + 2 + 1);

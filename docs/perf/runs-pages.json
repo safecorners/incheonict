@@ -1,0 +1,11 @@
+{
+  "description": "Pages 주소 측정 목록. node scripts/measure.mjs --plan docs/perf/runs-pages.json 으로 돈다. 배포된 공개 주소를 DevTools Fast 4G 조건으로 연다(로컬 빌드 없음, 잰 빌드는 결과 줄의 build가 페이지에서 읽은 값이다). 채우는 항목: Task 12 «Pages에서 워커가 뜬다»(결과 줄 buildings.preparedIn), Checkpoint 3 «0→4단계가 실제 로딩으로 쌓인다(Pages + Fast 4G)», Task 17 «단계 0~5 스크린샷(Pages + Fast 4G)».",
+  "region": "incheon",
+  "pages": "https://safecorners.github.io/incheonict/",
+  "builds": {},
+  "defaults": { "repeat": 3 },
+  "runs": [
+    { "name": "load-pages-4g", "load": "pages", "throttle": "fast4g", "for": ["T12", "CP3"] },
+    { "name": "screens-pages-4g", "load": "pages", "throttle": "fast4g", "repeat": 1, "screens": true, "for": ["T17", "CP3"], "note": "단계 0~5와 ready 스크린샷. 시간 비교에는 쓰지 않는다" }
+  ]
+}

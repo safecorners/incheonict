@@ -109,6 +109,7 @@ export function resultLine({ perf, url, condition, build, flags, run, env, conso
     firstLap: perf.firstLap ?? null,
     loading: perf.loading,
     renderer: perf.renderer,
+    buildings: perf.buildings ?? null,
     gpuBytes: perf.gpuBytes,
     screens,
     consoleErrors,
@@ -262,7 +263,7 @@ async function runPlan(o) {
   const plan = planRuns(JSON.parse(await readFile(planFile, 'utf8')));
   const region = await loadRegion(plan.region ?? o.region);
   const runs = selectRuns(plan.runs, o.only);
-  const builds = plan.builds.filter((b) => runs.some((r) => r.build === b.name));
+  const builds = plan.builds.filter((b) => runs.some((r) => r.load !== 'pages' && r.build === b.name));
   printPlan(planFile, builds, runs);
   if (o.dryRun) return;
 
@@ -280,7 +281,7 @@ async function runPlan(o) {
   try {
     for (const run of runs) {
       console.log(`\n▶ ${run.name} (${run.build}, ${run.flags || '기본'})`);
-      const url = runUrl(run, { measureDir: MEASURE_DIR, origin: served?.origin ?? null });
+      const url = runUrl(run, { measureDir: MEASURE_DIR, origin: served?.origin ?? null, pages: plan.pages });
       const ro = {
         ...o, throttle: run.throttle, vsync: run.vsync, view: run.view, flags: run.flags, repeat: run.repeat, timeout_s: run.timeout_s,
         planRef: { file: relative(ROOT, planFile), run: run.name },

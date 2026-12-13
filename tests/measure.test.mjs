@@ -112,6 +112,12 @@ describe('resultLine', () => {
     assert.equal(line.build.commit, 'abc123');
   });
 
+  test('건물을 어디서 준비했는지(워커·메인)와 건물 형상 상태를 남기고, 예전 빌드는 null이다', () => {
+    const withBuildings = resultLine({ perf: { ...perf, buildings: { mode: 'chunk', built: 397, total: 397, cutoff: null, preparedIn: 'worker' } }, url: 'file:///x.html', condition: null, build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: '' });
+    assert.equal(withBuildings.buildings.preparedIn, 'worker');
+    assert.equal(line.buildings, null);
+  });
+
   test('앱이 실제로 잰 시점(view)을 남기고, 예전 빌드는 null이다', () => {
     const near = resultLine({ perf: { ...perf, view: { view: 'near', distance_m: 2000 } }, url: 'file:///x.html', condition: null, build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: '' });
     assert.deepEqual(near.view, { view: 'near', distance_m: 2000 });
