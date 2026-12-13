@@ -124,3 +124,18 @@ describe('큰 제목 글자 대비 (WCAG AA 4.5:1)', () => {
     }
   });
 });
+
+describe('원형 버튼 아이콘 대비 (WCAG 비글자 3:1)', () => {
+  test('아이콘(ink)은 지도 면 위 글래스 바탕에서 3:1 이상이다', () => {
+    for (const backdrop of AREA_COLORS().flatMap(BACKDROP_FILTER_VARIANTS)) {
+      for (const layer of ['top', 'bottom']) {
+        const ratio = contrast(hexRgb(THEME.css.ink), over(THEME.glass[layer], backdrop));
+        assert.ok(ratio >= 3, `ink on glass-${layer} over ${backdrop.map(Math.round)}: ${ratio.toFixed(2)}`);
+      }
+    }
+  });
+
+  test('눌린 버튼(아이콘 card, 바탕 ink)도 3:1 이상이다', () => {
+    assert.ok(contrast(hexRgb(THEME.css.card), hexRgb(THEME.css.ink)) >= 3);
+  });
+});

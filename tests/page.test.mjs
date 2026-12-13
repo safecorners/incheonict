@@ -40,17 +40,56 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(titleBlock(), /<a\b[^>]*href="https:\/\/github\.com\/safecorners\/incheonict"/);
   });
 
-  test('제목·레이어·기법 패널은 한 열에 있어 높이가 바뀌어도 서로 겹치지 않는다', () => {
-    const column = html.match(/<div id="left-column"[^>]*>([\s\S]*?)<\/div>\s*<aside id="info"/)?.[1] ?? '';
-    assert.match(column, /<header id="title"[\s\S]*<\/header>\s*<section id="layers"[^>]*><\/section>\s*<section id="techniques"/);
-    assert.match(ruleBody('#left-column') ?? '', /display:\s*flex/);
-    for (const id of ['#layers', '#techniques']) assert.doesNotMatch(ruleBody(id) ?? '', /\b(?:top|bottom):/, id);
+  const tagOf = (id) => html.match(new RegExp(`<[a-z]+\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? '';
+  const buttonBlock = (id) => html.match(new RegExp(`<button\\b[^>]*\\bid="${id}"[^>]*>[\\s\\S]*?<\\/button>`))?.[0] ?? '';
+
+  test('왼쪽 한 열(#left-column)은 없다', () => {
+    assert.doesNotMatch(html, /left-column/);
   });
 
-  test('열이 화면보다 길면 기법 패널이 줄어들어 스크롤된다', () => {
-    assert.match(ruleBody('#left-column') ?? '', /max-height:\s*calc\(100vh - 32px\)/);
-    assert.match(ruleBody('#left-column > #techniques') ?? '', /overflow:\s*auto/);
-    assert.match(ruleBody('#left-column > #techniques') ?? '', /min-height:\s*0/);
+  test('오른쪽 위 버튼 줄에 레이어, 기법, 전체 화면 순으로 원형 버튼 세 개가 있다', () => {
+    const row = html.match(/<nav id="menu"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    assert.deepEqual([...row.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]), ['menu-layers', 'menu-techniques', 'menu-fullscreen']);
+    assert.match(ruleBody('#menu') ?? '', /top:\s*16px/);
+    assert.match(ruleBody('#menu') ?? '', /right:\s*16px/);
+  });
+
+  test('버튼마다 글자 없이 aria-label·title·인라인 SVG 아이콘을 가진다', () => {
+    for (const id of ['menu-layers', 'menu-techniques', 'menu-fullscreen']) {
+      const b = buttonBlock(id);
+      assert.match(b, /\baria-label="[^"]+"/, id);
+      assert.match(b, /\btitle="[^"]+"/, id);
+      assert.match(b, /type="button"/, id);
+      assert.match(b, /<svg\b[^>]*aria-hidden="true"/, id);
+      assert.equal(b.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim(), '', id);
+    }
+  });
+
+  test('패널 버튼은 aria-controls로 패널을 가리키고 처음엔 aria-expanded="false", 전체 화면 버튼은 aria-pressed="false"다', () => {
+    assert.match(tagOf('menu-layers'), /aria-controls="layers"/);
+    assert.match(tagOf('menu-techniques'), /aria-controls="techniques"/);
+    for (const id of ['menu-layers', 'menu-techniques']) assert.match(tagOf(id), /aria-expanded="false"/, id);
+    assert.match(tagOf('menu-fullscreen'), /aria-pressed="false"/);
+  });
+
+  test('원형 버튼은 누르는 면적이 44×44 px 이상이다', () => {
+    const round = ruleBody('.round') ?? '';
+    const px = (prop) => Number(round.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*(\\d+)px`))?.[1] ?? 0);
+    assert.ok(px('width') >= 44 && px('height') >= 44, round);
+    assert.match(round, /border-radius:\s*50%/);
+  });
+
+  test('레이어·기법 패널은 처음에 닫혀(hidden) 있고, 버튼 줄 아래에서 열린다', () => {
+    for (const id of ['layers', 'techniques']) assert.match(tagOf(id), /\bhidden\b/, id);
+    const panels = html.match(/<div id="panels"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+    assert.match(panels, /<section id="layers"[\s\S]*<section id="techniques"/);
+    assert.match(ruleBody('#panels') ?? '', /right:\s*16px/);
+    assert.match(ruleBody('#panels > .card[hidden]') ?? '', /display:\s*none/);
+  });
+
+  test('패널이 화면보다 길면 패널 안에서 스크롤된다', () => {
+    assert.match(ruleBody('#panels') ?? '', /max-height:\s*calc\(100vh - \d+px\)/);
+    assert.match(ruleBody('#panels > .card') ?? '', /overflow:\s*auto/);
   });
 
   test('모눈종이는 완성(finished) 상태에서 사라진다', () => {
@@ -83,8 +122,8 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(off, /-webkit-backdrop-filter:\s*none/);
   });
 
-  test('버튼은 원형이다 (정보 카드 닫기)', () => {
-    assert.match(ruleBody('#info .close') ?? '', /border-radius:\s*50%/);
+  test('닫기 버튼(정보 카드, 패널)은 원형이다', () => {
+    assert.match(ruleBody('.card .close') ?? '', /border-radius:\s*50%/);
   });
 });
 

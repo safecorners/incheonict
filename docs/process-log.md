@@ -1957,3 +1957,15 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **탭 제목·설명**: `<title>INCHEON 3D 지도</title>`. `claude:search` 설명의 «인천 남동구를»은 «인천 내륙을»으로 고쳤다.
 - **빌드**: 템플릿에 지역 자리표시자(«인천 남동구»)가 없어졌다. 그래서 `withRegionTitle`, `TEMPLATE_REGION_TITLE`, 받침·조사 함수를 지우고 템플릿을 그대로 쓴다. 지운 테스트 4개 자리에 새 테스트 2개를 넣었다. `docs/scripts.md`의 빌드 설명도 고쳤다.
 - **확인**: 테스트 784개 통과. 빌드·verify 통과. `serve.mjs`(localhost:8765)로 열어 제목과 아이콘을 눈으로 봤다. `file://` 직접 열기는 앱 안 브라우저의 크기 제한(2 MB)에 걸려 localhost로 대신했다.
+
+### Task 8: 오른쪽 위 원형 버튼과 레이어·기법 패널 여닫기 (2026-12-14)
+
+- **RED → GREEN**: `tests/menu.test.mjs`(8개)를 먼저 써서 모듈이 없어 실패하는 것을 보고 `src/ui/menu.js`를 만들었다. 이어서 `page.test.mjs`(버튼 줄 순서, aria·title·SVG·글자 없음, `aria-controls`/`aria-expanded`/`aria-pressed`, 44 px, 처음 `hidden`, 패널 스크롤, `#left-column` 없음)와 `theme.test.mjs`(아이콘 3:1, 눌린 버튼 3:1) 8개가 실패하는 것을 보고 HTML·CSS를 고쳤다.
+- **상태**: `menu.js`의 순수 함수 `initialMenu`, `pressMenuButton`, `closeMenu`, `menuAriaExpanded`가 상태를 정한다. 상태는 `{ open: 패널 id | null }` 하나다. 그래서 «한 번에 하나만»이 따로 막지 않아도 성립한다. `closeMenu`는 포커스를 돌려줄 버튼 id를 같이 돌려준다.
+- **DOM 연결**: `connectMenu(document)`가 버튼 클릭, `Esc`, ✕를 상태 함수에 잇는다. `app.js`는 기법 패널과 레이어 패널을 만든 직후 `menu.addCloseButton(...)`만 부른다. 두 패널 생성 함수가 `replaceChildren()`으로 안을 비우므로 ✕는 그 뒤에 붙여야 한다.
+- **`Esc`가 정보 카드와 겹치는 문제**: 정보 카드(`card.js`)도 `document`의 `Esc`로 닫힌다. 그래서 패널이 열려 있으면 메뉴가 캡처 단계에서 `stopPropagation()`해 패널만 닫는다. 열린 패널이 없을 때의 `Esc`는 지금처럼 정보 카드를 닫는다.
+- **전체 화면 버튼**: `aria-controls`가 가리킬 패널이 없다. 그래서 `aria-pressed="false"`와 들어가기·나오기 아이콘 두 개만 두었다. 동작은 Task 11에서 붙인다. 수용 기준의 «버튼 세 개가 `aria-controls`»는 패널 버튼 두 개에만 적용했다.
+- **스타일**: 버튼은 기존 `.card` 글래스를 그대로 쓰는 44×44 원(`.round`)이다. 열린 패널 버튼은 `ink` 바탕에 `card` 아이콘이다. `body.no-glass .card`가 바탕을 덮지 않도록 선택자를 `#menu .round[…]`로 올렸다. 닫기 버튼 규칙은 `#info .close`를 `.card .close`로 넓혀 정보 카드와 패널이 함께 쓴다.
+- **아이콘**: 24 그리드 선 아이콘을 직접 그렸다. 레이어는 겹친 판 세 장, 기법은 슬라이더 두 줄, 전체 화면은 바깥 모서리 네 개, 나오기는 안쪽 모서리 네 개다. 색은 `currentColor`다.
+- **확인**: 테스트 799개 통과. 빌드·verify 통과. localhost에서 봤다. 처음엔 버튼만 보이고, 레이어를 누르면 레이어 패널이 열린다(`aria-expanded` true/false). 기법을 누르면 레이어가 닫히고 기법이 열린다. `Esc`를 누르면 둘 다 닫히고 포커스가 `menu-techniques`로 돌아온다. 콘솔 에러는 0건이다.
+- **남은 것**: 정보 카드가 아직 오른쪽 위에 있어 버튼 줄과 겹칠 수 있다(Task 10). `#perf`일 때 패널 펼치기와 라벨 장애물 갱신은 Task 12다.

@@ -41,7 +41,7 @@
   #map.finished::before { opacity: 0; }
   @media (prefers-reduced-motion: reduce) { #map::before { transition: none; } }
   #map canvas { display: block; position: relative; }
-  #title { pointer-events: none; }
+  #title { position: fixed; top: 16px; left: 20px; z-index: 1; pointer-events: none; }
   #title a { pointer-events: auto; color: var(--ink-muted); }
   #title a:focus-visible, .card a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
   #title a:hover, #title a:focus-visible { color: var(--ink); }
@@ -66,13 +66,19 @@
   body.no-glass .card { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--card-shadow); }
   .card a { color: var(--link); }
   .card:empty { display: none; }
-  #left-column {
-    position: fixed; top: 16px; left: 16px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
-    max-height: calc(100vh - 32px); pointer-events: none;
-  }
-  #left-column > .card { position: relative; }
-  #left-column > #layers { pointer-events: auto; flex: none; }
-  #left-column > #techniques { pointer-events: auto; overflow: auto; min-height: 0; overscroll-behavior: contain; }
+  #menu { position: fixed; top: 16px; right: 16px; z-index: 3; display: flex; gap: 8px; }
+  #menu > .card { position: relative; }
+  .round { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--ink); cursor: pointer; font: inherit; }
+  .round svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #menu .round:hover { background: var(--hover-strong); }
+  .round:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #menu .round[aria-expanded="true"], #menu .round[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  #menu-fullscreen .exit, #menu-fullscreen[aria-pressed="true"] .enter { display: none; }
+  #menu-fullscreen[aria-pressed="true"] .exit { display: block; }
+  #panels { position: fixed; top: 72px; right: 16px; z-index: 2; display: flex; flex-direction: column; max-height: calc(100vh - 88px); pointer-events: none; }
+  #panels > .card { position: relative; pointer-events: auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  #panels > .card[hidden] { display: none; }
+  .panel > h2:first-of-type { margin-right: 32px; }
   #title h1 { margin: 0; font-size: clamp(32px, 4.4vw, 52px); font-weight: 800; line-height: 1; letter-spacing: .04em; color: var(--ink); text-shadow: 0 0 2px var(--label-halo), 0 0 6px var(--label-halo), 0 0 14px var(--label-halo); }
   #layers { min-width: 200px; padding: 10px 12px; }
   #layers h2, #info .kind { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); letter-spacing: .02em; }
@@ -113,9 +119,9 @@
   #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
   #info dt { color: var(--ink-muted); }
   #info dd { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
-  #info .close { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--glass-edge); background: var(--glass-top); font-size: 16px; line-height: 1; padding: 0; color: var(--ink-muted); cursor: pointer; border-radius: 50%; box-shadow: inset 0 1px 0 var(--glass-highlight); }
-  #info .close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  #info .close:hover, #info .close:focus-visible { background: var(--hover-strong); color: var(--ink); }
+  .card .close { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--glass-edge); background: var(--glass-top); font-size: 16px; line-height: 1; padding: 0; color: var(--ink-muted); cursor: pointer; border-radius: 50%; box-shadow: inset 0 1px 0 var(--glass-highlight); }
+  .card .close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .card .close:hover, .card .close:focus-visible { background: var(--hover-strong); color: var(--ink); }
   #info { z-index: 2; }
   @media (max-width: 720px) {
     #info { top: auto; bottom: 16px; left: 16px; right: 16px; width: auto; max-height: 45vh; }
@@ -150,14 +156,19 @@
 <body>
 <div id="map"></div>
 <div id="labels" aria-hidden="true"></div>
-<div id="left-column">
 <header id="title">
   <h1>INCHEON</h1>
   <a class="repo" href="https://github.com/safecorners/incheonict" aria-label="소스와 측정 기록 (GitHub)" title="소스와 측정 기록 (GitHub)"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
   <p class="loading" id="loading" role="status"><span id="progress">데이터 받는 중 0%</span><span class="bar" aria-hidden="true"><span id="progress-bar"></span></span></p>
 </header>
-<section id="layers" class="card" aria-label="레이어"></section>
-<section id="techniques" class="card" aria-label="기법"></section>
+<nav id="menu" aria-label="지도 메뉴">
+  <button id="menu-layers" class="card round" type="button" aria-label="레이어" title="레이어" aria-controls="layers" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4 3 8.5l9 4.5 9-4.5z"/><path d="m3 12.5 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg></button>
+  <button id="menu-techniques" class="card round" type="button" aria-label="기법" title="기법" aria-controls="techniques" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <button id="menu-fullscreen" class="card round" type="button" aria-label="전체 화면" title="전체 화면" aria-pressed="false"><svg class="enter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="exit" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg></button>
+</nav>
+<div id="panels">
+<section id="layers" class="card panel" aria-label="레이어" hidden></section>
+<section id="techniques" class="card panel" aria-label="기법" hidden></section>
 </div>
 <aside id="info" class="card"></aside>
 <footer id="source" class="card" aria-label="데이터 출처와 기준일"></footer>

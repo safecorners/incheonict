@@ -23,6 +23,7 @@ import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBuffer
 import { TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
+import { connectMenu } from './ui/menu.js';
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
@@ -48,6 +49,7 @@ function linkForTechnique(row) {
 const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시했습니다: ${unknownFlags.join(', ')}` : null;
 if (unknownFlagNotice) console.warn(unknownFlagNotice);
 
+const menu = connectMenu(document);
 const runtimeTechniques = {};
 const showGlassPanels = (on) => document.body.classList.toggle('no-glass', !on);
 showGlassPanels(techniques.glass);
@@ -65,6 +67,7 @@ createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES
     runtimeTechniques[id]?.(value);
   },
 });
+menu.addCloseButton('techniques');
 
 const feed = window.__feed;
 const perfMark = (name) => performance.mark(name);
@@ -341,6 +344,7 @@ createLayerPanel(document.getElementById('layers'), layers, {
     if (!on && selected?.layer === layer) select(null, true);
   },
 });
+menu.addCloseButton('layers');
 
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
