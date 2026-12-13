@@ -1611,4 +1611,4 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - main: `c5a9b18..e891df4`(커밋 6개: naive 버튼 빼기, 기본값 인터뷰, Task 19a, M4a 측정, AO 기본값 결정 둘).
   - `node scripts/deploy.mjs --region incheon --push`로 gh-pages `1ca9892..4f41f24`. 파일은 `index.html`, `variants/incheon-map-codec-json.html`. JSON 변형(97.77 MB)의 50 MB 권장 크기 경고는 지난번과 같다.
 - **Pages 빌드**: `pages/builds/latest`가 `4f41f24`로 `built`.
-- **가벼운 확인** (시간 수치는 쓰지 않는다): 공개 HTML에 소스 커밋 `e891df4`가 있고, 변형 주소는 200이다. 앱 안 브라우저에서 공개 주소를 열어 확인했다. 완성 단계까지 갔고, 패널에 naive 선택지가 없고, AO는 체크박스와 슬라이더(100 %)로 보이며, 콘솔 오류는 0건이다. 확인 뒤 탭을 빈 페이지로 옮겨 렌더 루프를 멈췄다.
+- **가벼운 확인** (시간 수치는 쓰지 않는다): 공개 HTML에 소스 커밋 `e891df4`가 있고, 변형 주소는 200이다. 앱 안 브라우저에서 공개 주소를 열어 확인했다. 완성 단계까지 갔고, 패널에 naive 선택지가 없고, AO는 체크박스와 슬라이더(100 %)로 보이며, 콘솔 오류는 0건이다. 확인 뒤 탭을 닫아 렌더 루프를 멈췄다.
