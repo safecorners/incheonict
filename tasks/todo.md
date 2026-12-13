@@ -44,9 +44,9 @@ node scripts/smoke-ui.mjs
 **설명:** 코덱 왕복(`codec`), 실제 데이터 라벨 배치(`labels`), 경계·도로 실데이터(`osm`, «경계가 남동구청을 포함한다» 포함)를 `maps/processed/incheon/`으로 옮긴다. Task 1에서 넘어온 검사가 있으면 함께 옮긴다.
 
 **수용 기준:**
-- [ ] 세 테스트가 인천 데이터로 통과한다. 남동구청 좌표 검사는 인천 내륙 경계로 바꿔 유지한다.
-- [ ] 코덱 왕복 테스트의 실행 시간을 옮기기 전과 비교해 process-log에 남긴다. 눈에 띄게 느리면 결정적 표본으로 줄이고 이유를 적는다.
-- [ ] 세 파일에 `namdong` 경로가 없다.
+- [x] 세 테스트가 인천 데이터로 통과한다. 남동구청 좌표 검사는 인천 내륙 경계로 바꿔 유지한다.
+- [x] 코덱 왕복 테스트의 실행 시간을 옮기기 전과 비교해 process-log에 남긴다. 눈에 띄게 느리면 결정적 표본으로 줄이고 이유를 적는다.
+- [x] 세 파일에 `namdong` 경로가 없다.
 
 **검증:** `node --test tests/codec.test.mjs tests/labels.test.mjs tests/osm.test.mjs`, 전체 `node --test tests/`
 

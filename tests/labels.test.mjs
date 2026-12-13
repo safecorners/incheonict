@@ -143,7 +143,7 @@ describe('declutter', () => {
 });
 
 describe('실제 데이터 라벨 배치', () => {
-  const read = (f) => JSON.parse(readFileSync(new URL(`../maps/processed/namdong/${f}`, import.meta.url), 'utf8'));
+  const read = (f) => JSON.parse(readFileSync(new URL(`../maps/processed/incheon/${f}`, import.meta.url), 'utf8'));
   const roads = read('roads.json');
   const nodes = read('nodes.json');
   const stations = read('stations.json');
@@ -172,7 +172,7 @@ describe('실제 데이터 라벨 배치', () => {
 
   const levels = [24000, 8000, 2000].map(place);
 
-  test('후보에 센터 26곳이 모두 있고 도로 이름 후보가 있다', () => {
+  test('후보에 소방서·안전센터가 모두 있고 도로 이름 후보가 있다', () => {
     assert.equal(candidates.filter((c) => c.kind === 'station').length, stations.stations.length);
     assert.ok(candidates.filter((c) => c.kind === 'road').length > 50);
   });

@@ -284,16 +284,18 @@ describe('AOI 판정 함수로 자르기 (clipTo aoi)', () => {
   });
 });
 
-const processed = (name) => join(ROOT, 'maps', 'processed', 'namdong', name);
+const processed = (name) => join(ROOT, 'maps', 'processed', 'incheon', name);
 const haveProcessed = existsSync(processed('boundary.json')) && existsSync(processed('roads.json'));
 
-describe('실데이터 (maps/processed/namdong)', { skip: !haveProcessed && '정제 결과 없음' }, () => {
-  test('경계가 닫혀 있고 남동구청을 포함한다', () => {
+describe('실데이터 (maps/processed/incheon)', { skip: !haveProcessed && '정제 결과 없음' }, () => {
+  test('포함·제외 경계가 모두 닫혀 있고 포함 경계가 남동구청을 품는다', () => {
     const b = JSON.parse(readFileSync(processed('boundary.json'), 'utf8'));
-    const polys = b.geometry.type === 'Polygon' ? [b.geometry.coordinates] : b.geometry.coordinates;
-    for (const poly of polys) for (const ring of poly) assert.ok(isClosed(ring));
+    const polygonsOf = (g) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates);
+    for (const g of [b.geometry, ...b.exclude.map((e) => e.geometry)]) {
+      for (const poly of polygonsOf(g)) for (const ring of poly) assert.ok(isClosed(ring));
+    }
     assert.ok(pointInGeometry(NAMDONG_OFFICE, b.geometry));
-    assert.equal(b.name, '남동구');
+    assert.equal(b.name, '인천 내륙');
   });
 
   test('roads의 모든 노드 id가 nodes에 있고, oneway·name이 있다', () => {
@@ -318,11 +320,6 @@ import { boundaryQuery, focusBbox, recordFetchedAt, parseCollectArgs, queryTiles
 import { loadRegion } from '../scripts/lib/region.mjs';
 
 describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
-  test('namdong 경계 쿼리는 V1 원본 쿼리와 글자 하나까지 같다 (원본 캐시 해시 유지)', async () => {
-    const v1 = readFileSync(join(ROOT, 'maps', 'raw', 'osm', 'boundary-7f7ace4da8.overpassql'), 'utf8');
-    assert.equal(`${boundaryQuery(await loadRegion('namdong'))}\n`, v1);
-  });
-
   test('incheon 경계 쿼리는 포함·제외 구를 모두 한 번에 받는다', async () => {
     const q = boundaryQuery(await loadRegion('incheon'));
     for (const name of ['부평구', '계양구', '미추홀구', '남동구', '연수구', '제물포구', '서해구', '검단구', '영종구']) {
@@ -332,10 +329,9 @@ describe('collect-osm: 지역 설정으로 만든 쿼리', () => {
     assert.match(q, /out geom;$/);
   });
 
-  test('namdong 집중구역 bbox는 V1 window.json의 focus.bbox와 같다', async () => {
-    const region = await loadRegion('namdong');
-    const win = JSON.parse(readFileSync(join(ROOT, 'maps', 'processed', 'namdong', 'window.json'), 'utf8'));
-    assert.deepEqual(focusBbox(region), win.focus.bbox);
+  test('incheon 집중구역 bbox는 정제 결과 window.json의 focus.bbox와 같다', { skip: !existsSync(processed('window.json')) && '정제 결과 없음' }, async () => {
+    const win = JSON.parse(readFileSync(processed('window.json'), 'utf8'));
+    assert.deepEqual(focusBbox(await loadRegion('incheon')), win.focus.bbox);
   });
 });
 
