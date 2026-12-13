@@ -55,6 +55,21 @@ export class PlaneGeometry extends BufferGeometry {
   rotateX() { return this; }
 }
 
+export const HalfFloatType = 'HalfFloatType';
+
+export class Layers {
+  constructor() { this.mask = 1; }
+  set(n) { this.mask = 1 << n; }
+  enable(n) { this.mask |= 1 << n; }
+  disable(n) { this.mask &= ~(1 << n); }
+  test(other) { return (this.mask & other.mask) !== 0; }
+}
+
+export class WebGLRenderTarget {
+  constructor(width, height, options = {}) { this.width = width; this.height = height; this.options = options; }
+  clone() { return new WebGLRenderTarget(this.width, this.height, this.options); }
+}
+
 class Object3D {
   constructor() {
     this.children = [];
@@ -64,7 +79,12 @@ class Object3D {
     this.castShadow = false;
     this.receiveShadow = false;
     this.position = new Vector3();
+    this.layers = new Layers();
     this.matrixWorldUpdates = 0;
+  }
+  traverse(visit) {
+    visit(this);
+    for (const child of this.children) child.traverse(visit);
   }
   updateMatrixWorld() { this.matrixWorldUpdates++; }
   add(child) {
@@ -90,6 +110,17 @@ export class Mesh extends Object3D {
 }
 
 export class LineSegments extends Mesh {}
+
+export class Scene extends Object3D {}
+
+export class PerspectiveCamera extends Object3D {
+  constructor() { super(); this.copiedFrom = null; }
+  copy(source) {
+    this.copiedFrom = source;
+    this.layers.mask = source.layers.mask;
+    return this;
+  }
+}
 
 export class OrthographicCamera extends Object3D {
   constructor() { super(); this.projectionUpdates = 0; }

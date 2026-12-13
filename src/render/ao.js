@@ -77,6 +77,7 @@ export function createAo({ renderer, scene, camera, look }) {
       syncAoCamera();
       renderShadowMapOnlyInFirstPass(() => post.composer.render());
     },
+    compileTarget: () => (enabled ? post.composer.readBuffer : null),
     setSize(width, height) {
       post?.composer.setSize(width, height);
     },

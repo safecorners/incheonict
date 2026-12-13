@@ -1,5 +1,5 @@
 const INK = '#2b2f36';
-const INK_MUTED = '#575c65';
+const INK_MUTED = '#52575f';
 const LABEL_MUTED = '#6b7079';
 const WHITE = '#ffffff';
 const GRID_INK = '64, 96, 128';
@@ -23,7 +23,7 @@ export const THEME_A = {
     ink: INK,
     'ink-muted': INK_MUTED,
     warn: '#9a3412',
-    link: '#1d4ed8',
+    link: '#1a45c4',
     card: WHITE,
     'card-shadow': `0 1px 2px rgba(${SHADOW_INK}, .08), 0 4px 16px rgba(${SHADOW_INK}, .08)`,
     'glass-top': rgba(GLASS.top),

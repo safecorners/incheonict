@@ -1,0 +1,136 @@
+import './fixtures/use-fake-three.mjs';
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const { createAo, NOT_OCCLUDING_LAYER } = await import('../src/render/ao.js');
+const { compileFor } = await import('../src/render/compile.js');
+const { composers, RenderPass, GTAOPass, OutputPass } = await import('./fixtures/fake-three-addons.mjs');
+const { Scene, Group, PerspectiveCamera, HalfFloatType } = await import('three');
+
+const LOOK = { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 };
+
+function setup() {
+  composers.length = 0;
+  const direct = [];
+  const renderer = {
+    shadowMap: { autoUpdate: true, needsUpdate: false },
+    getSize: (v) => v.set(800, 600),
+    getPixelRatio: () => 2,
+    render: (scene, camera) => direct.push([scene, camera]),
+  };
+  const scene = new Scene();
+  const roads = new Group();
+  roads.isLineSegments2 = true;
+  const buildings = new Group();
+  scene.add(roads);
+  scene.add(buildings);
+  const camera = new PerspectiveCamera();
+  const ao = createAo({ renderer, scene, camera, look: LOOK });
+  return { renderer, scene, camera, roads, buildings, direct, ao };
+}
+const bit = (layer) => 1 << layer;
+
+describe('createAo (GTAO 합성기 켜고 끄기)', () => {
+  test('켜기 전에는 합성기를 만들지 않고 장면을 바로 그린다', () => {
+    const { scene, camera, direct, ao } = setup();
+    ao.setSize(100, 100);
+    ao.setPixelRatio(1);
+    ao.render();
+    assert.equal(composers.length, 0);
+    assert.deepEqual(direct, [[scene, camera]]);
+    assert.equal(ao.compileTarget(), null);
+  });
+
+  test('켜면 합성기를 한 번 만들어(장면 → GTAO → 출력) 그것으로 그리고, 끄고 다시 켜도 다시 만들지 않는다', () => {
+    const { direct, ao } = setup();
+    ao.setEnabled(true);
+    ao.render();
+    assert.equal(composers.length, 1);
+    const [composer] = composers;
+    assert.deepEqual(composer.passes.map((p) => p.constructor), [RenderPass, GTAOPass, OutputPass]);
+    assert.equal(composer.frames.length, 1);
+    assert.equal(direct.length, 0);
+    ao.setEnabled(false);
+    ao.render();
+    assert.equal(direct.length, 1);
+    ao.setEnabled(true);
+    assert.equal(composers.length, 1);
+  });
+
+  test('합성 버퍼는 화면 픽셀 크기의 HalfFloat MSAA이고, 크기·픽셀 비율 변경을 따라간다', () => {
+    const { ao } = setup();
+    ao.setEnabled(true);
+    const [composer] = composers;
+    assert.deepEqual([composer.renderTarget1.width, composer.renderTarget1.height], [1600, 1200]);
+    assert.equal(composer.renderTarget1.options.type, HalfFloatType);
+    assert.ok(composer.renderTarget1.options.samples > 1);
+    ao.setSize(1000, 500);
+    ao.setPixelRatio(1.5);
+    assert.deepEqual(composer.sizes.at(-1), [1000, 500]);
+    assert.equal(composer.pixelRatios.at(-1), 1.5);
+  });
+
+  test('합성 프레임에서는 그림자 지도를 첫 패스에서만 갱신하고, 끝나면 자동 갱신으로 돌려놓는다', () => {
+    const { renderer, ao } = setup();
+    ao.setEnabled(true);
+    ao.render();
+    assert.deepEqual(composers[0].frames[0].shadowMap, { autoUpdate: false, needsUpdate: true });
+    assert.equal(renderer.shadowMap.autoUpdate, true);
+  });
+
+  test('화면 선(LineSegments2)은 주 카메라에는 보이고 AO 법선 패스에서는 빠진다', () => {
+    const { camera, roads, buildings, ao } = setup();
+    assert.equal(roads.layers.mask, bit(NOT_OCCLUDING_LAYER));
+    assert.equal(buildings.layers.mask, bit(0));
+    assert.ok(camera.layers.mask & bit(NOT_OCCLUDING_LAYER));
+    ao.setEnabled(true);
+    ao.render();
+    const aoMask = composers[0].frames[0].aoCameraMask;
+    assert.equal(aoMask & bit(NOT_OCCLUDING_LAYER), 0);
+    assert.ok(aoMask & bit(0));
+  });
+
+  test('AO 법선 패스는 평면 셰이딩으로 면 법선을 얻는다 (건물에 normal 속성이 없다)', () => {
+    const { ao } = setup();
+    ao.setEnabled(true);
+    const gtao = composers[0].passes.find((p) => p instanceof GTAOPass);
+    assert.equal(gtao.normalMaterial.flatShading, true);
+  });
+
+  test('보는 거리로 정한 AO 값은 반경이 바뀔 때만 다시 넣는다', () => {
+    const { ao } = setup();
+    ao.update(5000);
+    ao.setEnabled(true);
+    const gtao = composers[0].passes.find((p) => p instanceof GTAOPass);
+    ao.update(5000);
+    ao.update(5003);
+    ao.update(10000);
+    assert.deepEqual(gtao.materialUpdates.map((p) => p.radius), [20, 40]);
+    assert.equal(gtao.blendIntensity, LOOK.blendIntensity);
+  });
+
+  test('미리 컴파일할 대상은 AO를 켰을 때 장면이 그려지는 합성 버퍼, 껐을 때는 화면(null)이다', () => {
+    const { ao } = setup();
+    ao.setEnabled(true);
+    assert.equal(ao.compileTarget(), composers[0].readBuffer);
+    ao.setEnabled(false);
+    assert.equal(ao.compileTarget(), null);
+  });
+});
+
+describe('compileFor (그릴 대상에 맞춰 셰이더 미리 컴파일)', () => {
+  test('컴파일하는 동안만 대상을 바꾸고 바로 되돌린다', async () => {
+    const calls = [];
+    let current = 'screen-target';
+    let finish;
+    const renderer = {
+      getRenderTarget: () => current,
+      setRenderTarget: (t) => { current = t; calls.push(['set', t]); },
+      compileAsync: (scene, camera) => { calls.push(['compile', current, scene, camera]); return new Promise((r) => { finish = r; }); },
+    };
+    const done = compileFor(renderer, 'scene', 'camera', 'ao-target');
+    assert.deepEqual(calls, [['set', 'ao-target'], ['compile', 'ao-target', 'scene', 'camera'], ['set', 'screen-target']]);
+    finish('scene');
+    assert.equal(await done, 'scene');
+  });
+});

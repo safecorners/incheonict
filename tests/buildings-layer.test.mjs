@@ -227,7 +227,7 @@ describe('createBuildingLayer 그림자 (shadow)', () => {
     });
   }
 
-  test('선택 덧칠과 와이어는 그림자를 드리우지 않는다', async () => {
+  test('선택 덧칠은 그림자를 드리우지 않는다', async () => {
     const chunks = twoChunks();
     const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
     await layer.fill(chunks);
@@ -235,6 +235,22 @@ describe('createBuildingLayer 그림자 (shadow)', () => {
     layer.setShadows(true);
     const lit = descendants(layer.object3d).filter((o) => o.castShadow).map((o) => o.name);
     assert.deepEqual(lit.sort(), ['buildings-chunk-0', 'buildings-chunk-1']);
+  });
+
+  test('와이어는 그림자를 드리우지도 받지도 않는다 (면이 오기 전, 와이어만 있을 때 켜도)', async () => {
+    const chunks = twoChunks();
+    const frames = manualFrames();
+    const queue = createUploadQueue({ budgetBytes: 1, nextFrame: frames.nextFrame });
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
+    chunks.forEach((c, k) => layer.showWire(k, c));
+    layer.setShadows(true);
+    const wires = named(layer.object3d, 'buildings-wire-');
+    assert.equal(wires.length, 2);
+    assert.deepEqual(wires.filter((w) => w.castShadow || w.receiveShadow), []);
+    const filling = layer.fill(chunks, { queue });
+    await frames.runAll();
+    await filling;
+    assert.deepEqual(named(layer.object3d, 'buildings-chunk-').map((m) => [m.name, m.castShadow]), [['buildings-chunk-0', true], ['buildings-chunk-1', true]]);
   });
 
   test('켠 뒤에 만들어지는 단순화(lod) 메시도 그림자를 따른다', async () => {

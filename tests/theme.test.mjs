@@ -65,6 +65,19 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 const over = ([r, g, b, a], backdrop) => [r, g, b].map((c, i) => a * c + (1 - a) * backdrop[i]);
+const fromLinear = (c) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+function saturateMatrix([r, g, b], s) {
+  return [
+    (0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b,
+    (0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b,
+    (0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b,
+  ].map(clamp01);
+}
+const saturatedInSrgb = (rgb, s) => saturateMatrix(rgb.map((c) => c / 255), s).map((c) => c * 255);
+const saturatedInLinear = (rgb, s) => saturateMatrix(rgb.map(toLinear), s).map(fromLinear);
+const BACKDROP_FILTER_VARIANTS = (rgb) => [saturatedInSrgb(rgb, THEME.glass.saturate), saturatedInLinear(rgb, THEME.glass.saturate)];
+const rgbaOf = (css) => css.match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/).slice(1).map(Number);
 const AREA_COLORS = () => [
   ...Object.values(THEME.scene.facilities),
   ...Object.values(THEME.scene.map.road),
@@ -76,22 +89,25 @@ const AREA_COLORS = () => [
 const PANEL_TEXT = ['ink', 'ink-muted', 'warn', 'link'];
 
 describe('패널 글자 대비 (WCAG AA 4.5:1)', () => {
-  test('글래스 바탕이 가장 어두운 지도 면 위에 있어도 패널 글자는 4.5:1 이상이다', () => {
-    const darkest = AREA_COLORS().sort((a, b) => luminance(a) - luminance(b))[0];
-    for (const layer of ['top', 'bottom']) {
-      const behind = over(THEME.glass[layer], darkest);
-      for (const name of PANEL_TEXT) {
-        const ratio = contrast(hexRgb(THEME.css[name]), behind);
-        assert.ok(ratio >= 4.5, `${name} on glass-${layer}: ${ratio.toFixed(2)}`);
+  test('글래스 바탕이 지도 면(뒤 채도 필터 적용) 어느 색 위에 있어도 패널 글자는 4.5:1 이상이다', () => {
+    const backdrops = AREA_COLORS().flatMap(BACKDROP_FILTER_VARIANTS);
+    for (const backdrop of backdrops) {
+      for (const layer of ['top', 'bottom']) {
+        const behind = over(THEME.glass[layer], backdrop);
+        for (const name of PANEL_TEXT) {
+          const ratio = contrast(hexRgb(THEME.css[name]), behind);
+          assert.ok(ratio >= 4.5, `${name} on glass-${layer} over ${backdrop.map(Math.round)}: ${ratio.toFixed(2)}`);
+        }
       }
     }
   });
 
-  test('슬라이더 막대 안의 이름·값(ink)은 채운 부분 위에서도 4.5:1 이상이다', () => {
-    const darkest = AREA_COLORS().sort((x, y) => luminance(x) - luminance(y))[0];
-    const [, r, g, bl, alpha] = THEME.css['slider-fill'].match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/).map(Number);
-    const behind = over([r, g, bl, alpha], over(THEME.glass.bottom, darkest));
-    assert.ok(contrast(hexRgb(THEME.css.ink), behind) >= 4.5);
+  test('슬라이더 막대 안의 이름·값(ink)은 막대 바탕과 채운 부분을 겹친 위에서도 4.5:1 이상이다', () => {
+    for (const backdrop of AREA_COLORS().flatMap(BACKDROP_FILTER_VARIANTS)) {
+      const bar = over(rgbaOf(THEME.css['slider-track']), over(THEME.glass.bottom, backdrop));
+      const filled = over(rgbaOf(THEME.css['slider-fill']), bar);
+      assert.ok(contrast(hexRgb(THEME.css.ink), filled) >= 4.5, String(backdrop.map(Math.round)));
+    }
   });
 
   test('글래스를 끄거나 지원하지 않을 때의 불투명 바탕에서도 4.5:1 이상이다', () => {

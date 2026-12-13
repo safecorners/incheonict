@@ -27,6 +27,7 @@ import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
 import { createAo } from './render/ao.js';
+import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
 
 function readBuildMeta() {
@@ -112,6 +113,7 @@ const uploadQueue = techniques.stream ? createUploadQueue({ budgetBytes: UPLOAD_
 
 const windowData = await readData('data-window');
 setOrigin(windowData.origin);
+const credits = await readData('data-credits');
 
 const container = document.getElementById('map');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -120,6 +122,14 @@ renderer.setSize(container.clientWidth, container.clientHeight);
 renderer.setClearColor(THEME.scene.finish, 0);
 renderer.info.autoReset = false;
 container.appendChild(renderer.domElement);
+
+let finish = null;
+function applyPixelRatio(choice) {
+  const ratio = effectivePixelRatio(choice, window.devicePixelRatio);
+  renderer.setPixelRatio(ratio);
+  finish?.ao.setPixelRatio(ratio);
+}
+runtimeTechniques.dpr = applyPixelRatio;
 
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(THEME.scene.lights.sky, THEME.scene.lights.ground, THEME.lights.hemisphereIntensity));
@@ -150,13 +160,6 @@ controls.maxDistance = dist_m * 2.5;
 controls.screenSpacePanning = false;
 controls.update();
 
-let finish = null;
-function applyPixelRatio(choice) {
-  const ratio = effectivePixelRatio(choice, window.devicePixelRatio);
-  renderer.setPixelRatio(ratio);
-  finish?.ao.setPixelRatio(ratio);
-}
-runtimeTechniques.dpr = applyPixelRatio;
 function resize() {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);
@@ -174,11 +177,11 @@ renderer.setAnimationLoop((now) => {
   lastFrame_ms = now;
   renderer.info.reset();
   onReadyFrame?.before();
-  if (finish) {
+  if (!finish) {
+    renderer.render(scene, camera);
+  } else if (!finish.compiling) {
     finish.update();
     finish.ao.render();
-  } else {
-    renderer.render(scene, camera);
   }
   onReadyFrame?.after();
 });
@@ -274,6 +277,7 @@ function createFinish() {
   return {
     sunShadow,
     ao,
+    compiling: false,
     update() {
       const viewDistance_m = camera.position.distanceTo(controls.target);
       sunShadow.update({ target: [controls.target.x, 0, controls.target.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect });
@@ -291,8 +295,10 @@ async function enterFinishStage() {
   next.sunShadow.setEnabled(techniques.shadow);
   next.ao.setEnabled(techniques.ao);
   next.update();
-  await renderer.compileAsync(scene, camera);
+  next.compiling = true;
   finish = next;
+  await compileFor(renderer, scene, camera, next.ao.compileTarget());
+  next.compiling = false;
 }
 await enterFinishStage();
 await afterNextRender();
@@ -381,7 +387,6 @@ function updateMarkerScale() {
   for (const layer of layers) layer.setMarkerScale?.(r);
 }
 
-const credits = await readData('data-credits');
 createCreditsPanel(document.getElementById('source'), credits);
 
 const layerById = Object.fromEntries(layers.map((l) => [l.id, l]));
