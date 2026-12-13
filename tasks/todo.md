@@ -221,12 +221,12 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Description:** `?naive`면 건물마다 `Mesh` 하나를 만든다. 60초 안에 단계 3을 넘지 못하면 그때까지의 수치를 기록하고 멈춘다.
 
 **Acceptance criteria:**
-- [ ] `?naive`에서 draw call이 건물 수에 비례한다(또는 컷오프 기록이 남는다).
-- [ ] (M3) `naive`와 `merge`를 같은 조건으로 잰 줄이 `results.jsonl`에 있다.
+- [x] `?naive`에서 draw call이 건물 수에 비례한다(또는 컷오프 기록이 남는다). — 건물마다 면 메시 하나(테스트), 그리기 호출 214,594 = 건물 214,581 + 나머지 13
+- [ ] ~~(M3) `naive`와 `merge`를 같은 조건으로 잰 줄이 `results.jsonl`에 있다.~~ 하지 않음: 측정 기기가 멈춰 측정 불가로 기록 (naive 측정 포기 — process-log «naive 측정 포기 (2026-12-13)»)
 
 **Verification:**
-- [ ] `node --test tests/`
-- [ ] (M3) `node scripts/measure.mjs --flags naive --vsync off --repeat 3`
+- [x] `node --test tests/`
+- [ ] ~~(M3) `node scripts/measure.mjs --flags naive --vsync off --repeat 3`~~ 하지 않음 (naive 측정 포기 — process-log «naive 측정 포기 (2026-12-13)»)
 
 **Dependencies:** Task 10
 **Files likely touched:** `src/techniques/naive.js`, `src/layers/buildings.js`, `tests/naive.test.mjs`
@@ -326,21 +326,21 @@ AOI 판정 함수(«포함 중 하나 안 + 제외 어디에도 없음»)를 만
 **Estimated scope:** S
 
 ### Task M3: Phase 3 측정
-**Description:** 측정 목록 `docs/perf/runs-phase3.json`을 `node scripts/measure.mjs --plan docs/perf/runs-phase3.json`으로 한 번에 돌린다. Chrome은 한 번에 하나만 띄우고 실행마다 닫는다. `naive`는 맨 마지막에 따로 돌린다. 사용자가 기기를 쓰지 않는 때에 사용자 확인 후 시작한다.
+**Description:** 측정 목록 `docs/perf/runs-phase3.json`을 `node scripts/measure.mjs --plan docs/perf/runs-phase3.json`으로 한 번에 돌린다. Chrome은 한 번에 하나만 띄우고 실행마다 닫는다. `naive`는 넣지 않는다(측정 불가로 기록). 사용자가 기기를 쓰지 않는 때에 사용자 확인 후 시작한다.
 
 **Acceptance criteria:**
-- [ ] 3a 작업의 «(M3)» 항목이 모두 `results.jsonl` 줄로 채워진다.
-- [ ] 기법별 전후 표(기계와 무관한 지표, 기계마다 다른 지표)와 해석이 process-log에 있다.
+- [x] 3a 작업의 «(M3)» 항목이 모두 `results.jsonl` 줄로 채워진다. (naive는 측정 불가로 기록, Pages 워커 확인은 따로)
+- [x] 기법별 전후 표(기계와 무관한 지표, 기계마다 다른 지표)와 해석이 process-log에 있다.
 - [ ] 조각 크기·단순화 방식·프레임 예산처럼 측정으로 고르기로 한 값을 정하고 이유를 적는다.
 
 **Verification:**
-- [ ] `results.jsonl`의 새 줄 수 = 측정 목록의 실행 수 × 반복 + 중앙값 줄
+- [x] `results.jsonl`의 새 줄 수 = 측정 목록의 실행 수 × 반복 + 중앙값 줄 (89줄, naive 뺀 목록)
 
 **Dependencies:** Task R3
 **Estimated scope:** M
 
 ### Checkpoint 3: 기법
-- [ ] `merge`, `naive`, `worker`, `chunk`, `stream`, `lod`, `codec`이 토글로 동작하고 각각 전후 측정이 있다
+- [ ] `merge`, `naive`, `worker`, `chunk`, `stream`, `lod`, `codec`이 토글로 동작하고 각각 전후 측정이 있다 — naive만 측정 불가로 기록
 - [ ] 0→4단계가 실제 로딩으로 쌓인다(Pages + Fast 4G)
 - [x] Pages 다시 배포 (2026-12-13, 소스 `16088a9`, Phase 4까지 포함·측정 전. 측정으로 값이 바뀌면 다시)
 - [ ] **사람 검토**: 쌓여 가는 화면, 기법별 수치

@@ -1,5 +1,5 @@
 {
-  "description": "Phase 3 측정 목록 (Task M3). node scripts/measure.mjs --plan docs/perf/runs-phase3.json 으로 한 번에 돈다. 빌드는 dist/measure/<이름>.html, network 실행은 measure.mjs가 띄운 gzip 6 로컬 서버(Pages처럼)로 받는다. naive 실행은 목록 순서와 상관없이 맨 뒤에 돈다. for는 이 실행이 채우는 todo의 (M3) 항목이다. Phase 4에서 기본값이 된 그림자·AO·글래스는 모든 실행에서 끈다(shadow=off,ao=off,glass=off): Phase 3 기법을 Phase 3 장면에서 비교하려는 것이다. 그 비용은 runs-phase4.json이 잰다.",
+  "description": "Phase 3 측정 목록 (Task M3). node scripts/measure.mjs --plan docs/perf/runs-phase3.json 으로 한 번에 돈다. 빌드는 dist/measure/<이름>.html, network 실행은 measure.mjs가 띄운 gzip 6 로컬 서버(Pages처럼)로 받는다. naive 실행은 넣지 않는다: 건물 214,581개에 메시 하나씩이라 측정 기기가 멈춰, 측정 불가로 기록하기로 했다(2026-12-13, process-log «naive 측정 포기»). for는 이 실행이 채우는 todo의 (M3) 항목이다. Phase 4에서 기본값이 된 그림자·AO·글래스는 모든 실행에서 끈다(shadow=off,ao=off,glass=off): Phase 3 기법을 Phase 3 장면에서 비교하려는 것이다. 그 비용은 runs-phase4.json이 잰다.",
   "region": "incheon",
   "builds": {
     "main": [],
@@ -33,8 +33,6 @@
     { "name": "frame-chunk-500-fit", "flags": "shadow=off,ao=off,glass=off", "build": "chunk-500", "vsync": "off", "for": ["T13"] },
     { "name": "frame-chunk-500-near", "flags": "shadow=off,ao=off,glass=off", "build": "chunk-500", "vsync": "off", "view": "near", "for": ["T13"] },
     { "name": "frame-chunk-2000-fit", "flags": "shadow=off,ao=off,glass=off", "build": "chunk-2000", "vsync": "off", "for": ["T13"] },
-    { "name": "frame-chunk-2000-near", "flags": "shadow=off,ao=off,glass=off", "build": "chunk-2000", "vsync": "off", "view": "near", "for": ["T13"] },
-
-    { "name": "frame-naive-fit", "vsync": "off", "flags": "naive,shadow=off,ao=off,glass=off", "timeout_s": 900, "for": ["T11"], "note": "건물마다 메시라 무겁다. 목록 맨 뒤에 돌고, 측정 창 하나만 띄웠다 닫는다" }
+    { "name": "frame-chunk-2000-near", "flags": "shadow=off,ao=off,glass=off", "build": "chunk-2000", "vsync": "off", "view": "near", "for": ["T13"] }
   ]
 }
