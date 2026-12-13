@@ -1376,7 +1376,7 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - 기준은 기본값(그림자·AO·글래스 켬, dpr 2)이다. 실행마다 토글 하나만 바꾼다.
   - `floor-fit`·`floor-near`(vsync 켬, 3회): 회전 하한 판정용.
   - `frame-*`(vsync 끔): 그림자 끔, AO 끔, 둘 다 끔을 fit·near로 잰다. 글래스 끔과 dpr 1·1.5는 fit으로 잰다.
-  - 로딩: file과 Fast 4G를 재고, 단계 0~5 스크린샷(`screens-4g`)을 찍는다.
+  - 로딩: file과 Fast 4G를 재고, 단계 0~5 스크린샷(`screens-finish-4g`, M3의 `screens-4g`와 파일 이름이 겹치지 않게)을 찍는다.
 - **M3 목록 고침**:
   - 문제: Phase 3 측정은 아직 하지 않았는데, 그사이 기본 장면이 바뀌었다(그림자·AO·글래스 켬). 그대로 돌리면 chunk·merge·lod 비교에 Phase 4 효과 비용이 섞인다.
   - 고침: `runs-phase3.json`의 모든 실행에 `shadow=off,ao=off,glass=off`를 붙였다. Phase 3 기법을 Phase 3 장면에서 비교한다. 4단계까지의 로딩은 같고 5단계는 효과를 켜지 않는다.

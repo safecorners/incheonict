@@ -8,7 +8,7 @@
   "runs": [
     { "name": "load-file", "for": ["T17", "T18"], "note": "5단계(셰이더 미리 컴파일, 그림자·AO 준비)까지 넣은 로딩" },
     { "name": "load-4g", "load": "network", "throttle": "fast4g", "for": ["T17"] },
-    { "name": "screens-4g", "load": "network", "throttle": "fast4g", "repeat": 1, "screens": true, "for": ["T17", "T19"], "note": "단계 0~5와 ready 스크린샷(패널 열림). 시간 비교에는 쓰지 않는다" },
+    { "name": "screens-finish-4g", "load": "network", "throttle": "fast4g", "repeat": 1, "screens": true, "for": ["T17", "T19"], "note": "단계 0~5와 ready 스크린샷(패널 열림). 시간 비교에는 쓰지 않는다" },
 
     { "name": "floor-fit", "vsync": "on", "for": ["T18"] },
     { "name": "floor-near", "vsync": "on", "view": "near", "for": ["T18"] },
