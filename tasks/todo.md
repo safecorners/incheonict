@@ -104,15 +104,15 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 - 받은 원본은 `maps/raw/manual/README.md`에 적는다.
 
 **수용 기준:**
-- [ ] `node scripts/process.mjs --region incheon roofcolors`가 끝까지 돈다. 출력에는 대상 수, 색을 뽑은 수, 사유별로 뺀 수(이미지 밖, 표본 부족, 보안 처리 의심)와 점수 분포 요약이 있다.
-- [ ] 데이터 검증: 모든 `id`가 `buildings.json`에 있다. `rgb`는 0~255 정수 세 개이고 `samples ≥ 16`이다. manifest 건수 = 파일 건수, 대상 = 뽑은 수 + 뺀 수다.
-- [ ] 문턱값과 그 근거(분포 그래프 또는 백분위 표)가 process-log에 있다. 문턱값은 이름 붙은 상수다.
-- [ ] 원본 파일이 없으면 «`maps/raw/manual/ngii-ortho/`에 정사영상이 없습니다» 한 줄과 함께 0이 아닌 코드로 끝난다.
-- [ ] 차이나타운 둘레 건물 몇 동의 색을 Checkpoint 1용 견본 표(건물 id, 주소, RGB)로 남긴다.
+- [x] `node scripts/process.mjs --region incheon roofcolors`가 끝까지 돈다. 출력에는 대상 수, 색을 뽑은 수, 사유별로 뺀 수(이미지 밖, 표본 부족, 보안 처리 의심)와 점수 분포 요약이 있다.
+- [x] 데이터 검증: 모든 `id`가 `buildings.json`에 있다. `rgb`는 0~255 정수 세 개이고 `samples ≥ 16`이다. manifest 건수 = 파일 건수, 대상 = 뽑은 수 + 뺀 수다.
+- [x] 문턱값과 그 근거(분포 그래프 또는 백분위 표)가 process-log에 있다. 문턱값은 이름 붙은 상수다.
+- [x] 원본 파일이 없으면 «`maps/raw/manual/ngii-ortho/`에 정사영상이 없습니다» 한 줄과 함께 0이 아닌 코드로 끝난다.
+- [x] 차이나타운 둘레 건물 몇 동의 색을 Checkpoint 1용 견본 표(건물 id, 주소, RGB)로 남긴다.
 
 **검증:**
-- [ ] `node --test tests/roof-colors.test.mjs`
-- [ ] 실행 출력을 process-log에 남긴다
+- [x] `node --test tests/roof-colors.test.mjs`
+- [x] 실행 출력을 process-log에 남긴다
 
 **의존:** Task 1, 2, 3
 

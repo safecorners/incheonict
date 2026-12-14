@@ -68,7 +68,7 @@ node scripts/process.mjs --region incheon roofcolors
   - 표본은 외곽선에서 1 m 안쪽 픽셀이다. 안쪽 픽셀이 16개(1 m²) 미만이면 외곽선 안 픽셀 전부를 쓴다. 그것도 16개 미만이면 «표본 부족»으로 뺀다.
   - 대표색은 표본의 OKLab 채널별 중앙값을 sRGB로 되돌린 값이다.
 - **보안 처리 판정**
-  - 뭉개진 구역은 픽셀 사이 변화가 거의 없다. 그래서 건물 표본의 밝기 기울기 평균이 문턱값 아래면 «보안 처리 의심»으로 뺀다.
+  - 뭉개진 구역에서는 건물 외곽선을 따라 보이던 밝기 경계가 사라진다. 그래서 건물 외곽선 위 0.5 m 간격 점에서 잰 밝기 기울기의 평균이 문턱값 아래면 «보안 처리 의심»으로 뺀다. 지붕 안쪽 기울기로 재면 넓고 고른 지붕도 잘못 잡히므로 쓰지 않는다(`tasks/plan.md` 결정).
   - 문턱값은 구현 때 실험 구역의 분포를 재서 정한다. 그 근거와 겹친 확인 그림을 process-log에 남긴다.
 - **팔레트 출발값**: 1안 색들을 OKLab에서 k-평균(k = 8, 고정 시드)으로 묶은 중심을 함께 출력한다. 테마의 팔레트 값은 이 중심에서 출발해 사람이 다듬는다.
 - manifest `roofColors.regions.incheon`에 기록한다. 도엽, 촬영연도, 대상 건물 수, 색을 뽑은 수, 뺀 사유별 건수(이미지 밖, 표본 부족, 보안 처리 의심)가 들어간다.
@@ -77,7 +77,7 @@ node scripts/process.mjs --region incheon roofcolors
 
 | 파일 | 형태 | 필수 필드 |
 |---|---|---|
-| `roof-colors.json` | 건물별 지붕 색 목록 | `meta`(source `ngii-ortho`, 도엽, 촬영연도, `gsd_m`, 원점 규칙, 생성 시각, 건수, 뺀 사유별 건수, 팔레트 출발값), `colors: [{ id, rgb: [r, g, b], samples }]` |
+| `roof-colors.json` | 건물별 지붕 색 목록 | `meta`(source `ngii-ortho`, 도엽, 촬영연도, `gsd_m`, 원점 규칙, 생성 시각, 건수, 뺀 사유별 건수, 문턱값, 팔레트 출발값 `paletteSeed`), `colors: [{ id, rgb: [r, g, b], samples }]`(id 오름차순), `excluded: { insufficientSamples: [id], suspectedMasking: [id] }` |
 
 - `id`는 `buildings.json`의 `id`와 같다. 약 5,800동이라 수백 KB 이하로 예상하고, 저장소에 올린다.
 

@@ -75,7 +75,7 @@ TIFF 읽기·도엽 위치 (T2) ─┐                     │
 - [x] Task 1: 색 공용 모듈 (OKLab, 중앙값, 최근접, 벽 톤, k-평균)
 - [x] Task 2: TIFF 읽기와 도엽 위치 계산
 - [x] Task 3: 건물 지붕 표본, 대표색, 보안 처리 점수
-- [ ] Task 4: 정제 단계 `roofcolors`와 데이터 계약
+- [x] Task 4: 정제 단계 `roofcolors`와 데이터 계약
 - [ ] Task 5: 정합·판정 확인 그림
 
 ### Checkpoint 1: 데이터 (사람 확인)

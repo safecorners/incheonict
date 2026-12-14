@@ -21,5 +21,12 @@
   "origin": { "lon": 126.66, "lat": 37.485 },
   "focus": { "name": "인천 내륙 건물 분포 중심", "center": [126.681, 37.492], "size_m": [2000, 1500] },
   "buildingsCoverageNote": "인천 SHP를 좌표로 거른다. AOI(인천 − 강화 − 옹진 − 영종) 안에 꼭짓점이 모두 든 건물만 남긴다.",
-  "output": "incheon-map.html"
+  "output": "incheon-map.html",
+  "experiments": {
+    "roofColor": {
+      "sheets": ["37611005", "37611015"],
+      "orthoDir": "maps/raw/manual/ngii-ortho",
+      "captureYear": 2025
+    }
+  }
 }
