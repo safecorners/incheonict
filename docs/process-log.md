@@ -2588,3 +2588,12 @@ $ node scripts/roof-overlay.mjs --swatches
   - 테스트가 잡는지: 도엽 고르기를 «첫 도엽»으로, 두께 오프셋을 0으로, 세기를 닫힌 구간으로, 고리 닫기를 빼기를 하나씩 넣으면 각각 1개가 실패했다. 평균을 한 줄만 하는 변형은 처음에 잡지 못해서, 평균 테스트 무늬를 행마다 다르게 바꿔 잡게 했다.
 - **RED → GREEN**: `tests/png.test.mjs`를 먼저 써서 모듈이 없어 실패(`ERR_MODULE_NOT_FOUND`)하는 것을 봤고, 구현 뒤 처음 실행에서 9개 모두 통과했다. 테마 테스트 3개는 `THEME.diagnostics`가 없어 실패하는 것을 본 뒤 값을 더했다. `tests/roof-overlay.test.mjs`도 모듈이 없어 실패하는 것을 본 뒤 구현했고, 지역 설정에 `overlay`를 더하자 `tests/roof-colors.test.mjs`의 설정 비교 1개가 실패해 고쳤다. 그 뒤 원본 블록 평균을 함수 하나로 모으고 픽셀마다 도엽 목록을 거르던 것을 루프 밖으로 뺐다(그림 바이트는 그대로).
 - **확인**: `tests/png.test.mjs` 9개, `tests/roof-overlay.test.mjs` 29개, `tests/theme.test.mjs` 15개 통과. 전체 1044개 통과(실패 0, 건너뜀 0). 바꾸기 전에는 1003개였다. 새 파일 네 개(`scripts/lib/png.mjs`, `scripts/roof-overlay.mjs`, `tests/png.test.mjs`, `tests/roof-overlay.test.mjs`)와 고친 `src/theme.js`, `tests/theme.test.mjs`, `tests/roof-colors.test.mjs`는 `findComments`로 따로 봤고 주석은 0개였다.
+
+### Checkpoint 1: 데이터 (2026-12-14)
+
+- **테스트**: `node --test tests/` 1044개 통과.
+- **사람에게 보낸 것**: `overlay-chinatown.png`, `overlay-inner-harbor.png`, `swatches.png` 세 장과 다음 제안이다.
+  - 정합과 보안 처리 자동 판정(문턱값 3)은 이대로 두고, 손으로 그린 다각형은 쓰지 않는다.
+  - 팔레트는 Task 7에서 붉은 기와 색이 들어가게 다듬는다.
+- **사람의 응답**: 그림을 받은 뒤 «채색을 끝까지 진행해서 마지막에 내가 비교할 수 있게 해줘»라고 했다. 제안에 반대하지 않고 진행을 맡긴 것으로 보고 위 두 제안대로 간다. 그림 하나하나에 대한 명시적 승인 문구는 아니어서 그대로 적어 둔다.
+- **사람 확인으로 남긴 것**: 팔레트와 벽 톤 계수는 Checkpoint 2를 따로 멈추지 않고 마지막 비교(스크린샷 여섯 장과 변형 화면)에서 함께 본다.

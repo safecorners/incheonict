@@ -135,8 +135,8 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 
 **수용 기준:**
 - [x] PNG 인코더 결과를 다시 읽어 크기와 픽셀이 같다(테스트 안에서 IHDR·IDAT를 inflate해 비교).
-- [ ] 두 확인 그림이 만들어지고, 외곽선이 지붕과 맞는다(사람 확인).
-- [ ] 내항 구역에서는 «보안 처리 의심» 색이, 차이나타운 육지에서는 «색 뽑음» 색이 대부분이다(사람 확인, 수치는 process-log).
+- [x] 두 확인 그림이 만들어지고, 외곽선이 지붕과 맞는다(사람 확인).
+- [x] 내항 구역에서는 «보안 처리 의심» 색이, 차이나타운 육지에서는 «색 뽑음» 색이 대부분이다(사람 확인, 수치는 process-log).
 - [x] 판정 색은 테마의 이름 붙은 값이다(테마 밖 색 리터럴 금지).
 
 **검증:**
@@ -155,10 +155,10 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 **규모:** M
 
 ### Checkpoint 1: 데이터 (사람 확인)
-- [ ] `node --test tests/` 통과
-- [ ] 확인 그림 두 장을 사람이 보고 정합과 보안 처리 판정을 승인한다. 잘못 잡히면 손으로 그린 다각형으로 바꿀지 정한다
-- [ ] 팔레트 출발값 8색 견본과 차이나타운 건물 색 견본을 사람이 본다
-- [ ] process-log에 Checkpoint 1 기록
+- [x] `node --test tests/` 통과
+- [x] 확인 그림 두 장을 사람이 보고 정합과 보안 처리 판정을 승인한다. 잘못 잡히면 손으로 그린 다각형으로 바꿀지 정한다
+- [x] 팔레트 출발값 8색 견본과 차이나타운 건물 색 견본을 사람이 본다
+- [x] process-log에 Checkpoint 1 기록
 
 ---
 
