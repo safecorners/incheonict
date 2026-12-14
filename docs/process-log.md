@@ -2765,3 +2765,83 @@ $ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
   - 사진 모드에서는 지붕에 사진 색, 벽에 옅은 톤이 칠해진다. 팔레트 모드에서는 붉은 기와·녹색·파랑·회색 계열로 나뉜다. 흰 모형 모드는 지금 화면과 같다.
   - 재질 uniform `roofColorMode`만 0/2/1로 바꿨다. 세 모드 모두 draw call 47, 삼각형 2,564,515로 같고, 새로고침 없이 바로 바뀐다.
   - 기본 빌드(`/incheon-map.html`)도 콘솔 메시지 0건으로 끝까지 그려진다. 건물 214,581동이 있고, 건물 색 재질(`roof-color-8`)을 쓰는 메시는 0개다.
+
+### Task 8: 건물 색 라디오, ?roof=, 처음 시점 (2026-12-14)
+
+- **무엇**: `roof-color` 변형에서 레이어 패널 건물 항목 아래에 «건물 색» 라디오(흰 모형 / 사진 색 / 팔레트)를 두고, `?roof=`로 처음 값을 정하고, 실험 설정의 처음 시점(차이나타운)으로 연다. JSON 변형 링크가 `variants/variants/…`를 가리키던 것도 고쳤다.
+  - `src/layers/roof-color.js`: `ROOF_FLAG = { id: 'roof', label: '건물 색', apply: 'runtime', shorthand: false, choices: [white 흰 모형, photo 사진 색, palette 팔레트], default: 'photo' }`. 플래그 해석과 라디오 글이 이 한 곳에서 나온다. 값 순서는 `ROOF_MODES`와 같다(테스트).
+  - `src/techniques/flags.js`: 선택형에 `shorthand: false`를 두면 값 이름만 쓰는 줄임 플래그(`?naive` 같은)를 받지 않고, URL에도 `이름=값`으로 쓴다. `roof`가 `lodShape`의 값 이름 `roof`와 겹치기 때문이다. 그래서 `?roof`(값 없음)는 지금처럼 단순화 형상 `roof`이고, `?palette`는 모르는 플래그다.
+  - `src/techniques/codec.js`: `ROOF_COLOR_VARIANT = 'roof-color'`, `experimentFlags(build)`(roof-color 변형이면 `[ROOF_FLAG]`, 아니면 `[]`). `variantLink`는 본 빌드에서만 «JSON 변형 열기»를, `codec-json`에서만 «코덱 빌드 열기»를 만들고, 그 밖의 변형(실험 변형)은 `null`이다.
+  - `src/camera-fit.js`: `orbitOffset(distance_m, tilt_deg, bearing_deg)`, `viewCamera(view, origin)`.
+  - `src/ui/panel.js`: `createLayerPanel(root, layers, { onToggle, roofColor })`. `roofColor = { options, value, onChange }`가 있을 때만 `id`가 `buildings`인 항목의 `li`에 `fieldset.roof-color`를 더한다.
+  - `src/app.js`: 플래그 목록 `[...TECHNIQUES, ...experimentFlags(buildMeta)]`로 해석하고 새로고침 주소도 같은 목록으로 만든다. `createBuildingLayer({ …, roofMode: techniques.roof })`, 라디오 `onChange`는 `techniques.roof = mode`와 `buildingLayer.setRoofMode(mode)`만 한다. `window.__incheonMap.buildings.roofMode()`로 지금 모드를 읽을 수 있다(Task 9 스모크용).
+  - `src/index.html`: `#layers fieldset`(테두리 없음, 왼쪽 21 px 들여 써서 체크박스 뒤 이름 열에 맞춤), `#layers legend`(패널 제목과 같은 11.5 px, `--ink-muted`). 라디오 줄은 체크박스 줄의 `#layers label`·`#layers input` 규칙을 그대로 쓴다.
+- **라디오 DOM** (변형, 처음 값 photo)
+
+```html
+<fieldset class="roof-color"><legend>건물 색</legend><label><input type="radio" name="roof" value="white" data-roof="white"><span class="name">흰 모형</span></label><label><input type="radio" name="roof" value="photo" checked data-roof="photo"><span class="name">사진 색</span></label><label><input type="radio" name="roof" value="palette" data-roof="palette"><span class="name">팔레트</span></label></fieldset>
+```
+
+  - 이름이 같은 라디오 한 묶음이라 Tab으로 묶음에 들어가 방향키로 고른다. `tabindex`는 따로 두지 않는다. 묶음 이름은 `legend`다.
+- **어느 정보로 변형을 알아보나**: 라디오와 처음 시점은 `data-window`의 `experiments.roofColor`로, `?roof=` 해석은 `<meta name="build">`의 `variant`로 정한다. 플래그는 데이터 블록이 오기 전에 해석해 기법 패널(모르는 플래그 알림 포함)을 먼저 그리기 때문이다. 기법 패널을 데이터 뒤로 미루면 로딩 순서가 바뀌어 측정과 다르게 된다. 두 정보는 같은 빌드 변형에서 함께 들어간다. 앱의 `ROOF_COLOR_VARIANT`와 `scripts/build.mjs`의 이름이 같은지 테스트로 묶었다.
+- **플래그 동작**
+  - 변형: `?roof=white|photo|palette`는 그 값, 없으면 `photo`, 모르는 값(`?roof=pink`, `?roof=Palette`, `?roof=`)은 `photo`로 두고 기존 «모르는 플래그를 무시했습니다: roof=pink» 알림(기법 패널 아래, 콘솔 경고)에 남긴다.
+  - 기본 빌드: `roof`를 모르므로 다른 모르는 플래그와 똑같이 «모르는 플래그를 무시했습니다: roof=palette»로 알리고 무시한다. 기본 빌드에는 건물 색 재질을 쓰는 메시가 없어 어떤 값이든 화면은 같다.
+  - 라디오를 바꿔도 주소는 바꾸지 않는다. 다른 실행 중 기법(`lod`, `shadow` 등)도 주소를 바꾸지 않고, 새로고침 기법을 바꿀 때만 지금 상태로 주소를 다시 쓴다(`reloadHref`). 건물 색도 이 방식을 따라, 변형에서 새로고침 기법을 바꾸면 지금 라디오 값이 `roof=palette`처럼 주소에 남는다(`photo`는 기본값이라 생략).
+- **처음 시점**
+
+```js
+export function orbitOffset(distance_m, tilt_deg, bearing_deg) {
+  const t = tilt_deg * RAD;
+  const b = bearing_deg * RAD;
+  const ground_m = distance_m * Math.sin(t);
+  return [ground_m * Math.sin(b), distance_m * Math.cos(t), -ground_m * Math.cos(b)];
+}
+
+export function viewCamera({ center, distance_m, tilt_deg, bearing_deg }, origin) {
+  const [x, z] = toLocal(center, origin);
+  const [ox, oy, oz] = orbitOffset(distance_m, tilt_deg, bearing_deg);
+  return { target: [x, 0, z], position: [x + ox, oy, z + oz] };
+}
+```
+
+  - Task 6의 식 `[d·sin t·sin θ, d·cos t, −d·sin t·cos θ]`(+x 동쪽, +z 남쪽) 그대로다. θ = 180°이면 `cameraOffset(d, t)`와 1e-9 안에서 같다(테스트). 기본 빌드는 `cameraOffset`을 그대로 써서 처음 카메라 위치가 비트 단위로 같다.
+  - 인천 설정(`center` [126.619, 37.4759], 650 m, 기울기 40°, 방위 225°, 원점 126.66/37.485): 대상 (−3621.67, 0, 1013.01), 위치 (−3917.11, 497.93, 1308.45). 카메라가 초점 남서쪽 높이 약 498 m에서 북동쪽을 본다.
+  - 전체 맞춤 거리 `dist_m`(`fitDistance`)는 변형에서도 그대로 계산해 쓴다. `controls.maxDistance = dist_m × 2.5`(축소해 인천 전체까지 볼 수 있다)와 시설 마커 배율의 `fit_m`이 이 값을 쓴다. 카메라 near 5 m / far 200 km는 고정이라 650 m에서도 맞다. `minDistance` 150 m < 650 m, `maxPolarAngle` 80° > 40°. 그림자 범위·AO 반경·LOD·라벨은 매 프레임 실제 카메라 거리와 위치로 계산해 따로 손댈 것이 없다.
+- **JSON 변형 링크**: 실험 변형에서는 링크를 숨겼다. 상대 경로로 고치면 `variants/incheon-map-codec-json.html`(본 빌드의 JSON 변형)로 가는데, 그 파일에는 지붕 색이 없어 «이 화면의 JSON 변형»이 아니다. 기법 패널의 «압축 코덱 켬 codec» 줄은 그대로 남는다.
+- **대비**: 라디오 제목(legend)은 `--ink-muted` #52575f, 이름은 `--ink` #2b2f36이다. 글래스(top·bottom) 아래 지도 면 색에 뒤 채도 필터(sRGB·선형 두 방식)를 적용한 모든 조합에서 최소 4.78:1(legend), 8.84:1(이름)이다. 줄 위에 올렸을 때 바탕(`--hover`)에서는 6.67:1, 12.32:1이다. `tests/theme.test.mjs`의 «패널 글자 대비»에 index.html의 실제 색 변수를 읽어 재는 테스트를 더했다.
+- **빌드**
+
+```
+$ node scripts/build.mjs
+✓ dist/incheon-map.html (14.26 MiB) · 소스 521b29d + 커밋 안 한 변경
+$ node scripts/build.mjs --region incheon --variant roof-color
+✓ dist/variants/incheon-map-roof-color.html (14.30 MiB) · 소스 521b29d + 커밋 안 한 변경
+$ node scripts/verify.mjs dist/incheon-map.html
+크기: 14.26 MiB (gzip 6.85 MiB)
+✓ 검증 통과
+$ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
+크기: 14.30 MiB (gzip 6.87 MiB)
+✓ 검증 통과
+```
+
+- **크기**: 기본 14,951,382 B, 변형 14,993,573 B. Task 7 뒤(14,947,711 B, 14,989,902 B)보다 둘 다 +3,671 B이고 모두 소스다(`app-js` 139.7 → 142.7 KiB, `worker-js` 45.9 → 46.3 KiB: 워커가 묶는 `roof-color.js`에 `ROOF_FLAG`가 들어갔다).
+- **데이터 블록 해시 비교**: 바꾸기 전 HEAD(521b29d)로 기본 빌드를 다시 만들어 블록 해시를 저장했다(Task 6 뒤의 `after-default.json`과도 406개 모두 같음). 바꾼 뒤 기본 빌드는 406개 중 다른 블록 0개다. 변형과 기본 빌드는 Task 6·7과 같이 399개(`data-window`, `data-credits`, 건물 조각 397개)가 다르다.
+- **테스트**
+  - `tests/fixtures/fake-dom.mjs`(새): `document.createElement`, 속성·`dataset`·`style.setProperty`, `append`/`replaceChildren`, 이벤트, 체크박스·라디오 `click()`(같은 이름 라디오 해제), `outerHTML` 직렬화만 하는 작은 가짜 DOM. 패널 DOM을 Node에서 문자열로 비교하려고 만들었다.
+  - `tests/layer-panel.test.mjs`(새, 8개): 기본 빌드 패널 DOM이 이 작업 전과 같음(바꾸기 전 코드로 직렬화한 문자열을 고정), `roofColor: null`도 같음, 변형은 건물 항목에만 fieldset이 더해지고 나머지 DOM이 같음, 이름이 같은 라디오 묶음·`tabindex` 없음·legend, 처음 값 체크, 고르면 `onChange`를 그 값으로 한 번씩 부르고 건물 체크박스는 그대로, 건물 레이어가 없으면 라디오 없음, 가짜 three의 실제 건물 레이어에 이어 세 모드를 고르면 `roofMode()`가 바뀌고 카메라 위치·대상과 주소(`location.assign` 호출 없음)가 그대로.
+  - `tests/techniques.test.mjs`(+8): `shorthand: false` 해석과 왕복, `?roof=` 세 값·없음·모르는 값·`?palette`·`?roof`(단순화 형상)·새로고침 주소, 기본 빌드에서는 모르는 플래그.
+  - `tests/codec-variant.test.mjs`(+3): 실험 변형은 링크 없음(file·http·https), `experimentFlags`, 앱과 빌드 스크립트의 변형 이름이 같음.
+  - `tests/camera-fit.test.mjs`(+6): 방위 180° = `cameraOffset`, 방위 0°·90°·225°의 방향, 길이와 높이, `viewCamera`의 대상·위치, 원점을 인자로 받음, 초점에서 650 m 남서쪽 위.
+  - `tests/roof-color.test.mjs`(+3): `ROOF_FLAG` 값·기본·이름, 라디오 글, `parseRoofMode`와 맞음.
+  - `tests/page.test.mjs`(+2), `tests/theme.test.mjs`(+1): fieldset·legend 스타일, 라디오 줄이 체크박스 줄 규칙을 씀, 대비.
+- **RED → GREEN**: 새 테스트를 먼저 쓰고 `ROOF_FLAG`·`orbitOffset`이 없어(`SyntaxError: … does not provide an export`) 모듈 5개가, `#layers fieldset` 규칙이 없어 page 테스트가, 라디오 색을 못 찾아 theme 테스트가 실패하는 것을 봤다. 기본 패널 DOM 고정 테스트는 바꾸기 전 코드로 문자열을 뽑아 만든 것이라 처음부터 통과해야 하는 테스트다.
+- **확인**: `node --test tests/page.test.mjs tests/techniques.test.mjs tests/roof-color.test.mjs` 통과. 전체 1146개 통과(실패 0, 건너뜀 0). 바꾸기 전에는 1115개였다. 고치거나 만든 파일 15개(`src/` 7개, 테스트 8개)를 `findComments`로 따로 봤고 주석은 0개였다.
+- **남은 확인**(상위 에이전트, 앱 안 브라우저): 변형이 차이나타운 시점으로 열리는지, 라디오 세 값이 바로 바뀌고 카메라가 그대로인지, `?roof=palette`·`?roof=pink`(알림), 기본 빌드에 라디오가 없고 처음 시점이 그대로인지, 변형 기법 패널에 «JSON 변형 열기» 링크가 없는지.
+- **앱 안 브라우저 확인** (상위 에이전트):
+  - 변형은 차이나타운 남서쪽 650 m, 40° 시점으로 열린다. 카메라 (−3917.1, 497.9, 1308.4), 대상 (−3621.7, 0, 1013.0)으로 계산과 같다. 콘솔 메시지는 0건이다.
+  - 레이어 패널의 건물 줄 아래에 «건물 색» 라디오 세 개가 들여 써져 있다. 클릭으로 팔레트를 고르고 방향키 ↑ 두 번으로 흰 모형까지 갔다. 그동안 카메라와 주소가 그대로였고, draw call 47, 삼각형 2,564,515도 같았다.
+  - `?roof=palette`는 팔레트로 연다. 변형의 링크에 «JSON 변형 열기»가 없다.
+  - `?roof=pink`는 사진 색으로 열고 콘솔에 «모르는 플래그를 무시했습니다: roof=pink»가 뜬다.
+  - 기본 빌드 `?roof=palette`: 라디오가 0개이고, 같은 «모르는 플래그» 경고가 뜬다. 처음 화면은 전과 같은 인천 전체 시점이다.
+  - 브라우저 패널이 숨겨진 동안에는 페이지가 백그라운드로 돌아 로딩이 30초 넘게 걸렸다. 앱 문제가 아니라 확인 환경 때문이다.

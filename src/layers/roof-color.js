@@ -7,6 +7,17 @@ export function parseRoofMode(value) {
   return typeof value === 'string' && Object.hasOwn(ROOF_MODES, value) ? value : DEFAULT_ROOF_MODE;
 }
 
+const ROOF_MODE_LABELS = Object.freeze({ white: '흰 모형', photo: '사진 색', palette: '팔레트' });
+
+export const ROOF_FLAG = Object.freeze({
+  id: 'roof',
+  label: '건물 색',
+  apply: 'runtime',
+  shorthand: false,
+  choices: Object.keys(ROOF_MODES).map((value) => Object.freeze({ value, label: ROOF_MODE_LABELS[value] })),
+  default: DEFAULT_ROOF_MODE,
+});
+
 export const ROOF_ROW_BYTES = 8;
 export const ROOF_ATTRIBUTES = Object.freeze([
   { name: 'roofPhoto', itemSize: 4, offset: 0, normalized: true },

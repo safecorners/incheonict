@@ -111,6 +111,27 @@ describe('패널 글자 대비 (WCAG AA 4.5:1)', () => {
     }
   });
 
+  test('«건물 색» 라디오의 제목(legend)과 이름은 글래스 위에서 4.5:1 이상이다 (index.html의 실제 색)', () => {
+    const html = readFileSync(join(SRC, 'index.html'), 'utf8');
+    const colorVar = (selector) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const body = html.match(new RegExp(`(?:^|[\\s}])${escaped}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+      return body.match(/(?:^|;)\s*color:\s*var\(--([a-z-]+)\)/)?.[1] ?? 'ink';
+    };
+    const radioText = [colorVar('#layers legend'), colorVar('#layers .roof-color .name')];
+    assert.deepEqual(radioText, ['ink-muted', 'ink']);
+    for (const backdrop of AREA_COLORS().flatMap(BACKDROP_FILTER_VARIANTS)) {
+      for (const layer of ['top', 'bottom']) {
+        const behind = over(THEME.glass[layer], backdrop);
+        for (const name of radioText) {
+          const ratio = contrast(hexRgb(THEME.css[name]), behind);
+          assert.ok(ratio >= 4.5, `${name} on glass-${layer} over ${backdrop.map(Math.round)}: ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+    for (const name of radioText) assert.ok(contrast(hexRgb(THEME.css[name]), hexRgb(THEME.css.hover)) >= 4.5, `${name} on hover`);
+  });
+
   test('글래스를 끄거나 지원하지 않을 때의 불투명 바탕에서도 4.5:1 이상이다', () => {
     for (const name of PANEL_TEXT) assert.ok(contrast(hexRgb(THEME.css[name]), hexRgb(THEME.css.card)) >= 4.5, name);
   });

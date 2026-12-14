@@ -1,6 +1,35 @@
 const fmt = (n) => n.toLocaleString('ko-KR');
 
-export function createLayerPanel(root, layers, { onToggle = () => {} } = {}) {
+const ROOF_COLOR_LAYER = 'buildings';
+const ROOF_COLOR_LEGEND = '건물 색';
+
+function roofColorGroup({ options, value, onChange }) {
+  const group = document.createElement('fieldset');
+  group.className = 'roof-color';
+  const legend = document.createElement('legend');
+  legend.textContent = ROOF_COLOR_LEGEND;
+  group.append(legend);
+  for (const option of options) {
+    const label = document.createElement('label');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'roof';
+    radio.value = option.value;
+    radio.checked = option.value === value;
+    radio.dataset.roof = option.value;
+    radio.addEventListener('change', () => {
+      if (radio.checked) onChange(option.value);
+    });
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = option.label;
+    label.append(radio, name);
+    group.append(label);
+  }
+  return group;
+}
+
+export function createLayerPanel(root, layers, { onToggle = () => {}, roofColor = null } = {}) {
   root.replaceChildren();
   const heading = document.createElement('h2');
   heading.textContent = '레이어';
@@ -30,6 +59,7 @@ export function createLayerPanel(root, layers, { onToggle = () => {} } = {}) {
     count.setAttribute('aria-hidden', 'true');
     label.append(box, swatch, name, count);
     li.append(label);
+    if (roofColor && layer.id === ROOF_COLOR_LAYER) li.append(roofColorGroup(roofColor));
     list.append(li);
   }
   root.append(heading, list);

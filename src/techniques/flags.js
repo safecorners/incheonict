@@ -1,6 +1,7 @@
 const isChoice = (t) => Array.isArray(t.choices);
 const isRange = (t) => Array.isArray(t.range);
 const isBuild = (t) => t.apply === 'build';
+const takesShorthand = (t) => isChoice(t) && t.shorthand !== false;
 
 export function defaultState(techniques, fromBuild = {}) {
   const state = {};
@@ -45,7 +46,7 @@ export function parseFlags(search, techniques, fromBuild = {}) {
   const state = defaultState(techniques, fromBuild);
   const unknown = [];
   const byId = new Map(techniques.map((t) => [t.id, t]));
-  const choiceOwner = new Map(techniques.filter(isChoice).flatMap((t) => t.choices.map((c) => [c.value, t])));
+  const choiceOwner = new Map(techniques.filter(takesShorthand).flatMap((t) => t.choices.map((c) => [c.value, t])));
   for (const raw of search.replace(/^\?/, '').split('&').filter(Boolean)) {
     const text = decodedOrRaw(raw);
     const [name, value] = splitFlag(text);
@@ -61,7 +62,7 @@ export function parseFlags(search, techniques, fromBuild = {}) {
 const startsWithLetter = (value) => /^[a-z]/i.test(value);
 
 function flagFor(t, value) {
-  if (isChoice(t)) return startsWithLetter(value) ? value : `${t.id}=${value}`;
+  if (isChoice(t)) return takesShorthand(t) && startsWithLetter(value) ? value : `${t.id}=${value}`;
   if (value === false) return `${t.id}=off`;
   if (isRange(t)) return `${t.id}=${value}`;
   return t.id;

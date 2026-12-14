@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { TECHNIQUES } from '../src/techniques/registry.js';
 import { defaultState, parseFlags, toFlags, panelRows, reloadHref } from '../src/techniques/flags.js';
+import { ROOF_FLAG } from '../src/layers/roof-color.js';
 
 const SAMPLE = [
   { id: 'mesh', label: '건물 형상', apply: 'reload', choices: [{ value: 'naive', label: '건물마다 메시' }, { value: 'merge', label: '전체 병합' }], default: 'merge' },
@@ -253,5 +254,59 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     const mesh = TECHNIQUES.find((t) => t.id === 'mesh');
     assert.deepEqual(mesh.choices.map((c) => c.value), ['naive', 'merge', 'chunk']);
     assert.equal(mesh.default, 'chunk');
+  });
+});
+
+describe('줄임 플래그를 받지 않는 선택형 (shorthand: false)', () => {
+  const NAMED = [...SAMPLE, { id: 'tone', label: '색조', apply: 'runtime', shorthand: false, choices: [{ value: 'warm', label: '따뜻' }, { value: 'cool', label: '차가움' }], default: 'warm' }];
+
+  test('이름=값으로만 고르고, 값 이름만 쓰면 모르는 플래그다', () => {
+    assert.equal(parseFlags('?tone=cool', NAMED).state.tone, 'cool');
+    assert.deepEqual(parseFlags('?cool', NAMED), { state: defaultState(NAMED), unknown: ['cool'] });
+  });
+
+  test('URL에도 이름=값으로 쓰고 왕복이 같다', () => {
+    const state = { ...defaultState(NAMED), tone: 'cool' };
+    assert.equal(toFlags(state, NAMED), '?tone=cool');
+    assert.deepEqual(parseFlags(toFlags(state, NAMED), NAMED), { state, unknown: [] });
+  });
+});
+
+describe('?roof= (건물 색 처음 값, roof-color 변형만)', () => {
+  const VARIANT_FLAGS = [...TECHNIQUES, ROOF_FLAG];
+
+  test('세 값을 읽는다', () => {
+    for (const mode of ['white', 'photo', 'palette']) {
+      assert.deepEqual(parseFlags(`?roof=${mode}`, VARIANT_FLAGS), { state: { ...defaultState(VARIANT_FLAGS), roof: mode }, unknown: [] });
+    }
+  });
+
+  test('없으면 photo이고 경고가 없다', () => {
+    assert.deepEqual(parseFlags('', VARIANT_FLAGS), { state: defaultState(VARIANT_FLAGS), unknown: [] });
+    assert.equal(defaultState(VARIANT_FLAGS).roof, 'photo');
+  });
+
+  test('모르는 값은 photo로 두고 «모르는 플래그» 목록에 남긴다', () => {
+    const { state, unknown } = parseFlags('?roof=pink&roof=Palette&roof=', VARIANT_FLAGS);
+    assert.equal(state.roof, 'photo');
+    assert.deepEqual(unknown, ['roof=pink', 'roof=Palette', 'roof=']);
+  });
+
+  test('값 이름만으로는 고르지 않는다: ?palette는 모르는 플래그, ?roof는 지금처럼 단순화 형상 roof다', () => {
+    assert.deepEqual(parseFlags('?palette', VARIANT_FLAGS).unknown, ['palette']);
+    const { state, unknown } = parseFlags('?roof', VARIANT_FLAGS);
+    assert.deepEqual([state.roof, state.lodShape, unknown], ['photo', 'roof', []]);
+  });
+
+  test('새로고침 기법을 바꿔 다시 열 때 지금 건물 색을 이름=값으로 남긴다 (photo는 생략)', () => {
+    const state = { ...defaultState(VARIANT_FLAGS), roof: 'palette', worker: false };
+    assert.equal(reloadHref('http://localhost:8765/variants/incheon-map-roof-color.html', state, VARIANT_FLAGS), 'http://localhost:8765/variants/incheon-map-roof-color.html?worker=off&roof=palette');
+    assert.equal(toFlags(defaultState(VARIANT_FLAGS), VARIANT_FLAGS), '');
+  });
+
+  test('기본 빌드는 roof를 모른다: 다른 모르는 플래그처럼 무시하고 목록에 남긴다', () => {
+    const { state, unknown } = parseFlags('?roof=palette', TECHNIQUES);
+    assert.deepEqual([state, unknown], [defaultState(TECHNIQUES), ['roof=palette']]);
+    assert.equal('roof' in state, false);
   });
 });

@@ -204,5 +204,18 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
   test('닫기 버튼(정보 카드, 패널)은 원형이다', () => {
     assert.match(ruleBody('.card .close') ?? '', /border-radius:\s*50%/);
   });
-});
 
+  test('«건물 색» 라디오 묶음(#layers fieldset)은 테두리 없이 건물 항목 아래로 들여 쓰고, 제목(legend)은 패널 제목과 같은 작은 글씨다', () => {
+    const fieldset = ruleBody('#layers fieldset') ?? '';
+    assert.match(fieldset, /border:\s*0/);
+    assert.match(fieldset, /margin:[^;]*\d+px/);
+    const legend = ruleBody('#layers legend') ?? '';
+    assert.match(legend, /font-size:\s*11\.5px/);
+    assert.match(legend, /color:\s*var\(--ink-muted\)/);
+  });
+
+  test('라디오도 체크박스와 같은 줄 모양(#layers label)과 강조색(#layers input)을 쓴다', () => {
+    assert.match(ruleBody('#layers label') ?? '', /display:\s*flex/);
+    assert.match(ruleBody('#layers input') ?? '', /accent-color:\s*var\(--ink\)/);
+  });
+});

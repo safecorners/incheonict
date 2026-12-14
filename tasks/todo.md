@@ -235,14 +235,14 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 - 바꾸면 재질 uniform만 바뀐다.
 
 **수용 기준:**
-- [ ] 변형에서만 라디오가 있고, 기본 빌드의 패널 DOM은 이 작업 전과 같다.
-- [ ] `?roof=` 해석: 세 값, 없음(→ `photo`), 모르는 값(→ `photo`와 «모르는 플래그» 알림, 기존 방식)
-- [ ] 라디오를 바꾸면 카메라 위치와 대상이 그대로이고 새로고침이 없다.
-- [ ] 라디오 글자가 글래스 위 WCAG AA 4.5:1이다(기존 대비 테스트에 포함).
+- [x] 변형에서만 라디오가 있고, 기본 빌드의 패널 DOM은 이 작업 전과 같다.
+- [x] `?roof=` 해석: 세 값, 없음(→ `photo`), 모르는 값(→ `photo`와 «모르는 플래그» 알림, 기존 방식)
+- [x] 라디오를 바꾸면 카메라 위치와 대상이 그대로이고 새로고침이 없다.
+- [x] 라디오 글자가 글래스 위 WCAG AA 4.5:1이다(기존 대비 테스트에 포함).
 
 **검증:**
-- [ ] `node --test tests/page.test.mjs tests/techniques.test.mjs tests/roof-color.test.mjs`
-- [ ] 변형을 로컬 서버로 열어 세 모드를 눈으로 본다(앱 안 브라우저)
+- [x] `node --test tests/page.test.mjs tests/techniques.test.mjs tests/roof-color.test.mjs`
+- [x] 변형을 로컬 서버로 열어 세 모드를 눈으로 본다(앱 안 브라우저)
 
 **의존:** Task 7
 

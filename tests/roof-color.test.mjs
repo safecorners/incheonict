@@ -7,6 +7,7 @@ import {
   ROOF_ROW_BYTES,
   ROOF_ATTRIBUTES,
   parseRoofMode,
+  ROOF_FLAG,
   roofRows,
   spreadRows,
   roofAttributesFrom,
@@ -209,5 +210,21 @@ describe('createRoofColoring (모드 uniform과 재질 패치)', () => {
     const patched = createRoofColoring(LOOK).patch({});
     assert.throws(() => patched.onBeforeCompile({ ...shaderLike(), fragmentShader: '#include <common>\nvoid main() {}' }), /color_fragment/);
     assert.throws(() => patched.onBeforeCompile({ ...shaderLike(), vertexShader: '#include <common>\nvoid main() {}' }), /color_vertex/);
+  });
+});
+
+describe('ROOF_FLAG (?roof= 플래그와 «건물 색» 라디오)', () => {
+  test('값은 ROOF_MODES 순서 그대로, 기본은 photo, 이름은 «건물 색»', () => {
+    assert.deepEqual(ROOF_FLAG.choices.map((c) => c.value), Object.keys(ROOF_MODES));
+    assert.equal(ROOF_FLAG.default, DEFAULT_ROOF_MODE);
+    assert.deepEqual([ROOF_FLAG.id, ROOF_FLAG.label, ROOF_FLAG.apply, ROOF_FLAG.shorthand], ['roof', '건물 색', 'runtime', false]);
+  });
+
+  test('라디오 글은 흰 모형 / 사진 색 / 팔레트', () => {
+    assert.deepEqual(ROOF_FLAG.choices.map((c) => c.label), ['흰 모형', '사진 색', '팔레트']);
+  });
+
+  test('플래그로 읽은 값은 parseRoofMode가 그대로 받는다', () => {
+    for (const { value } of ROOF_FLAG.choices) assert.equal(parseRoofMode(value), value);
   });
 });

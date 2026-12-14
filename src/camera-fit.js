@@ -1,7 +1,22 @@
+import { toLocal } from './geo/project.js';
+
 const RAD = Math.PI / 180;
 
 export function cameraOffset(distance_m, tilt_deg) {
   return [0, distance_m * Math.cos(tilt_deg * RAD), distance_m * Math.sin(tilt_deg * RAD)];
+}
+
+export function orbitOffset(distance_m, tilt_deg, bearing_deg) {
+  const t = tilt_deg * RAD;
+  const b = bearing_deg * RAD;
+  const ground_m = distance_m * Math.sin(t);
+  return [ground_m * Math.sin(b), distance_m * Math.cos(t), -ground_m * Math.cos(b)];
+}
+
+export function viewCamera({ center, distance_m, tilt_deg, bearing_deg }, origin) {
+  const [x, z] = toLocal(center, origin);
+  const [ox, oy, oz] = orbitOffset(distance_m, tilt_deg, bearing_deg);
+  return { target: [x, 0, z], position: [x + ox, oy, z + oz] };
 }
 
 export function projectToView(point, target, distance_m, { fov_deg, aspect, tilt_deg }) {
