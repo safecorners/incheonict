@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { ROOT } from './common.mjs';
+import { ROOF_COLOR_VARIANT } from '../../src/techniques/codec.js';
+import { ROOF_MODES } from '../../src/layers/roof-color.js';
 
 export const DEFAULT_VIEWPORT = [1440, 813];
 export const FIRST_SCREEN = ['title', 'menu', 'source'];
@@ -107,4 +109,60 @@ export function markerPxProblems(step, seen, expected) {
     off(seen.hydrant, expected.hydrant) ? `${step}: 소화전 반지름 ${seen.hydrant.toFixed(2)} px (기대 ${expected.hydrant} px)` : null,
     off(seen.shared, SHARED_MARKER_PX) ? `${step}: 공유 반지름 ${seen.shared.toFixed(2)} px (기대 ${SHARED_MARKER_PX} px)` : null,
   ].filter(Boolean);
+}
+
+export function smokeRoute(build) {
+  return build?.variant === ROOF_COLOR_VARIANT ? 'roof-compare' : 'default';
+}
+
+export const COMPARE_VIEWS = ['oblique', 'top'];
+export const ROOF_MODE_ORDER = Object.keys(ROOF_MODES);
+export const TOP_VIEW = { distance_m: 750, tilt_deg: 1 };
+
+export function compareShotName(view, mode) {
+  if (!COMPARE_VIEWS.includes(view)) throw new Error(`모르는 비교 시점: ${view}`);
+  if (!ROOF_MODE_ORDER.includes(mode)) throw new Error(`모르는 건물 색 모드: ${mode}`);
+  return `roof-${view}-${mode}`;
+}
+
+export function compareShotPlan() {
+  return COMPARE_VIEWS.flatMap((view) => ROOF_MODE_ORDER.map((mode) => ({ view, mode, name: compareShotName(view, mode) })));
+}
+
+const RAD = Math.PI / 180;
+
+export function topViewCamera({ position, target }, { distance_m, tilt_deg }) {
+  const dx = position[0] - target[0];
+  const dz = position[2] - target[2];
+  const horizontal = Math.hypot(dx, dz);
+  const [ux, uz] = horizontal > 0 ? [dx / horizontal, dz / horizontal] : [0, 1];
+  const ground_m = distance_m * Math.sin(tilt_deg * RAD);
+  return {
+    target: [...target],
+    position: [target[0] + ux * ground_m, target[1] + distance_m * Math.cos(tilt_deg * RAD), target[2] + uz * ground_m],
+  };
+}
+
+const CAMERA_TOLERANCE_M = 1e-3;
+const gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+const perMode = (samples, key) => samples.map((s) => `${s.requested} ${s[key].toLocaleString('en-US')}`).join(', ');
+const allSame = (values) => values.every((v) => v === values[0]);
+
+export function roofModeProblems(view, samples, before) {
+  const problems = [];
+  const requested = samples.map((s) => s.requested).join(',');
+  if (requested !== ROOF_MODE_ORDER.join(',')) problems.push(`${view}: 고른 모드 ${requested || '없음'} (기대 ${ROOF_MODE_ORDER.join(',')})`);
+  for (const s of samples) {
+    if (s.mode !== s.requested) problems.push(`${view}: ${s.requested}를 골랐는데 roofMode()가 ${s.mode}입니다`);
+    if (s.checked !== s.requested) problems.push(`${view}: ${s.requested}를 골랐는데 체크된 라디오가 ${s.checked}입니다`);
+  }
+  if (!allSame(samples.map((s) => s.calls))) problems.push(`${view}: draw call이 모드마다 다릅니다 (${perMode(samples, 'calls')})`);
+  if (!allSame(samples.map((s) => s.triangles))) problems.push(`${view}: 삼각형 수가 모드마다 다릅니다 (${perMode(samples, 'triangles')})`);
+  for (const s of samples) {
+    const positionGap = gap(s.position, before.position);
+    const targetGap = gap(s.target, before.target);
+    if (positionGap > CAMERA_TOLERANCE_M) problems.push(`${view}: ${s.requested}를 고른 뒤 카메라 위치가 ${positionGap.toFixed(3)} m 움직였습니다`);
+    if (targetGap > CAMERA_TOLERANCE_M) problems.push(`${view}: ${s.requested}를 고른 뒤 카메라 초점이 ${targetGap.toFixed(3)} m 움직였습니다`);
+  }
+  return problems;
 }

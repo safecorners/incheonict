@@ -2852,3 +2852,95 @@ $ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
 - 기본 빌드는 데이터 블록 406개가 V3와 같다(Task 6·7·8마다 해시 비교). 라디오가 없고 처음 시점도 같다. 늘어난 것은 앱·워커 소스 약 31 KB다(`worker-js` 31.6 → 46.3 KiB, 워커가 테마·OKLab 모듈을 함께 묶는다).
 - 세 모드는 상위 에이전트가 앱 안 브라우저에서 봤다(Task 7·8 기록).
 - **사람 확인을 마지막 비교로 넘김**: 사람이 «채색을 끝까지 진행해서 마지막에 내가 비교할 수 있게 해줘»라고 했다. 그래서 여기서 멈추지 않는다. 벽 톤 계수(0.35, 0.5)와 팔레트 8색은 Task 7 값 그대로 Task 9 스크린샷을 찍고, 사람이 그 여섯 장과 변형 화면을 보고 조정할지 정한다.
+
+### Task 9: 변형 스모크와 비교 스크린샷 (2026-12-14)
+
+- **무엇**: `scripts/smoke-ui.mjs`에 roof-color 변형 경로를 더했다. 사람이 «채색을 끝까지 진행해서 마지막에 내가 비교할 수 있게 해줘»라고 해서, 변형 스모크 1회와 기본 빌드 스모크 2회(1440×813, 375×812)를 돌렸다. `measure.mjs`와 `?naive`는 돌리지 않았다.
+  - **경로 고르기**: 옵션을 더하지 않았다. `ready` 뒤 `<meta name="build">`를 읽어 `smokeRoute(build)`가 `variant === 'roof-color'`(앱의 `ROOF_COLOR_VARIANT`를 그대로 가져옴)이면 `'roof-compare'`, 그 밖(본 빌드, `codec-json`, 빌드 정보 없음)은 `'default'`다. 같은 파일을 열면 늘 같은 경로라 플래그를 잊을 일이 없다.
+  - **변형에서도 보는 것**: 처음 화면(제목·버튼 줄·출처만, 겹침 없음), 레이어 → 기법 → `Esc`(열린 패널·`aria-expanded`·포커스, 레이어 목록 순서), 출처 펼침, 콘솔 에러 0건. 함수(`checkFirstScreen`, `checkMenuSteps`, `checkSourceToggle`)로 나눠 기본 경로와 같은 코드를 쓴다.
+  - **변형에서 건너뛰는 것**: 첫 화면이 인천 전체 시점이어야 뜻이 있는 단계다. 첫 화면 마커(1 px 기대), 화면 안 소방서를 눌러 뜨는 정보 카드와 «정보 카드 + 레이어 패널», 전체 화면(그 소방서 좌표를 다시 누름), 가까운 화면 마커. 앱 코드는 기본 빌드와 같아서 기본 빌드 스모크가 계속 본다. 기본 경로의 단계·순서·판정은 바꾸지 않았다(`runDefaultSteps`로 옮기기만 함).
+  - **모드 판정**: 시점마다 레이어 패널을 열고 «건물 색» 라디오의 `label`(`label:has(> input[data-roof=…])`)을 CDP 마우스로 눌러 흰 모형 → 사진 색 → 팔레트로 고른다. 처음 값이 사진 색이라 순서마다 실제로 모드가 바뀐다. 레이어 버튼을 다시 눌러 패널을 닫고, 포인터를 버튼 줄의 두 버튼 사이 틈(`#menu`, 지도 밖)으로 옮긴 뒤 400 ms와 `requestAnimationFrame` 6번을 기다려 `renderer.info.render`(앱이 프레임마다 `reset`하므로 한 프레임 전체 값), `buildings.roofMode()`, 체크된 라디오, 카메라 위치·초점을 읽는다. 찍기 전에 패널이나 정보 카드가 보이면 실패다.
+  - `roofModeProblems(view, samples, before)`: 고른 모드가 `white,photo,palette` 순서 그대로인지, 모드마다 `roofMode()`와 체크된 라디오가 고른 값인지, draw call과 삼각형 수가 세 모드에서 같은지(다르면 모드별 값을 함께 냄), 카메라 위치·초점이 시점을 맞춘 직후(`before`)에서 1 mm 넘게 움직이지 않았는지.
+  - **시점**: `oblique`는 설정의 처음 시점 그대로(650 m, 기울기 40°, 방위 225°). `top`은 `topViewCamera(oblique, TOP_VIEW)`로 같은 초점, 거리 750 m, 기울기 1°, 방위는 비스듬한 시점과 같게(화면 위가 북동쪽) 둔다. 0°는 OrbitControls의 위 방향과 시선이 겹쳐 피했다. 카메라를 옮긴 뒤 1.5 s 기다린다(기본 경로의 가까운 화면과 같은 값).
+  - **스크린샷 이름**: `compareShotName(view, mode)` = `roof-<oblique|top>-<white|photo|palette>`, `compareShotPlan()`이 시점 순서 × 모드 순서로 여섯 장을 만든다. 모드 순서는 앱의 `ROOF_MODES` 키 순서다(테스트로 묶음). 변형에서 `--shots <폴더>`는 단계 PNG 대신 여섯 장을 `<폴더>/`에 바로 쓴다(크기 폴더 없음).
+- **처음 실행에서 고친 것**: 처음에는 패널을 닫은 뒤 포인터를 제목(`#title`) 위로 옮겼다. 제목은 `pointer-events: none`이라 포인터가 실제로는 지도 캔버스 위에 있었다. 그 실행에서 oblique는 draw call 281/280/283, 삼각형 4,450,496 / 4,452,132 / 4,452,152로 모드마다 달랐고 세 번 모두 «카메라 위치가 움직였습니다»였다(top은 통과). 첫 장도 지평선 가까이 보이는 다른 시점이었다. 캔버스 위 포인터가 마우스 오버 선택(덧칠 메시와 카드)과 OrbitControls에 들어간 것으로 보고, 포인터를 지도 밖인 버튼 줄 틈으로 옮겼다. 다시 돌린 실행은 아래처럼 통과했다. 카메라가 왜 회전했는지는 따로 캐지 않았다. 판정 문구에 움직인 거리를 넣어(`… 위치가 1.000 m 움직였습니다`) 다음에는 크기를 바로 알 수 있게 했다.
+- **빌드**: dist가 Task 8 커밋보다 먼저 만든 것이라 두 빌드를 다시 만들었다.
+
+```
+$ node scripts/build.mjs
+✓ dist/incheon-map.html (14.26 MiB) · 소스 f1da196
+$ node scripts/build.mjs --region incheon --variant roof-color
+✓ dist/variants/incheon-map-roof-color.html (14.30 MiB) · 소스 f1da196
+$ node scripts/verify.mjs dist/incheon-map.html
+✓ 검증 통과
+$ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
+✓ 검증 통과
+```
+
+- **변형 스모크** (1440×813)
+
+```
+$ node scripts/smoke-ui.mjs --url file://…/dist/variants/incheon-map-roof-color.html --shots docs/perf/screens/v4
+✓ 빌드: roof-color 변형 → 건물 색 비교 경로
+✓ 처음 화면: title, menu, source
+✓ 레이어 누름: 열림 layers, 포커스 menu-layers
+✓ 레이어 목록: 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역
+✓ 기법 누름: 열림 techniques, 포커스 menu-techniques
+✓ Esc: 열림 없음, 포커스 menu-techniques
+✓ 출처 펼침: 목록 376~768, 접힌 줄 776
+✓ 건물 색 oblique (거리 650 m): draw call/삼각형 white 48/2,565,238 · photo 48/2,565,238 · palette 48/2,565,238
+✓ 건물 색 top (거리 750 m): draw call/삼각형 white 46/2,449,810 · photo 46/2,449,810 · palette 46/2,449,810
+✓ 비교 스크린샷 6장 (docs/perf/screens/v4): roof-oblique-white.png, roof-oblique-photo.png, roof-oblique-palette.png, roof-top-white.png, roof-top-photo.png, roof-top-palette.png
+✓ 콘솔 에러 0건
+✓ UI 스모크 통과 (1440x813)
+```
+
+  - 모드별 수치: oblique는 세 모드 모두 draw call 48, 삼각형 2,565,238. top은 세 모드 모두 46, 2,449,810. Task 8 앱 안 브라우저 확인(47, 2,564,515)과 한두 개 차이는 창 크기가 달라서다.
+- **기본 빌드 스모크**
+
+```
+$ node scripts/smoke-ui.mjs
+✓ 처음 화면: title, menu, source
+✓ 첫 화면 마커: 소화전 0.98 px, 공유 2.54 px (거리 54146 m, 첫 화면 54146 m)
+✓ 레이어 누름: 열림 layers, 포커스 menu-layers
+✓ 레이어 목록: 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역
+✓ 기법 누름: 열림 techniques, 포커스 menu-techniques
+✓ Esc: 열림 없음, 포커스 menu-techniques
+✓ 정보 카드: title, menu, info, source
+✓ 정보 카드 + 레이어 패널: title, menu, panels, info, source
+✓ 출처 펼침: 목록 417~768, 접힌 줄 776
+✓ 전체 화면: 들어감 true/글자 숨김 true → 나옴 false/글자 숨김 false
+✓ 가까운 화면 마커: 소화전 2.51 px, 공유 2.51 px (거리 1000 m, 첫 화면 54146 m)
+✓ 콘솔 에러 0건
+✓ UI 스모크 통과 (1440x813)
+$ node scripts/smoke-ui.mjs --viewport 375x812
+✓ 처음 화면: title, menu, source
+✓ 첫 화면 마커: 소화전 1.00 px, 공유 2.60 px (거리 113203 m, 첫 화면 113203 m)
+✓ 레이어 누름: 열림 layers, 포커스 menu-layers
+✓ 레이어 목록: 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역
+✓ 기법 누름: 열림 techniques, 포커스 menu-techniques
+✓ Esc: 열림 없음, 포커스 menu-techniques
+✓ 정보 카드: title, menu, info, source
+✓ 정보 카드 + 레이어 패널: title, menu, panels, source
+✓ 출처 펼침: 목록 446~769, 접힌 줄 777
+✓ 전체 화면: 들어감 true/글자 숨김 true → 나옴 false/글자 숨김 false
+✓ 가까운 화면 마커: 소화전 2.51 px, 공유 2.51 px (거리 1000 m, 첫 화면 113203 m)
+✓ 콘솔 에러 0건
+✓ UI 스모크 통과 (375x812)
+```
+
+- **비교 스크린샷** (모두 1440×813 PNG, `docs/perf/screens/v4/`). 패널·카드는 닫혀 있고 제목, 버튼 줄, 출처 줄만 지도 위에 있다. 여섯 장 모두 로딩이 끝난 화면이다(빈 조각, 검은 면, 깜빡이는 면, 잘린 영역 없음). 라벨 배치는 같은 시점 세 장에서 같다.
+
+| 파일 | 바이트 | 본 것 |
+|---|---|---|
+| `roof-oblique-white.png` | 1,016,151 | 차이나타운을 남서쪽 위에서 비스듬히 본 화면. 왼쪽 위로 휘는 제물량로, 가운데 차이나타운로, 오른쪽 위 자유공원(연한 주황 면). 건물은 V3와 같은 흰 모형이다(밝은 회색 지붕, 벽은 아래로 갈수록 어두워지는 음영, 그림자). |
+| `roof-oblique-photo.png` | 1,049,082 | 같은 시점, 사진 색. 거의 모든 건물이 채색됐다. 지붕은 채도 낮은 청록·회녹·회색이 많고, 파랑·적갈색·갈색 지붕이 섞여 있다. 벽은 지붕과 같은 계열의 더 옅은 톤이고 아래쪽 음영은 그대로 보인다. 몇 동은 지붕이 검은색에 가깝고, 자유공원 안 작은 구조물들은 흰 모형의 작은 원기둥이 짙은 녹·회색으로 바뀌어 점처럼 보인다(나무 그늘색을 뽑은 것으로 보임). |
+| `roof-oblique-palette.png` | 1,039,038 | 같은 시점, 팔레트. 사진 색보다 채도가 높고 색이 몇 가지로 정리돼 보인다(초록, 파랑, 적갈, 황갈, 짙은 청회색, 밝은 회색). 짙은 청회색 지붕 건물은 벽도 꽤 어둡게 남아 화면 아래쪽에 짙은 덩어리가 여럿 있다. 왼쪽 가장자리의 큰 회색 건물은 황갈색이 됐다. |
+| `roof-top-white.png` | 964,235 | 같은 초점을 750 m에서 거의 바로 위로 본 화면(화면 위가 북동쪽). 흰 모형. 원근 때문에 화면 가장자리 건물은 옆벽이 조금 보인다. 화면에 담긴 범위는 비스듬한 시점의 앞쪽 절반쯤과 왼쪽 아래 월미로 일대다. |
+| `roof-top-photo.png` | 1,029,009 | 위에서 본 사진 색. 지붕 면이 화면 대부분을 차지해 색이 가장 잘 보인다. 차이나타운 골목의 적갈·파랑·청록 지붕이 촘촘히 섞여 있고, 왼쪽 아래 월미로38번길 쪽 붉은 지붕 줄과 파란 지붕도 칠해졌다. 화면 왼쪽 가장자리의 큰 건물과 왼쪽 아래(월미로 남쪽) 큰 건물은 세 모드에서 거의 같은 밝은 회색이다. 밝은 회색으로 뽑힌 것인지 색이 없어 흰 모형인 것인지는 이 그림만으로 가리지 못했다. |
+| `roof-top-palette.png` | 1,003,846 | 위에서 본 팔레트. 사진 색과 같은 건물이 같은 위치에서 팔레트 색으로 바뀌었다. 초록·파랑이 또렷해지고, 사진 색에서 회녹색이던 지붕 상당수가 짙은 청회색으로 묶였다. 왼쪽 큰 창고 지붕은 황갈색이다. |
+
+  - 이상한 점: 검은 면, z-fighting, 빠진 조각은 보지 못했다. 거의 검은 지붕(사진 색)과 짙은 청회색 덩어리(팔레트)는 데이터와 팔레트 값이 그런 것이라 Task 10에서 사람이 볼 항목이다. 벽 톤 계수(0.35, 0.5)와 팔레트 8색은 Task 7 값 그대로다.
+- **테스트** (`tests/smoke-ui.test.mjs` +16): `smokeRoute`(변형 → `roof-compare`, 본 빌드·`codec-json`·`null` → `default`), `compareShotName`(이름 규칙, 모르는 시점·모드에서 멈춤), `compareShotPlan`(여섯 장 순서, 항목 모양), 모드 순서 = `ROOF_MODES`, `topViewCamera`(초점 그대로, 거리·기울기, `TOP_VIEW`가 기울기 0~2°·700~800 m, 방위 유지, 카메라가 초점 바로 위면 남쪽에서 봄), `roofModeProblems`(통과, draw call·삼각형이 다르면 모드별 값, `roofMode()`가 안 바뀜, 라디오가 다름, 모드를 다 안 고름·하나도 안 고름, 카메라 위치·초점이 움직임과 그 거리, 1 mm 아래 차이는 통과).
+- **RED → GREEN**: 테스트를 먼저 더하고 `SyntaxError: The requested module '../scripts/lib/smoke-ui.mjs' does not provide an export named 'COMPARE_VIEWS'`로 파일 전체가 실패하는 것을 본 뒤 `scripts/lib/smoke-ui.mjs`에 함수를 더했다. 첫 실행 뒤 판정 문구에 움직인 거리를 넣을 때도 테스트 기대 문구를 먼저 바꿨다.
+- **확인**: `node --test tests/smoke-ui.test.mjs` 39개 통과. 전체 `node --test tests/` 1162개 통과(실패 0, 건너뜀 0, 전에는 1146개). 고친 파일 3개(`scripts/smoke-ui.mjs`, `scripts/lib/smoke-ui.mjs`, `tests/smoke-ui.test.mjs`)를 `findComments`로 봤고 주석은 0개다. `docs/scripts.md`의 스모크 줄에 변형 경로를 적었다.

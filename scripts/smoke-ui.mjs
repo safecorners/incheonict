@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { runMain } from './lib/common.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, MENU_STEPS, NEAR_VIEW_M, TOP_LEVEL } from './lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, smokeRoute, compareShotPlan, topViewCamera, roofModeProblems, COMPARE_VIEWS, MENU_STEPS, NEAR_VIEW_M, TOP_LEVEL, TOP_VIEW } from './lib/smoke-ui.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -71,6 +71,43 @@ const SOURCE_EXPRESSION = `JSON.stringify(Object.fromEntries(['source-list', 'so
   return [id === 'source-list' ? 'list' : 'toggle', el.hidden || r.height === 0 ? null : { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }];
 })))`;
 
+const BUILD_EXPRESSION = `document.querySelector('meta[name="build"]')?.content ?? 'null'`;
+
+const CAMERA_EXPRESSION = 'JSON.stringify({ position: window.__incheonMap.camera.position.toArray(), target: window.__incheonMap.controls.target.toArray() })';
+
+const setCameraExpression = ({ position, target }) => `(() => {
+  const m = window.__incheonMap;
+  m.camera.position.set(...${JSON.stringify(position)});
+  m.controls.target.set(...${JSON.stringify(target)});
+  m.controls.update();
+})()`;
+
+const SETTLE_FRAMES = 6;
+const MODE_SETTLE_MS = 400;
+const VIEW_SETTLE_MS = 1500;
+
+const ROOF_SAMPLE_EXPRESSION = `(async () => {
+  for (let i = 0; i < ${SETTLE_FRAMES}; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  const m = window.__incheonMap;
+  const info = m.renderer.info.render;
+  return JSON.stringify({
+    mode: m.buildings.roofMode(),
+    checked: document.querySelector('input[name="roof"]:checked')?.value ?? null,
+    calls: info.calls,
+    triangles: info.triangles,
+    position: m.camera.position.toArray(),
+    target: m.controls.target.toArray(),
+  });
+})()`;
+
+const MENU_GAP_EXPRESSION = `(() => {
+  const a = document.getElementById('menu-layers').getBoundingClientRect();
+  const b = document.getElementById('menu-techniques').getBoundingClientRect();
+  return [(a.right + b.left) / 2, (a.top + a.bottom) / 2];
+})()`;
+
+const roofLabelSelector = (mode) => `label:has(> input[data-roof="${mode}"])`;
+
 function chromeArgs(userDataDir, [w, h]) {
   return [
     `--user-data-dir=${userDataDir}`,
@@ -91,9 +128,20 @@ function createPage(cdp) {
   return {
     evaluate,
     json: async (expression) => JSON.parse(await evaluate(expression)),
+    async centerOf(selector) {
+      const center = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+      if (!center) throw new Error(`화면에 ${selector}가 없습니다`);
+      return center;
+    },
     async click(id) {
-      const center = await evaluate(`(() => { const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-      await this.clickAt(center);
+      await this.clickAt(await this.centerOf(`#${id}`));
+    },
+    async clickSelector(selector) {
+      await this.clickAt(await this.centerOf(selector));
+    },
+    async moveTo([x, y]) {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      await sleep(50);
     },
     async clickAt([x, y]) {
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
@@ -122,11 +170,156 @@ async function waitForReady(page, timeout_s, errors) {
   }
 }
 
+async function checkFirstScreen(page, shots, problems) {
+  const first = await page.json(BOXES_EXPRESSION);
+  problems.push(...firstScreenProblems(first));
+  problems.push(...overlappingPairs(first).map((pair) => `처음 화면: ${pair} 겹침`));
+  await page.shot(shots, '0-first');
+  console.log(`✓ 처음 화면: ${Object.keys(first).filter((id) => first[id]).join(', ')}`);
+}
+
+async function checkMenuSteps(page, shots, problems) {
+  for (const [k, step] of MENU_STEPS.entries()) {
+    if (step.click) await page.click(step.click);
+    else await page.press(step.key);
+    const seen = await page.json(MENU_EXPRESSION);
+    const boxes = await page.json(BOXES_EXPRESSION);
+    const found = [...menuProblems(step.name, seen, step.expect), ...overlappingPairs(boxes).map((pair) => `${step.name}: ${pair} 겹침`)];
+    problems.push(...found);
+    await page.shot(shots, `${k + 1}-${step.click ?? step.key}`);
+    console.log(`${found.length ? '✖' : '✓'} ${step.name}: 열림 ${seen.open.join(',') || '없음'}, 포커스 ${seen.focus}`);
+    if (seen.open.includes('layers')) {
+      const list = await page.json(LAYER_LIST_EXPRESSION);
+      const listFound = layerListProblems(list);
+      problems.push(...listFound);
+      console.log(`${listFound.length ? '✖' : '✓'} 레이어 목록: ${list.map((l) => l.name).join(', ')}`);
+    }
+  }
+}
+
+async function checkSourceToggle(page, shots, problems) {
+  await page.click('source-toggle');
+  const source = await page.json(SOURCE_EXPRESSION);
+  const expanded = await page.json(BOXES_EXPRESSION);
+  const sourceFound = [...opensUpwardProblems(source), ...overlappingPairs(expanded).map((pair) => `출처 펼침: ${pair} 겹침`)];
+  problems.push(...sourceFound);
+  await page.shot(shots, '6-source');
+  console.log(`${sourceFound.length ? '✖' : '✓'} 출처 펼침: 목록 ${source.list ? `${Math.round(source.list.y0)}~${Math.round(source.list.y1)}` : '없음'}, 접힌 줄 ${Math.round(source.toggle.y0)}`);
+}
+
+async function runDefaultSteps(page, cdp, viewport, shots, problems) {
+  const firstPx = await page.evaluate(MARKER_PX_EXPRESSION);
+  const firstPxFound = markerPxProblems('첫 화면 마커', firstPx, { hydrant: 1 });
+  problems.push(...firstPxFound);
+  console.log(`${firstPxFound.length ? '✖' : '✓'} 첫 화면 마커: ${describePx(firstPx)}`);
+
+  await checkMenuSteps(page, shots, problems);
+
+  const point = await page.evaluate(FACILITY_POINT_EXPRESSION);
+  if (point) await page.clickAt(point);
+  await sleep(300);
+  const withCard = await page.json(BOXES_EXPRESSION);
+  const cardFound = [
+    ...(withCard.info ? [] : [`정보 카드: 소방서를 눌러도 뜨지 않습니다 (${point ? point.map(Math.round).join(',') : '화면 안 소방서 없음'})`]),
+    ...overlappingPairs(withCard).map((pair) => `정보 카드: ${pair} 겹침`),
+  ];
+  problems.push(...cardFound);
+  await page.shot(shots, '4-info');
+  console.log(`${cardFound.length ? '✖' : '✓'} 정보 카드: ${Object.keys(withCard).filter((id) => withCard[id]).join(', ')}`);
+
+  await page.click('menu-layers');
+  const withPanel = await page.json(BOXES_EXPRESSION);
+  const panelFound = [
+    ...infoWithPanelProblems(viewport, withPanel.info),
+    ...overlappingPairs(withPanel).map((pair) => `정보 카드 + 레이어 패널: ${pair} 겹침`),
+  ];
+  problems.push(...panelFound);
+  await page.shot(shots, '5-info-layers');
+  console.log(`${panelFound.length ? '✖' : '✓'} 정보 카드 + 레이어 패널: ${Object.keys(withPanel).filter((id) => withPanel[id]).join(', ')}`);
+
+  await checkSourceToggle(page, shots, problems);
+
+  await page.click('source-toggle');
+  const FULLSCREEN_EXPRESSION = "JSON.stringify({ element: Boolean(document.fullscreenElement), textHidden: document.body.classList.contains('text-hidden'), pressed: document.getElementById('menu-fullscreen').getAttribute('aria-pressed') })";
+  await cdp.send('Page.bringToFront');
+  await page.click('menu-fullscreen');
+  await sleep(800);
+  const entered = await page.json(FULLSCREEN_EXPRESSION);
+  const hiddenBoxes = await page.json(BOXES_EXPRESSION);
+  if (point) await page.clickAt(point);
+  await sleep(300);
+  const afterPick = await page.json(BOXES_EXPRESSION);
+  await page.shot(shots, '7-fullscreen');
+  await page.click('menu-fullscreen');
+  await sleep(800);
+  const left = await page.json(FULLSCREEN_EXPRESSION);
+  const fullscreenFound = [
+    ...(entered.element ? [] : ['전체 화면: document.fullscreenElement가 비어 있습니다']),
+    ...(entered.textHidden && entered.pressed === 'true' ? [] : [`전체 화면: 글자 숨김 ${entered.textHidden}, aria-pressed ${entered.pressed}`]),
+    ...['title', 'panels', 'info'].filter((id) => hiddenBoxes[id]).map((id) => `전체 화면: ${id}가 숨지 않았습니다`),
+    ...['menu', 'source'].filter((id) => !hiddenBoxes[id]).map((id) => `전체 화면: ${id}가 사라졌습니다`),
+    ...(afterPick.info ? ['전체 화면: 글자 숨김 중에 정보 카드가 떴습니다'] : []),
+    ...(!left.element && !left.textHidden && left.pressed === 'false' ? [] : [`전체 화면 나가기: 전체 화면 ${left.element}, 글자 숨김 ${left.textHidden}, aria-pressed ${left.pressed}`]),
+  ];
+  problems.push(...fullscreenFound);
+  console.log(`${fullscreenFound.length ? '✖' : '✓'} 전체 화면: 들어감 ${entered.element}/글자 숨김 ${entered.textHidden} → 나옴 ${left.element}/글자 숨김 ${left.textHidden}`);
+
+  await page.evaluate("document.querySelector('#info .close')?.click()");
+  await page.press('Escape');
+  await page.evaluate(NEAR_VIEW_EXPRESSION);
+  await sleep(1500);
+  const nearPx = await page.evaluate(MARKER_PX_EXPRESSION);
+  const nearPxFound = markerPxProblems('가까운 화면 마커', nearPx, { hydrant: 2.5 });
+  problems.push(...nearPxFound);
+  await page.shot(shots, '8-near');
+  console.log(`${nearPxFound.length ? '✖' : '✓'} 가까운 화면 마커: ${describePx(nearPx)}`);
+}
+
+async function selectRoofMode(page, mode) {
+  const { open } = await page.json(MENU_EXPRESSION);
+  if (!open.includes('layers')) await page.click('menu-layers');
+  await page.clickSelector(roofLabelSelector(mode));
+  await page.click('menu-layers');
+  await page.moveTo(await page.evaluate(MENU_GAP_EXPRESSION));
+  const after = await page.json(BOXES_EXPRESSION);
+  return ['panels', 'info'].filter((id) => after[id]).map((id) => `건물 색 ${mode}: 찍기 전에 ${id}가 지도를 가립니다`);
+}
+
+const describeSamples = (samples) => samples.map((s) => `${s.requested} ${s.calls}/${s.triangles.toLocaleString('en-US')}`).join(' · ');
+
+async function runRoofCompare(page, dir, problems) {
+  if (dir) await mkdir(dir, { recursive: true });
+  const oblique = await page.json(CAMERA_EXPRESSION);
+  const cameras = { oblique, top: topViewCamera(oblique, TOP_VIEW) };
+  const plan = compareShotPlan();
+  for (const view of COMPARE_VIEWS) {
+    await page.evaluate(setCameraExpression(cameras[view]));
+    await sleep(VIEW_SETTLE_MS);
+    const before = await page.json(CAMERA_EXPRESSION);
+    const samples = [];
+    for (const { mode, name } of plan.filter((p) => p.view === view)) {
+      problems.push(...(await selectRoofMode(page, mode)));
+      await sleep(MODE_SETTLE_MS);
+      samples.push({ requested: mode, ...(await page.json(ROOF_SAMPLE_EXPRESSION)) });
+      await page.shot(dir, name);
+    }
+    const found = roofModeProblems(view, samples, before);
+    problems.push(...found);
+    console.log(`${found.length ? '✖' : '✓'} 건물 색 ${view} (거리 ${Math.round(Math.hypot(...before.position.map((v, i) => v - before.target[i])))} m): draw call/삼각형 ${describeSamples(samples)}`);
+  }
+  if (dir) console.log(`✓ 비교 스크린샷 ${plan.length}장 (${dir}): ${plan.map((p) => `${p.name}.png`).join(', ')}`);
+}
+
+async function runRoofVariantSteps(page, compareDir, problems) {
+  await checkMenuSteps(page, null, problems);
+  await checkSourceToggle(page, null, problems);
+  await page.click('source-toggle');
+  await runRoofCompare(page, compareDir, problems);
+}
+
 async function main(args) {
   const o = parseSmokeArgs(args);
   const label = o.viewport.join('x');
-  const shots = o.shots && join(o.shots, label);
-  if (shots) await mkdir(shots, { recursive: true });
   const userDataDir = await mkdtemp(join(tmpdir(), 'smoke-ui-chrome-'));
   const chrome = await launchChrome({ chromePath: o.chrome ?? DEFAULT_CHROME, args: chromeArgs(userDataDir, o.viewport), userDataDir });
   const problems = [];
@@ -145,97 +338,13 @@ async function main(args) {
     await waitForReady(page, o.timeout_s, errors);
     await sleep(500);
 
-    const first = await page.json(BOXES_EXPRESSION);
-    problems.push(...firstScreenProblems(first));
-    problems.push(...overlappingPairs(first).map((pair) => `처음 화면: ${pair} 겹침`));
-    await page.shot(shots, '0-first');
-    console.log(`✓ 처음 화면: ${Object.keys(first).filter((id) => first[id]).join(', ')}`);
-    const firstPx = await page.evaluate(MARKER_PX_EXPRESSION);
-    const firstPxFound = markerPxProblems('첫 화면 마커', firstPx, { hydrant: 1 });
-    problems.push(...firstPxFound);
-    console.log(`${firstPxFound.length ? '✖' : '✓'} 첫 화면 마커: ${describePx(firstPx)}`);
-
-    for (const [k, step] of MENU_STEPS.entries()) {
-      if (step.click) await page.click(step.click);
-      else await page.press(step.key);
-      const seen = await page.json(MENU_EXPRESSION);
-      const boxes = await page.json(BOXES_EXPRESSION);
-      const found = [...menuProblems(step.name, seen, step.expect), ...overlappingPairs(boxes).map((pair) => `${step.name}: ${pair} 겹침`)];
-      problems.push(...found);
-      await page.shot(shots, `${k + 1}-${step.click ?? step.key}`);
-      console.log(`${found.length ? '✖' : '✓'} ${step.name}: 열림 ${seen.open.join(',') || '없음'}, 포커스 ${seen.focus}`);
-      if (seen.open.includes('layers')) {
-        const list = await page.json(LAYER_LIST_EXPRESSION);
-        const listFound = layerListProblems(list);
-        problems.push(...listFound);
-        console.log(`${listFound.length ? '✖' : '✓'} 레이어 목록: ${list.map((l) => l.name).join(', ')}`);
-      }
-    }
-
-    const point = await page.evaluate(FACILITY_POINT_EXPRESSION);
-    if (point) await page.clickAt(point);
-    await sleep(300);
-    const withCard = await page.json(BOXES_EXPRESSION);
-    const cardFound = [
-      ...(withCard.info ? [] : [`정보 카드: 소방서를 눌러도 뜨지 않습니다 (${point ? point.map(Math.round).join(',') : '화면 안 소방서 없음'})`]),
-      ...overlappingPairs(withCard).map((pair) => `정보 카드: ${pair} 겹침`),
-    ];
-    problems.push(...cardFound);
-    await page.shot(shots, '4-info');
-    console.log(`${cardFound.length ? '✖' : '✓'} 정보 카드: ${Object.keys(withCard).filter((id) => withCard[id]).join(', ')}`);
-
-    await page.click('menu-layers');
-    const withPanel = await page.json(BOXES_EXPRESSION);
-    const panelFound = [
-      ...infoWithPanelProblems(o.viewport, withPanel.info),
-      ...overlappingPairs(withPanel).map((pair) => `정보 카드 + 레이어 패널: ${pair} 겹침`),
-    ];
-    problems.push(...panelFound);
-    await page.shot(shots, '5-info-layers');
-    console.log(`${panelFound.length ? '✖' : '✓'} 정보 카드 + 레이어 패널: ${Object.keys(withPanel).filter((id) => withPanel[id]).join(', ')}`);
-
-    await page.click('source-toggle');
-    const source = await page.json(SOURCE_EXPRESSION);
-    const expanded = await page.json(BOXES_EXPRESSION);
-    const sourceFound = [...opensUpwardProblems(source), ...overlappingPairs(expanded).map((pair) => `출처 펼침: ${pair} 겹침`)];
-    problems.push(...sourceFound);
-    await page.shot(shots, '6-source');
-    console.log(`${sourceFound.length ? '✖' : '✓'} 출처 펼침: 목록 ${source.list ? `${Math.round(source.list.y0)}~${Math.round(source.list.y1)}` : '없음'}, 접힌 줄 ${Math.round(source.toggle.y0)}`);
-
-    await page.click('source-toggle');
-    const FULLSCREEN_EXPRESSION = "JSON.stringify({ element: Boolean(document.fullscreenElement), textHidden: document.body.classList.contains('text-hidden'), pressed: document.getElementById('menu-fullscreen').getAttribute('aria-pressed') })";
-    await cdp.send('Page.bringToFront');
-    await page.click('menu-fullscreen');
-    await sleep(800);
-    const entered = await page.json(FULLSCREEN_EXPRESSION);
-    const hiddenBoxes = await page.json(BOXES_EXPRESSION);
-    if (point) await page.clickAt(point);
-    await sleep(300);
-    const afterPick = await page.json(BOXES_EXPRESSION);
-    await page.shot(shots, '7-fullscreen');
-    await page.click('menu-fullscreen');
-    await sleep(800);
-    const left = await page.json(FULLSCREEN_EXPRESSION);
-    const fullscreenFound = [
-      ...(entered.element ? [] : ['전체 화면: document.fullscreenElement가 비어 있습니다']),
-      ...(entered.textHidden && entered.pressed === 'true' ? [] : [`전체 화면: 글자 숨김 ${entered.textHidden}, aria-pressed ${entered.pressed}`]),
-      ...['title', 'panels', 'info'].filter((id) => hiddenBoxes[id]).map((id) => `전체 화면: ${id}가 숨지 않았습니다`),
-      ...['menu', 'source'].filter((id) => !hiddenBoxes[id]).map((id) => `전체 화면: ${id}가 사라졌습니다`),
-      ...(afterPick.info ? ['전체 화면: 글자 숨김 중에 정보 카드가 떴습니다'] : []),
-      ...(!left.element && !left.textHidden && left.pressed === 'false' ? [] : [`전체 화면 나가기: 전체 화면 ${left.element}, 글자 숨김 ${left.textHidden}, aria-pressed ${left.pressed}`]),
-    ];
-    problems.push(...fullscreenFound);
-    console.log(`${fullscreenFound.length ? '✖' : '✓'} 전체 화면: 들어감 ${entered.element}/글자 숨김 ${entered.textHidden} → 나옴 ${left.element}/글자 숨김 ${left.textHidden}`);
-
-    await page.evaluate("document.querySelector('#info .close')?.click()");
-    await page.press('Escape');
-    await page.evaluate(NEAR_VIEW_EXPRESSION);
-    await sleep(1500);
-    const nearPx = await page.evaluate(MARKER_PX_EXPRESSION);
-    const nearPxFound = markerPxProblems('가까운 화면 마커', nearPx, { hydrant: 2.5 });
-    problems.push(...nearPxFound);
-    await page.shot(shots, '8-near');
-    console.log(`${nearPxFound.length ? '✖' : '✓'} 가까운 화면 마커: ${describePx(nearPx)}`);
+    const route = smokeRoute(await page.json(BUILD_EXPRESSION));
+    const shots = route === 'default' && o.shots ? join(o.shots, label) : null;
+    if (shots) await mkdir(shots, { recursive: true });
+    if (route === 'roof-compare') console.log('✓ 빌드: roof-color 변형 → 건물 색 비교 경로');
+    await checkFirstScreen(page, shots, problems);
+    if (route === 'roof-compare') await runRoofVariantSteps(page, o.shots, problems);
+    else await runDefaultSteps(page, cdp, o.viewport, shots, problems);
 
     problems.push(...errors.map((e) => `콘솔 에러: ${e}`));
     console.log(`${errors.length ? '✖' : '✓'} 콘솔 에러 ${errors.length}건`);

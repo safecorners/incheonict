@@ -1,8 +1,9 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, FIRST_SCREEN, LAYER_LIST, NEAR_VIEW_M } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, smokeRoute, compareShotName, compareShotPlan, topViewCamera, roofModeProblems, FIRST_SCREEN, LAYER_LIST, NEAR_VIEW_M, COMPARE_VIEWS, ROOF_MODE_ORDER, TOP_VIEW } from '../scripts/lib/smoke-ui.mjs';
 import { LAYER_ORDER } from '../src/layers/order.js';
+import { ROOF_MODES } from '../src/layers/roof-color.js';
 
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
 
@@ -134,5 +135,118 @@ describe('markerPxProblems (소화전·공유 마커의 화면 반지름)', () =
 
   test('공유 반지름이 2.5 px에서 벗어나면 알린다', () => {
     assert.deepEqual(markerPxProblems('첫 화면', { hydrant: 1, shared: 1 }, { hydrant: 1 }), ['첫 화면: 공유 반지름 1.00 px (기대 2.5 px)']);
+  });
+});
+
+describe('smokeRoute (빌드 정보로 스모크 경로 고르기)', () => {
+  test('roof-color 변형이면 비교 경로다', () => {
+    assert.equal(smokeRoute({ region: 'incheon', variant: 'roof-color' }), 'roof-compare');
+  });
+
+  test('본 빌드, codec-json 변형, 빌드 정보 없음은 기본 경로다', () => {
+    assert.equal(smokeRoute({ region: 'incheon' }), 'default');
+    assert.equal(smokeRoute({ region: 'incheon', variant: 'codec-json' }), 'default');
+    assert.equal(smokeRoute(null), 'default');
+  });
+});
+
+describe('compareShotName, compareShotPlan (비교 스크린샷 이름 규칙)', () => {
+  test('이름은 roof-<시점>-<모드>다', () => {
+    assert.equal(compareShotName('oblique', 'white'), 'roof-oblique-white');
+    assert.equal(compareShotName('top', 'palette'), 'roof-top-palette');
+  });
+
+  test('모르는 시점이나 모드는 멈춘다', () => {
+    assert.throws(() => compareShotName('side', 'white'), /시점/);
+    assert.throws(() => compareShotName('top', 'pink'), /모드/);
+  });
+
+  test('시점 둘 × 모드 셋 = 여섯 장이고, 시점마다 흰 모형 → 사진 색 → 팔레트 순서다', () => {
+    assert.deepEqual(COMPARE_VIEWS, ['oblique', 'top']);
+    assert.deepEqual(ROOF_MODE_ORDER, ['white', 'photo', 'palette']);
+    assert.deepEqual(compareShotPlan().map((s) => s.name), [
+      'roof-oblique-white', 'roof-oblique-photo', 'roof-oblique-palette',
+      'roof-top-white', 'roof-top-photo', 'roof-top-palette',
+    ]);
+    assert.deepEqual(compareShotPlan()[4], { view: 'top', mode: 'photo', name: 'roof-top-photo' });
+  });
+
+  test('모드 순서는 앱의 ROOF_MODES와 같다', () => {
+    assert.deepEqual(ROOF_MODE_ORDER, Object.keys(ROOF_MODES));
+  });
+});
+
+describe('topViewCamera (같은 초점을 위에서 본 시점)', () => {
+  const oblique = { position: [-3917.11, 497.93, 1308.45], target: [-3621.67, 0, 1013.01] };
+  const length = (v) => Math.hypot(...v);
+  const sub = (a, b) => a.map((x, i) => x - b[i]);
+
+  test('초점은 그대로이고 거리와 기울기는 TOP_VIEW 값이다', () => {
+    const top = topViewCamera(oblique, TOP_VIEW);
+    assert.deepEqual(top.target, oblique.target);
+    const offset = sub(top.position, top.target);
+    assert.ok(Math.abs(length(offset) - TOP_VIEW.distance_m) < 1e-9);
+    assert.ok(Math.abs(Math.acos(offset[1] / length(offset)) * 180 / Math.PI - TOP_VIEW.tilt_deg) < 1e-9);
+  });
+
+  test('거의 바로 위(기울기 2° 이하)에서 700~800 m로 본다', () => {
+    assert.ok(TOP_VIEW.tilt_deg > 0 && TOP_VIEW.tilt_deg <= 2);
+    assert.ok(TOP_VIEW.distance_m >= 700 && TOP_VIEW.distance_m <= 800);
+  });
+
+  test('비스듬한 시점의 방위(남서쪽에서 북동쪽을 봄)를 그대로 둔다', () => {
+    const top = topViewCamera(oblique, { distance_m: 750, tilt_deg: 1 });
+    const [dx, , dz] = sub(top.position, top.target);
+    assert.ok(dx < 0 && dz > 0);
+    assert.ok(Math.abs(dx - dz * -1) < 1e-6);
+  });
+
+  test('카메라가 초점 바로 위에 있으면 남쪽(+z)에서 본다', () => {
+    const top = topViewCamera({ position: [10, 500, 20], target: [10, 0, 20] }, { distance_m: 750, tilt_deg: 1 });
+    const [dx, , dz] = sub(top.position, top.target);
+    assert.equal(dx, 0);
+    assert.ok(dz > 0);
+  });
+});
+
+describe('roofModeProblems (건물 색 모드 전환 판정)', () => {
+  const before = { position: [-3917.11, 497.93, 1308.45], target: [-3621.67, 0, 1013.01] };
+  const sample = (mode, extra = {}) => ({ requested: mode, mode, checked: mode, calls: 47, triangles: 2564515, ...before, ...extra });
+  const ok = ROOF_MODE_ORDER.map((m) => sample(m));
+
+  test('세 모드로 바뀌고 draw call·삼각형·카메라가 같으면 문제 없음', () => {
+    assert.deepEqual(roofModeProblems('oblique', ok, before), []);
+  });
+
+  test('draw call이나 삼각형 수가 모드마다 다르면 모드별 값을 함께 알린다', () => {
+    const calls = [ok[0], sample('photo', { calls: 48 }), ok[2]];
+    assert.deepEqual(roofModeProblems('top', calls, before), ['top: draw call이 모드마다 다릅니다 (white 47, photo 48, palette 47)']);
+    const triangles = [ok[0], ok[1], sample('palette', { triangles: 2564516 })];
+    assert.deepEqual(roofModeProblems('top', triangles, before), ['top: 삼각형 수가 모드마다 다릅니다 (white 2,564,515, photo 2,564,515, palette 2,564,516)']);
+  });
+
+  test('roofMode()나 체크된 라디오가 고른 값과 다르면 실패한다', () => {
+    const stuck = [ok[0], sample('photo', { mode: 'white' }), ok[2]];
+    assert.deepEqual(roofModeProblems('oblique', stuck, before), ['oblique: photo를 골랐는데 roofMode()가 white입니다']);
+    const radio = [ok[0], ok[1], sample('palette', { checked: 'photo' })];
+    assert.deepEqual(roofModeProblems('oblique', radio, before), ['oblique: palette를 골랐는데 체크된 라디오가 photo입니다']);
+  });
+
+  test('세 모드를 다 고르지 않았으면 실패한다', () => {
+    assert.deepEqual(roofModeProblems('oblique', ok.slice(0, 2), before), ['oblique: 고른 모드 white,photo (기대 white,photo,palette)']);
+    assert.deepEqual(roofModeProblems('oblique', [], before), ['oblique: 고른 모드 없음 (기대 white,photo,palette)']);
+  });
+
+  test('모드를 바꾸는 사이 카메라 위치나 초점이 움직이면 실패한다', () => {
+    const moved = [ok[0], sample('photo', { position: [-3917.11, 497.93, 1309.45] }), sample('palette', { target: [-3621.67, 0.5, 1013.01] })];
+    assert.deepEqual(roofModeProblems('oblique', moved, before), [
+      'oblique: photo를 고른 뒤 카메라 위치가 1.000 m 움직였습니다',
+      'oblique: palette를 고른 뒤 카메라 초점이 0.500 m 움직였습니다',
+    ]);
+  });
+
+  test('1 mm보다 작은 차이는 움직임으로 보지 않는다', () => {
+    const jitter = [ok[0], sample('photo', { position: [-3917.1104, 497.93, 1308.45] }), ok[2]];
+    assert.deepEqual(roofModeProblems('oblique', jitter, before), []);
   });
 });

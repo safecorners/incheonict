@@ -275,13 +275,13 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 Chrome 창을 띄우므로 **돌리기 전에 승인을 받는다.**
 
 **수용 기준:**
-- [ ] 스모크 판정 함수(모드별 `renderer.info` 비교, 스크린샷 이름 규칙)가 단위 테스트를 통과한다.
-- [ ] 승인 뒤 실행: 1440×813에서 통과하고, 스크린샷 여섯 장이 생긴다.
-- [ ] 기존 기본 빌드 스모크(1440×813, 375×812)도 그대로 통과한다.
+- [x] 스모크 판정 함수(모드별 `renderer.info` 비교, 스크린샷 이름 규칙)가 단위 테스트를 통과한다.
+- [x] 승인 뒤 실행: 1440×813에서 통과하고, 스크린샷 여섯 장이 생긴다.
+- [x] 기존 기본 빌드 스모크(1440×813, 375×812)도 그대로 통과한다.
 
 **검증:**
-- [ ] `node --test tests/smoke-ui.test.mjs`
-- [ ] `node scripts/smoke-ui.mjs --url file://…/incheon-map-roof-color.html --shots docs/perf/screens/v4` (승인 뒤)
+- [x] `node --test tests/smoke-ui.test.mjs`
+- [x] `node scripts/smoke-ui.mjs --url file://…/incheon-map-roof-color.html --shots docs/perf/screens/v4` (승인 뒤)
 
 **의존:** Task 8
 
