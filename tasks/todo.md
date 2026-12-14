@@ -345,11 +345,11 @@ node scripts/smoke-ui.mjs
 - 소방서는 지금처럼 공유 반지름(2.5 px)에 `SIZE_FACTOR`를 곱한다.
 
 **수용 기준:**
-- [ ] `hydrantMarkerPx`의 경계(근거리 2.5, 첫 화면 거리 1)와 단조 감소를 단위 테스트한다.
-- [ ] 소방서 마커 반지름 계산이 V2와 같다(단위 테스트).
-- [ ] 출발값 1,500 m와 1 px을 process-log에 남긴다.
+- [x] `hydrantMarkerPx`의 경계(근거리 2.5, 첫 화면 거리 1)와 단조 감소를 단위 테스트한다.
+- [x] 소방서 마커 반지름 계산이 V2와 같다(단위 테스트).
+- [x] 출발값 1,500 m와 1 px을 process-log에 남긴다.
 
-**검증:** `node --test tests/`, 빌드·verify, 첫 화면과 가까운 화면 스크린샷 두 장(`smoke-ui.mjs --screenshot`)
+**검증:** `node --test tests/`, 빌드·verify, 첫 화면과 가까운 화면 스크린샷 두 장(`smoke-ui.mjs --shots`)
 
 **의존:** Checkpoint 2
 
@@ -358,7 +358,7 @@ node scripts/smoke-ui.mjs
 **규모:** S
 
 ### Checkpoint 3: a안/b안 결정
-- [ ] 성공 기준 9 충족
+- [x] 성공 기준 9 충족
 - [ ] 사람이 첫 화면 스크린샷으로 성공 기준 10을 판정한다. 값 조정이 필요하면 바꾸고 process-log에 남긴다.
 - [ ] a안이 별로면: 스펙 3단계를 b안으로 고쳐 승인받고 Task 15b를 더한다.
 

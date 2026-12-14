@@ -10,6 +10,27 @@ export function quantizeScale(v) {
   return Math.exp(Math.round(Math.log(v) / STEP) * STEP);
 }
 
+const SHARED_MARKER_PX = 2.5;
+const HYDRANT_FAR_PX = 1;
+const MIN_MARKER_RADIUS_M = 1.5;
+const STATION_SIZE_FACTOR = 2.6;
+
+export function hydrantMarkerPx(distance_m, { near_m = 1500, fit_m }) {
+  if (distance_m <= near_m) return SHARED_MARKER_PX;
+  if (distance_m >= fit_m) return HYDRANT_FAR_PX;
+  const t = Math.log(distance_m / near_m) / Math.log(fit_m / near_m);
+  return SHARED_MARKER_PX + (HYDRANT_FAR_PX - SHARED_MARKER_PX) * t;
+}
+
+export function facilityMarkerRadii(distance_m, { fov_deg, viewportH_px, fit_m }) {
+  const radiusAt = (px) => quantizeScale(markerRadius(distance_m, { fov_deg, viewportH_px, px, min_m: MIN_MARKER_RADIUS_M }));
+  return { shared: radiusAt(SHARED_MARKER_PX), hydrant: radiusAt(hydrantMarkerPx(distance_m, { fit_m })) };
+}
+
+export function stationMarkerRadius(sharedRadius_m) {
+  return sharedRadius_m * STATION_SIZE_FACTOR;
+}
+
 const row = (label, value) => (value === undefined || value === null || value === '' ? null : [label, String(value)]);
 const compact = (rows) => rows.filter(Boolean);
 

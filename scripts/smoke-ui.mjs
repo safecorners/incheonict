@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { runMain } from './lib/common.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, MENU_STEPS, TOP_LEVEL } from './lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, MENU_STEPS, NEAR_VIEW_M, TOP_LEVEL } from './lib/smoke-ui.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,6 +43,27 @@ const FACILITY_POINT_EXPRESSION = `(() => {
   }
   return null;
 })()`;
+
+const MARKER_PX_EXPRESSION = 'window.__incheonMap.markerPx()';
+
+const NEAR_VIEW_EXPRESSION = `(() => {
+  const m = window.__incheonMap;
+  const matrix = new m.camera.matrix.constructor();
+  const positionsOf = (mesh) => Array.from({ length: mesh.count }, (_, i) => {
+    mesh.getMatrixAt(i, matrix);
+    return new m.camera.position.constructor().setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
+  });
+  const stations = m.layers.stations.object3d.children.filter((c) => c.isInstancedMesh).flatMap(positionsOf);
+  const hydrants = positionsOf(m.layers.hydrants.object3d);
+  const neighbours = (s) => hydrants.filter((h) => Math.hypot(h.x - s.x, h.z - s.z) < ${NEAR_VIEW_M / 2}).length;
+  const busiest = stations.reduce((best, s) => (neighbours(s) > neighbours(best) ? s : best));
+  const offset = m.camera.position.clone().sub(m.controls.target).setLength(${NEAR_VIEW_M});
+  m.controls.target.set(busiest.x, 0, busiest.z);
+  m.camera.position.copy(m.controls.target).add(offset);
+  m.controls.update();
+})()`;
+
+const describePx = (px) => `소화전 ${px.hydrant.toFixed(2)} px, 공유 ${px.shared.toFixed(2)} px (거리 ${Math.round(px.distance_m)} m, 첫 화면 ${Math.round(px.fit_m)} m)`;
 
 const SOURCE_EXPRESSION = `JSON.stringify(Object.fromEntries(['source-list', 'source-toggle'].map((id) => {
   const el = document.getElementById(id);
@@ -129,6 +150,10 @@ async function main(args) {
     problems.push(...overlappingPairs(first).map((pair) => `처음 화면: ${pair} 겹침`));
     await page.shot(shots, '0-first');
     console.log(`✓ 처음 화면: ${Object.keys(first).filter((id) => first[id]).join(', ')}`);
+    const firstPx = await page.evaluate(MARKER_PX_EXPRESSION);
+    const firstPxFound = markerPxProblems('첫 화면 마커', firstPx, { hydrant: 1 });
+    problems.push(...firstPxFound);
+    console.log(`${firstPxFound.length ? '✖' : '✓'} 첫 화면 마커: ${describePx(firstPx)}`);
 
     for (const [k, step] of MENU_STEPS.entries()) {
       if (step.click) await page.click(step.click);
@@ -201,6 +226,16 @@ async function main(args) {
     ];
     problems.push(...fullscreenFound);
     console.log(`${fullscreenFound.length ? '✖' : '✓'} 전체 화면: 들어감 ${entered.element}/글자 숨김 ${entered.textHidden} → 나옴 ${left.element}/글자 숨김 ${left.textHidden}`);
+
+    await page.evaluate("document.querySelector('#info .close')?.click()");
+    await page.press('Escape');
+    await page.evaluate(NEAR_VIEW_EXPRESSION);
+    await sleep(1500);
+    const nearPx = await page.evaluate(MARKER_PX_EXPRESSION);
+    const nearPxFound = markerPxProblems('가까운 화면 마커', nearPx, { hydrant: 2.5 });
+    problems.push(...nearPxFound);
+    await page.shot(shots, '8-near');
+    console.log(`${nearPxFound.length ? '✖' : '✓'} 가까운 화면 마커: ${describePx(nearPx)}`);
 
     problems.push(...errors.map((e) => `콘솔 에러: ${e}`));
     console.log(`${errors.length ? '✖' : '✓'} 콘솔 에러 ${errors.length}건`);

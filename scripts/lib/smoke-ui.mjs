@@ -96,3 +96,15 @@ export function layerListProblems(shown) {
   if (seen === expected) return [];
   return [`레이어 목록 순서: ${listText(shown.map((l) => l.name))} (기대 ${listText(LAYER_LIST.map(([, name]) => name))})`];
 }
+
+export const NEAR_VIEW_M = 1000;
+const SHARED_MARKER_PX = 2.5;
+const MARKER_PX_TOLERANCE = 0.06;
+
+export function markerPxProblems(step, seen, expected) {
+  const off = (px, want) => Math.abs(px / want - 1) > MARKER_PX_TOLERANCE;
+  return [
+    off(seen.hydrant, expected.hydrant) ? `${step}: 소화전 반지름 ${seen.hydrant.toFixed(2)} px (기대 ${expected.hydrant} px)` : null,
+    off(seen.shared, SHARED_MARKER_PX) ? `${step}: 공유 반지름 ${seen.shared.toFixed(2)} px (기대 ${SHARED_MARKER_PX} px)` : null,
+  ].filter(Boolean);
+}

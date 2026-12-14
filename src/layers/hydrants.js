@@ -16,7 +16,7 @@ export function createHydrantLayer({ hydrants }) {
     color: HYDRANT_COLOR,
     object3d: markers.mesh,
     count: hydrants.length,
-    setMarkerScale: markers.setScale,
+    setMarkerScale: (radii) => markers.setScale(radii.hydrant),
     pick(hit) {
       if (hit.object !== markers.mesh || hit.instanceId == null) return null;
       const p = markers.positions[hit.instanceId];

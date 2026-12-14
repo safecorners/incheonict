@@ -9,7 +9,7 @@ import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
-import { markerRadius, quantizeScale } from './layers/facility-data.js';
+import { facilityMarkerRadii, markerRadius } from './layers/facility-data.js';
 import { sortLayers } from './layers/order.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
@@ -395,12 +395,17 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 renderer.domElement.addEventListener('pointerleave', () => { renderer.domElement.style.cursor = ''; select(null, false); });
 
-let markerScale = 0;
+let markerRadii = { shared: 0, hydrant: 0 };
 function updateMarkerScale() {
-  const r = quantizeScale(markerRadius(camera.position.distanceTo(controls.target), { fov_deg: camera.fov, viewportH_px: container.clientHeight, px: 2.5, min_m: 1.5 }));
-  if (r === markerScale) return;
-  markerScale = r;
-  for (const layer of layers) layer.setMarkerScale?.(r);
+  const radii = facilityMarkerRadii(camera.position.distanceTo(controls.target), { fov_deg: camera.fov, viewportH_px: container.clientHeight, fit_m: dist_m });
+  if (radii.shared === markerRadii.shared && radii.hydrant === markerRadii.hydrant) return;
+  markerRadii = radii;
+  for (const layer of layers) layer.setMarkerScale?.(radii);
+}
+function markerScreenPx() {
+  const distance_m = camera.position.distanceTo(controls.target);
+  const mPerPx = markerRadius(distance_m, { fov_deg: camera.fov, viewportH_px: container.clientHeight, px: 1, min_m: 0 });
+  return { distance_m, fit_m: dist_m, shared: markerRadii.shared / mPerPx, hydrant: markerRadii.hydrant / mPerPx };
 }
 
 createCreditsPanel(document.getElementById('source'), credits);
@@ -503,6 +508,7 @@ window.__incheonMap = {
   card: { current: () => card.current(), pinned: () => card.isPinned() },
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
+  markerPx: markerScreenPx,
   credits,
   techniques,
   loadCpu_ms: () => loadCpu.totals(),

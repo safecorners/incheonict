@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 
 import { createMarkers } from './markers.js';
-import { stationCard } from './facility-data.js';
+import { stationCard, stationMarkerRadius } from './facility-data.js';
 import { THEME } from '../theme.js';
 
 const STATION_COLOR = THEME.scene.facilities.station;
-const SIZE_FACTOR = 2.6;
 
 export function createStationLayer({ stations }) {
   const group = new THREE.Group();
@@ -28,7 +27,7 @@ export function createStationLayer({ stations }) {
     object3d: group,
     count: stations.length,
     countByKind: Object.fromEntries(parts.map((p) => [p.kind, p.items.length])),
-    setMarkerScale(r) { for (const p of parts) p.markers.setScale(r * SIZE_FACTOR); },
+    setMarkerScale(radii) { for (const p of parts) p.markers.setScale(stationMarkerRadius(radii.shared)); },
     pick(hit) {
       const part = parts.find((p) => p.markers.mesh === hit.object);
       if (!part || hit.instanceId == null) return null;

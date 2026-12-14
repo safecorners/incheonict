@@ -2098,3 +2098,42 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 
 - 스크린샷: `docs/perf/screens/v3/cp2-layer-order.png`(1440×813, 레이어 패널 열림)
 - 사람 확인: 사용자가 2026-12-14에 이 스크린샷으로 목록 순서를 눈으로 확인했다. 휴대폰 크기(375×812)는 스크린샷을 남기지 않았고 스모크 통과만 확인했다.
+
+## Phase 3: 소화전 크기
+
+### Task 15: 소화전 화면 반지름을 거리에 따라 줄이기, a안 (2026-12-14)
+
+- **왜**: V2는 시설 마커가 반지름 하나(화면 2.5 px, 최소 1.5 m)를 함께 썼다. 인천 전체가 보이는 첫 화면에서도 소화전 점 9,414개가 지름 약 5 px을 유지해 도로와 건물을 파랗게 덮었다(`cp3-hydrant-fit-before.png`). 스펙 3단계 a안대로 소화전만 거리에 따라 화면 크기를 줄인다.
+- **출발값**: `near_m` 1,500 m 이하 2.5 px, 첫 화면 거리 `fit_m` 이상 1 px, 사이는 로그 거리 보간(스펙 가정 6, 2026-12-14 확인).
+  - 1,500 m: 1,440×813, 시야각 35°에서 1 px이 약 1.2 m다. 이 거리면 골목과 건물 하나하나가 보이고, 소화전 점이 서로 떨어져 따로 보인다. 그래서 여기까지는 V2와 같은 2.5 px로 둔다. 가까운 화면(1,000 m) 스크린샷에서 점이 건물을 가리지 않음을 봤다.
+  - 1 px: 반지름이 2.5 px에서 1 px로 줄면 점 하나가 덮는 넓이는 1/6.25이 된다. 그래도 지름 2 px이라 소화전이 어디에 몰려 있는지는 보인다. 1 px 아래로 내리면 점이 깜빡이거나 사라져 a안이 아니라 b안(숨김)에 가까워진다.
+  - 보간을 로그 거리로 한 것은 줌이 배율로 움직이기 때문이다. 직선 보간이면 1,500 m 근처에서 크기가 거의 안 바뀌다가 먼 쪽에서 몰아서 바뀐다.
+  - `fit_m`은 첫 화면 카메라 거리(`fitDistance` 결과 `dist_m`)다. 화면 비율에 따라 다르다. 1,440×813에서 54,146 m, 375×812에서 113,203 m였다. 처음 연 화면의 값을 그대로 쓰고 창 크기를 바꿔도 다시 계산하지 않는다.
+- **RED**:
+  - `tests/facility-data.test.mjs`: `hydrantMarkerPx`·`facilityMarkerRadii`·`stationMarkerRadius` 내보내기가 없어 실패했다.
+  - `tests/smoke-ui.test.mjs`: `markerPxProblems`·`NEAR_VIEW_M` 내보내기가 없어 실패했다.
+- **`src/layers/facility-data.js`**:
+  - `hydrantMarkerPx(distance_m, { near_m = 1500, fit_m })`: `near_m` 이하 2.5, `fit_m` 이상 1, 사이는 `log(d/near)/log(fit/near)` 비율로 보간한다. 경계를 먼저 보므로 `fit_m`이 `near_m`보다 작아도 NaN이 나지 않는다(테스트).
+  - `facilityMarkerRadii(distance_m, { fov_deg, viewportH_px, fit_m })`는 `{ shared, hydrant }`를 돌려준다. 둘 다 `markerRadius`(최소 1.5 m)를 거쳐 `quantizeScale`로 10% 계단에 맞춘다.
+  - `stationMarkerRadius(shared)`: `stations.js`에 있던 `SIZE_FACTOR` 2.6을 옮겼다. 테스트가 V2 식(`quantizeScale(markerRadius(d, { px: 2.5, min_m: 1.5 })) * 2.6`)과 거리 일곱 곳에서 같음을 본다.
+- **레이어**: `setMarkerScale`이 숫자 대신 `{ shared, hydrant }`를 받는다. 소화전은 `hydrant`, 소방서는 `stationMarkerRadius(shared)`를 쓴다. 어린이보호구역은 원래 이 함수가 없어 그대로다.
+- **`app.js`**: `updateMarkerScale`이 두 반지름이 모두 같으면 건너뛴다. `window.__incheonMap.markerPx()`가 현재 거리, `fit_m`, 두 반지름의 화면 px을 돌려준다(스모크용).
+- **스모크(`scripts/smoke-ui.mjs`)**:
+  - 첫 화면에서 `markerPx()`를 읽어 소화전 1 px, 공유 2.5 px(허용 6%, 10% 계단 반올림 몫)을 확인한다.
+  - 마지막 단계로 정보 카드를 닫고 `Esc`로 패널을 닫은 뒤, 주변 500 m 안 소화전이 가장 많은 소방서·센터로 가서 `NEAR_VIEW_M`(1,000 m)까지 다가간다. 여기서 소화전 2.5 px을 확인하고 `8-near.png`를 찍는다.
+- **스크린샷**(`docs/perf/screens/v3/`, 1440×813):
+  - `cp3-hydrant-fit-before.png`: 바꾸기 전(HEAD 15253e8 빌드) 첫 화면
+  - `cp3-hydrant-fit.png`: 바꾼 뒤 첫 화면(소화전 0.98 px)
+  - `cp3-hydrant-near.png`: 송림119안전센터 1,000 m(소화전 2.51 px)
+- **스모크에서 만난 문제**: 바꾸기 전 빌드로 `--shots`를 켜고 돌렸을 때 전체 화면 단계가 한 번 실패했다(`fullscreenElement` 비어 있음). 코드를 바꾸기 전이었고, 바꾼 뒤 `--shots` 실행 세 번(데스크톱 둘, 휴대폰 하나)은 모두 통과했다. Task 12 기록의 창 포커스 문제가 가끔 다시 나는 것으로 보고 따로 고치지 않았다.
+- **확인**: 테스트 864개 통과(건너뜀 0). `build.mjs`(14.23 MiB) → `verify.mjs` 통과. `smoke-ui.mjs` 1440×813·375×812 통과(겹침 0, 콘솔 에러 0건). 측정 배치는 돌리지 않았다.
+
+### Checkpoint 3: a안/b안 결정 (2026-12-14, 사람 판정 대기)
+
+| # | 기준 | 결과 | 근거 |
+|---|---|---|---|
+| 9 | 소화전 반지름 1,500 m 이하 2.5 px, 첫 화면 거리 이상 1 px, 사이에서 단조 감소. 소방서는 V2와 같음 | 충족 | `facility-data.test.mjs`, 스모크 «첫 화면 마커»·«가까운 화면 마커»(두 크기) |
+| 10 | 첫 화면에서 도로와 건물이 소화전 점에 덮이지 않음 | 사람 판정 대기 | `cp3-hydrant-fit-before.png`와 `cp3-hydrant-fit.png` 비교 |
+
+- 사용자가 4단계 뒤에 몰아서 확인하겠다고 해서 판정을 기다리지 않고 a안으로 마무리했다.
+- b안(멀리서 흐리게 하거나 숨김)은 사람이 a안이 별로라고 판정한 뒤에만 스펙 3단계를 고치고 Task 15b로 더한다. 값만 조정하면 되면 `near_m`·`HYDRANT_FAR_PX`를 바꾸고 여기에 남긴다.

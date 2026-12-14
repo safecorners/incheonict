@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, FIRST_SCREEN, LAYER_LIST } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, FIRST_SCREEN, LAYER_LIST, NEAR_VIEW_M } from '../scripts/lib/smoke-ui.mjs';
 import { LAYER_ORDER } from '../src/layers/order.js';
 
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
@@ -116,5 +116,23 @@ describe('layerListProblems (레이어 패널 목록 순서)', () => {
 
   test('목록이 비어 있으면 실패한다', () => {
     assert.deepEqual(layerListProblems([]), ['레이어 목록 순서: 없음 (기대 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역)']);
+  });
+});
+
+describe('markerPxProblems (소화전·공유 마커의 화면 반지름)', () => {
+  test('가까운 화면은 near_m 1,500 m보다 가깝다', () => {
+    assert.ok(NEAR_VIEW_M < 1500);
+  });
+
+  test('첫 화면에서 소화전 1 px, 공유 2.5 px이면 문제 없음(10% 계단 반올림 허용)', () => {
+    assert.deepEqual(markerPxProblems('첫 화면', { hydrant: 1.04, shared: 2.41 }, { hydrant: 1 }), []);
+  });
+
+  test('가까운 화면에서 소화전이 2.5 px이 아니면 단계 이름과 함께 알린다', () => {
+    assert.deepEqual(markerPxProblems('가까운 화면', { hydrant: 1.2, shared: 2.5 }, { hydrant: 2.5 }), ['가까운 화면: 소화전 반지름 1.20 px (기대 2.5 px)']);
+  });
+
+  test('공유 반지름이 2.5 px에서 벗어나면 알린다', () => {
+    assert.deepEqual(markerPxProblems('첫 화면', { hydrant: 1, shared: 1 }, { hydrant: 1 }), ['첫 화면: 공유 반지름 1.00 px (기대 2.5 px)']);
   });
 });

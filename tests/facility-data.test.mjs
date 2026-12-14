@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { markerRadius, quantizeScale, hydrantCard } from '../src/layers/facility-data.js';
+import { markerRadius, quantizeScale, hydrantCard, hydrantMarkerPx, facilityMarkerRadii, stationMarkerRadius } from '../src/layers/facility-data.js';
 
 describe('markerRadius', () => {
   test('화면에서 목표 픽셀 반경이 되도록 카메라 거리에 비례한다', () => {
@@ -20,6 +20,68 @@ describe('quantizeScale', () => {
     assert.notEqual(quantizeScale(10), quantizeScale(12));
     const q = quantizeScale(37);
     assert.ok(q / 37 > 0.9 && q / 37 < 1.1);
+  });
+});
+
+describe('hydrantMarkerPx (소화전 화면 반지름, a안)', () => {
+  const opts = { near_m: 1500, fit_m: 24_000 };
+
+  test('near_m 이하에서는 V2와 같은 2.5 px이다', () => {
+    assert.equal(hydrantMarkerPx(1500, opts), 2.5);
+    assert.equal(hydrantMarkerPx(300, opts), 2.5);
+  });
+
+  test('첫 화면 거리 fit_m 이상에서는 1 px이다', () => {
+    assert.equal(hydrantMarkerPx(24_000, opts), 1);
+    assert.equal(hydrantMarkerPx(60_000, opts), 1);
+  });
+
+  test('near_m의 기본값은 1,500 m다', () => {
+    assert.equal(hydrantMarkerPx(1500, { fit_m: 24_000 }), 2.5);
+    assert.ok(hydrantMarkerPx(1600, { fit_m: 24_000 }) < 2.5);
+  });
+
+  test('사이에서는 로그 거리로 이어져 두 거리의 기하평균에서 가운데 값 1.75 px이다', () => {
+    assert.ok(Math.abs(hydrantMarkerPx(Math.sqrt(1500 * 24_000), opts) - 1.75) < 1e-9);
+  });
+
+  test('거리가 멀수록 줄어든다', () => {
+    const ds = [1500, 2000, 3000, 5000, 8000, 12_000, 18_000, 24_000];
+    const px = ds.map((d) => hydrantMarkerPx(d, opts));
+    for (let i = 1; i < px.length; i++) assert.ok(px[i] < px[i - 1], `${ds[i]} m: ${px[i]} ≥ ${px[i - 1]}`);
+  });
+
+  test('첫 화면 거리가 near_m보다 가까워도 값이 끊기지 않는다', () => {
+    assert.equal(hydrantMarkerPx(800, { near_m: 1500, fit_m: 1000 }), 2.5);
+    assert.equal(hydrantMarkerPx(1600, { near_m: 1500, fit_m: 1000 }), 1);
+  });
+});
+
+describe('facilityMarkerRadii (시설 마커 반지름)', () => {
+  const view = { fov_deg: 35, viewportH_px: 813, fit_m: 24_000 };
+  const v2SharedRadius = (d) => quantizeScale(markerRadius(d, { fov_deg: 35, viewportH_px: 813, px: 2.5, min_m: 1.5 }));
+  const distances = [150, 600, 1500, 4000, 12_000, 24_000, 60_000];
+
+  test('공유 반지름은 V2와 같다(2.5 px, 최소 1.5 m)', () => {
+    for (const d of distances) assert.equal(facilityMarkerRadii(d, view).shared, v2SharedRadius(d), `${d} m`);
+  });
+
+  test('소방서 반지름은 V2처럼 공유 반지름에 SIZE_FACTOR 2.6을 곱한다', () => {
+    for (const d of distances) assert.equal(stationMarkerRadius(facilityMarkerRadii(d, view).shared), v2SharedRadius(d) * 2.6, `${d} m`);
+  });
+
+  test('소화전 반지름은 hydrantMarkerPx로 계산하고 최소 1.5 m를 지킨다', () => {
+    for (const d of distances) {
+      const want = quantizeScale(markerRadius(d, { fov_deg: 35, viewportH_px: 813, px: hydrantMarkerPx(d, { fit_m: 24_000 }), min_m: 1.5 }));
+      assert.equal(facilityMarkerRadii(d, view).hydrant, want, `${d} m`);
+    }
+    assert.equal(facilityMarkerRadii(150, view).hydrant, quantizeScale(1.5));
+  });
+
+  test('가까이에서는 소화전과 공유 반지름이 같고, 첫 화면에서는 소화전이 2.5배 작다', () => {
+    assert.equal(facilityMarkerRadii(1000, view).hydrant, facilityMarkerRadii(1000, view).shared);
+    const far = facilityMarkerRadii(24_000, view);
+    assert.ok(Math.abs(far.shared / far.hydrant - 2.5) < 0.3, `${far.shared / far.hydrant}`);
   });
 });
 
