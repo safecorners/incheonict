@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { deploy, pagesFiles, deployMessage, parseDeployArgs, regionOutputs } from '../scripts/deploy.mjs';
+import { VARIANTS, PUBLISHED_VARIANTS } from '../scripts/build.mjs';
 
 const BUILD = { commit: '51ffefa0123456789abcdef0123456789abcdef0', dirty: false, region: 'incheon' };
 const PAGE = `<!DOCTYPE html><html><head><meta name="build" content="${JSON.stringify(BUILD).replace(/"/g, '&quot;')}"></head><body></body></html>`;
@@ -106,6 +107,12 @@ describe('regionOutputs (올릴 파일: 이 지역의 본 빌드와 변형만)',
     assert.match(files[1].from, /dist\/variants\/incheon-map-codec-json\.html$/);
     assert.equal(files[1].variant, 'codec-json');
     assert.equal(files.length, 2);
+  });
+
+  test('실험 변형(roof-color)은 공개 페이지에 올리지 않는다', () => {
+    assert.ok(VARIANTS.includes('roof-color'));
+    assert.equal(PUBLISHED_VARIANTS.includes('roof-color'), false);
+    assert.equal(regionOutputs({ output: 'incheon-map.html' }).some((f) => f.variant === 'roof-color' || /roof-color/.test(f.from)), false);
   });
 });
 

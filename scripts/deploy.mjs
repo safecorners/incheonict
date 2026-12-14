@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import { ROOT, runMain } from './lib/common.mjs';
 import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 import { verifyHtml, repoFileProblems } from './verify.mjs';
-import { VARIANTS, variantOutputPath } from './build.mjs';
+import { PUBLISHED_VARIANTS, variantOutputPath } from './build.mjs';
 import { buildInfo } from './lib/build-info.mjs';
 
 export const PAGES_BRANCH = 'gh-pages';
@@ -14,7 +14,7 @@ export const GITHUB_FILE_LIMIT_BYTES = 100 * 1024 * 1024;
 
 export const regionOutputs = (region) => [
   { from: outputPath(region), variant: null },
-  ...VARIANTS.map((variant) => ({ from: variantOutputPath(region, variant), variant })),
+  ...PUBLISHED_VARIANTS.map((variant) => ({ from: variantOutputPath(region, variant), variant })),
 ];
 
 const fmtLimit = (bytes) => (bytes >= 1024 * 1024 ? `${bytes / 1024 / 1024} MiB` : `${bytes} B`);
@@ -78,7 +78,7 @@ const realSteps = {
   build(region) {
     const build = (extra) => execFileSync(process.execPath, [join(ROOT, 'scripts', 'build.mjs'), '--region', region.id, ...extra], { cwd: ROOT, stdio: 'inherit' });
     build([]);
-    for (const variant of VARIANTS) build(['--variant', variant]);
+    for (const variant of PUBLISHED_VARIANTS) build(['--variant', variant]);
   },
   async readOutputs(region) {
     return Promise.all(regionOutputs(region).map(async ({ from, variant }) => ({ from, variant, html: await readFile(from, 'utf8') })));

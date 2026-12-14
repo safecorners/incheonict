@@ -302,7 +302,7 @@ node scripts/collect-vworld.mjs [--region incheon] [buildings] [satellite]
 node scripts/process.mjs [--region incheon] [osm hydrants schoolzones stations buildings]
 
 # 빌드 · 검증 → dist/incheon-map.html, dist/variants/
-node scripts/build.mjs [--region incheon] [--variant codec-json] [--chunk <m>]
+node scripts/build.mjs [--region incheon] [--variant codec-json|roof-color] [--chunk <m>]
 node scripts/verify.mjs [--region incheon | <html>]
 
 # 테스트 · 화면 배치 스모크 (Chrome 창 하나를 몇 초 띄운다)

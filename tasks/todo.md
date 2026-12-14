@@ -174,14 +174,14 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 - 기본 빌드와 `codec-json`에는 아무것도 더하지 않는다.
 
 **수용 기준:**
-- [ ] 같은 입력에서 기본 빌드의 데이터 블록들이 이 작업 전과 바이트 단위로 같다. 테스트는 작은 픽스처로 하고, 실제 인천 빌드는 블록 해시를 비교한다.
-- [ ] 변형의 조각 블록에만 `roof`가 있고, 디코딩한 색이 `roof-colors.json`과 건물별로 같다.
-- [ ] 변형 출처 목록에 «정사영상: 국토지리정보원 (2025 촬영, 25 cm), 공공데이터포털 15059919 (이용허락범위 제한 없음)»이 있다. 기본 빌드에는 없다.
-- [ ] `verify.mjs`가 두 결과물 모두 통과한다.
+- [x] 같은 입력에서 기본 빌드의 데이터 블록들이 이 작업 전과 바이트 단위로 같다. 테스트는 작은 픽스처로 하고, 실제 인천 빌드는 블록 해시를 비교한다.
+- [x] 변형의 조각 블록에만 `roof`가 있고, 디코딩한 색이 `roof-colors.json`과 건물별로 같다.
+- [x] 변형 출처 목록에 «정사영상: 국토지리정보원 (2025 촬영, 25 cm), 공공데이터포털 15059919 (이용허락범위 제한 없음)»이 있다. 기본 빌드에는 없다.
+- [x] `verify.mjs`가 두 결과물 모두 통과한다.
 
 **검증:**
-- [ ] `node --test tests/build.test.mjs tests/codec.test.mjs tests/codec-variant.test.mjs tests/credits.test.mjs`
-- [ ] 공통 검증 명령 두 줄
+- [x] `node --test tests/build.test.mjs tests/codec.test.mjs tests/codec-variant.test.mjs tests/credits.test.mjs`
+- [x] 공통 검증 명령 두 줄
 
 **의존:** Task 4
 

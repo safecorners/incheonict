@@ -27,6 +27,7 @@
       "sheets": ["37611005", "37611015"],
       "orthoDir": "maps/raw/manual/ngii-ortho",
       "captureYear": 2025,
+      "view": { "center": [126.619, 37.4759], "distance_m": 650, "tilt_deg": 40, "bearing_deg": 225 },
       "overlay": {
         "areas": {
           "chinatown": { "minE": 166050, "maxE": 166600, "minN": 541650, "maxN": 542100 },

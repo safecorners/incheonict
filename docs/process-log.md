@@ -2597,3 +2597,62 @@ $ node scripts/roof-overlay.mjs --swatches
   - 팔레트는 Task 7에서 붉은 기와 색이 들어가게 다듬는다.
 - **사람의 응답**: 그림을 받은 뒤 «채색을 끝까지 진행해서 마지막에 내가 비교할 수 있게 해줘»라고 했다. 제안에 반대하지 않고 진행을 맡긴 것으로 보고 위 두 제안대로 간다. 그림 하나하나에 대한 명시적 승인 문구는 아니어서 그대로 적어 둔다.
 - **사람 확인으로 남긴 것**: 팔레트와 벽 톤 계수는 Checkpoint 2를 따로 멈추지 않고 마지막 비교(스크린샷 여섯 장과 변형 화면)에서 함께 본다.
+
+### Task 6: 빌드 변형 roof-color (2026-12-14)
+
+- **무엇**: `node scripts/build.mjs --region incheon --variant roof-color`가 `dist/variants/incheon-map-roof-color.html`을 쓴다. 변형에만 건물 조각의 `roof` 필드, `data-window`의 처음 시점, 정사영상 출처 줄이 들어간다.
+  - `scripts/build.mjs`: `ROOF_COLOR_VARIANT = 'roof-color'`, `PUBLISHED_VARIANTS = ['codec-json']`, `EXPERIMENT_VARIANTS = ['roof-color']`, `VARIANTS`는 둘을 합친 것이다. 변형 빌드에서만 `maps/processed/<지역>/roof-colors.json`을 읽는다. 없으면 «`node scripts/process.mjs --region <지역> roofcolors` 먼저 실행»과 함께 멈추고, 지역 설정에 `experiments.roofColor.view`가 없어도 멈춘다. 축소 단계 기록에 «4. 지붕 색 N동 (건물 M동 중), 건물 데이터에 없는 id K건»을 더한다.
+  - `scripts/deploy.mjs`: 배포는 `PUBLISHED_VARIANTS`만 빌드하고 올린다. 스펙의 «실험 결과물은 공개 페이지에 올리지 않는다»를 지키려는 것이다. `VARIANTS`에 `roof-color`를 더하자 `tests/deploy.test.mjs`의 «올릴 파일은 본 빌드와 codec-json 두 개» 테스트가 실패해서 알았다.
+  - `src/geo/codec.js`: `encodeRoof(colors)`, `decodeRoof(roof, count)`. `src/data/decode.js`의 `decodeBuildingGeometry`는 조각에 `roof`가 있을 때만 결과에 `roof`를 더한다. 없으면 지금과 같은 키(`count, xz, heights, buildingPoly, polyRing, ringVert, polygons`)만 준다.
+  - `scripts/lib/credits.mjs`: `buildCredits(manifest, region, { ortho })`. `ortho`가 참이면 manifest `roofColors.regions.<지역>.captureYear`로 정사영상 항목을 만들어 위성 앞에 넣는다. 촬영연도가 없으면 멈춘다. 항목은 `{ id: 'ortho', data: '정사영상', source: '국토지리정보원 (2025 촬영, 25 cm), 공공데이터포털 15059919 (이용허락범위 제한 없음)', included: true, referenceDate: null, captureYear: 2025, mark: '국토지리정보원' }`다.
+  - `src/ui/credits.js`: 접힌 줄은 고정 표기 세 개 뒤에 실은 소스의 `mark`를 잇는다. 기본 빌드에는 `mark`가 없어 문구가 그대로다. 날짜 칸은 기준일 없이 촬영연도만 있으면 «촬영 2025»다. 정사영상은 기준일이 없으므로 접힌 줄의 기준 기간도 바뀌지 않는다.
+  - `regions/incheon.json`: `experiments.roofColor.view`를 더했다.
+- **`roof` 인코딩**: `{ v: 1, at, rgb }`.
+  - `at`은 색 있는 건물의 조각 안 순번 차분이다(첫 값은 순번 그대로). 기존 정수 열(`encodeInts`, zigzag varint + base64)을 쓴다.
+  - `rgb`는 색 있는 건물마다 3바이트 `[r, g, b]`를 이어 base64로 넣는다.
+  - 풀면 건물마다 4바이트 `[r, g, b, 색 있음 0/1]`인 `Uint8Array(count × 4)`다. «색 없음»은 `[0, 0, 0, 0]`이다.
+  - 색 있는 건물이 전체 214,581동 중 5,453동(2.5 %)이라, 건물마다 4바이트를 싣는 대신 색 있는 건물만 싣는다. 397개 조각 모두에 `roof`를 넣고, 색이 하나도 없는 조각은 빈 열(`"at":"","rgb":""`)이다. Task 7이 조각마다 있는지 따질 필요가 없게 하려는 것이다. 색이 든 조각은 15개다.
+  - 스펙의 «RGB와 팔레트 번호» 중 팔레트 번호는 싣지 않는다. Task 7에서 `prepareChunk`가 테마 팔레트 최근접 색을 계산하므로(todo Task 7), 팔레트를 다듬어도 빌드 데이터가 바뀌지 않는다.
+- **처음 시점** (`experiments.roofColor.view`)
+  - 값: `{ "center": [126.619, 37.4759], "distance_m": 650, "tilt_deg": 40, "bearing_deg": 225 }`.
+  - `center`는 EPSG:5186 E 166,300 / N 541,900을 `epsg5186ToWgs84`로 바꾼 [126.619011, 37.475922]를 소수 넷째 자리로 줄인 값이다. 차이나타운 상자(E 166,050~166,600, N 541,650~542,100) 한가운데쯤이다.
+  - `tilt_deg`는 `src/camera-fit.js`의 `cameraOffset(distance_m, tilt_deg)`와 같은 뜻으로, 수직에서 잰 각이다. 40°이면 50° 내려다본다. 지금 기본 시점은 50°(40° 내려다봄)다.
+  - `bearing_deg`는 초점에서 카메라 쪽 방위다(북 0°, 시계 방향). 225°이면 카메라가 남서쪽에서 북동쪽을 본다. 지금 `cameraOffset`은 방위 180°(남쪽, +z)에 해당한다.
+  - `distance_m` 650 m: 세로 시야 35°이면 초점 거리에서 보이는 세로 폭이 2 × 650 × tan 17.5° ≈ 410 m, 가로는 화면비 1.6에서 약 655 m다.
+  - `data-window`에는 `experiments: { roofColor: { view } }`만 넣는다. `sheets`, `orthoDir`, `captureYear`, `overlay`는 넣지 않는다. `experiments.roofColor`가 있으면 지붕 색 변형이라는 표시로 쓸 수 있다.
+- **실행**
+
+```
+$ node scripts/build.mjs --region incheon
+✓ dist/incheon-map.html (14.23 MiB) · 소스 002a270 + 커밋 안 한 변경
+$ node scripts/build.mjs --region incheon --variant roof-color
+✓ dist/variants/incheon-map-roof-color.html (14.27 MiB) · 소스 002a270 + 커밋 안 한 변경
+축소 단계: 1. 인코딩 압축 → 4. 지붕 색 5453동 (건물 214581동 중), 건물 데이터에 없는 id 0건
+건물 조각: 1000 m 격자, 397개 블록
+$ node scripts/verify.mjs dist/incheon-map.html
+크기: 14.23 MiB (gzip 6.84 MiB)
+✓ 검증 통과
+$ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
+크기: 14.27 MiB (gzip 6.86 MiB)
+✓ 검증 통과
+```
+
+- **크기**: 기본 14,920,296 B, 변형 14,962,487 B(+42,191 B, +0.28 %). 늘어난 것은 `roof` 41,812 B(색 든 조각 15개 약 29 KB, 빈 조각 382개 약 12.6 KB), `data-window` +115 B(353 → 468), `data-credits` +245 B(1,636 → 1,881)다. 기본 빌드는 이 작업 전 14,917,524 B에서 +2,772 B인데, 데이터 블록이 아니라 앱·워커 소스(`decodeRoof`, 출처 `mark`)와 빌드 정보(`dirty`)다.
+- **데이터 블록 해시 비교**: 고치기 전 HEAD(002a270)에서 기본 빌드와 `codec-json` 변형을 만들어 데이터 블록 406개의 SHA-256을 scratchpad에 저장했다. 고친 뒤 다시 만들어 비교했다.
+  - 기본 빌드: 406개 중 다른 블록 0개.
+  - `codec-json` 변형: 406개 중 다른 블록 0개.
+  - `roof-color` 변형과 기본 빌드: 399개가 다르다(`data-window`, `data-credits`, 건물 조각 397개). 나머지 7개(경계, 수계, 도로, 소방용수, 보호구역, 소방서, 건물 색인)는 같다.
+- **실제 변형의 건물별 색 확인**(일회성 스크립트, scratchpad): `buildings.json`을 빌드와 같은 규칙(`chunkBuildings`, 원점·초점·1000 m)으로 조각에 나누고, 변형 HTML의 조각 블록을 `decodeBuildingGeometry`로 풀어 건물마다 비교했다. 397개 조각 모두 `roof`가 있고, 214,581동을 비교해 색 있음 5,453동(`roof-colors.json` 5,453건 전부), 불일치 0이었다. 기본 빌드 HTML에는 «정사영상», «국토지리정보원», `"roof":`가 없다.
+- **테스트**
+  - `tests/codec.test.mjs`(+6): `roof` 열 모양과 4바이트 풀기, 색 없는 조각, 0~255 정수 아닌 채널 거부, 건물 수 밖 순번 거부, `roof` 있을 때와 없을 때의 형상 디코딩 키, `encodeBuildings`는 `roof`를 만들지 않음.
+  - `tests/build.test.mjs`(+10): 변형 이름과 출력 경로, 기본·`codec-json` 데이터 블록이 고치기 전과 같음(픽스처 블록 HTML의 SHA-256을 고치기 전 HEAD에서 구해 고정값으로 둠, 입력에 지붕 색과 실험 설정이 있어도), 기본·`codec-json` 조각에 `roof` 없음, 변형 조각의 건물별 색, 변형도 `roof` 말고는 같은 조각, `data-window`에는 `view`만, 인천 처음 시점 값의 범위(EPSG:5186 50 m 이내, 거리 500~900 m, 45~55° 내려다봄, 남서쪽), `roof-colors.json` 없을 때와 `view` 없을 때 멈춤, 건물 데이터에 없는 id 세기.
+  - `tests/credits.test.mjs`(+6): 정사영상 줄과 위치, 기본은 없음(`{ ortho: false }`와 같음), manifest 기록 없을 때 실패, `prepareData`의 세 빌드별 출처, 날짜 칸 «촬영 2025», 접힌 줄의 «국토지리정보원»과 그대로인 기준 기간.
+  - `tests/deploy.test.mjs`(+1): 실험 변형은 올릴 파일에 없다.
+  - `tests/worker-decode.test.mjs`(+1): `roof`가 붙은 조각도 워커에서 준비되고 형상은 같다. 지금 동작을 고정하는 테스트라 처음부터 통과했다.
+  - `tests/roof-colors.test.mjs`: 지역 설정 비교에서 `view`도 뺀다.
+- **RED → GREEN**: `codec.test.mjs`는 `encodeRoof`가 없어 모듈 오류로 실패하는 것을 본 뒤 구현했다. `build.test.mjs`의 새 테스트 10개 중 7개가 실패하는 것을 봤다(해시 고정 테스트와 «`roof` 없음»은 처음부터 통과해야 하는 테스트다). `credits.test.mjs`는 5개가 실패했고, 출처를 구현한 뒤 남은 1개(`prepareData` 출처)는 지역 설정에 `view`가 없어 실패해서 `regions/incheon.json`에 `view`를 더해 통과시켰다. 전체를 돌리자 `deploy.test.mjs`가 실패해 `PUBLISHED_VARIANTS`로 나눴다.
+- **확인**: `node --test tests/build.test.mjs tests/codec.test.mjs tests/codec-variant.test.mjs tests/credits.test.mjs` 115개 통과. 전체 1068개 통과(실패 0, 건너뜀 0). 바꾸기 전에는 1044개였다. 고친 코드·테스트 12개 파일은 `findComments`로 따로 봤고 주석은 0개였다.
+- **Task 7·8에 넘길 것**
+  - `prepareChunk(payload, …)`의 `payload.roof`가 원본 열이고, 그 안에서 부르는 `decodeBuildingGeometry(payload)`의 결과 `d.roof`(`Uint8Array(count × 4)`, 건물 `i`는 `d.roof[4i..4i+3]`)가 풀린 색이다. 지금 `prepareChunk`는 `d.roof`를 쓰지 않는다. `roof`가 없는 조각(기본 빌드, `codec-json`)은 `d.roof`가 `undefined`다.
+  - 처음 시점은 `windowData.experiments?.roofColor?.view`다. `app.js`의 지금 계산은 `cameraOffset(dist_m, TILT_DEG)`라 방위가 180°로 고정이다. `bearing_deg`를 쓰려면 오프셋을 수평으로 돌려야 한다: 방위 θ에서 카메라 오프셋은 `[d sin t sin θ, d cos t, −d sin t cos θ]`(t = `tilt_deg`, +x 동쪽, +z 남쪽)이고, θ = 180°이면 지금 `cameraOffset`과 같다.
+  - `src/techniques/codec.js`의 `variantLink`는 변형이 `codec-json`이 아니면 «JSON 변형 열기» 링크를 `variants/…-codec-json.html`로 만든다. `roof-color` 변형은 이미 `dist/variants/` 안에 있어 이 링크가 `dist/variants/variants/…`를 가리킨다. Task 8에서 변형 링크를 정리해야 한다.

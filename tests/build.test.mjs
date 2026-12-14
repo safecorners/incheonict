@@ -227,6 +227,101 @@ describe('markBrokenText (원본에서 깨진 글자)', () => {
   });
 });
 
+import { createHash } from 'node:crypto';
+import { wgs84ToEpsg5186 } from '../src/geo/tm.js';
+import { jsonScript as blockScript, VARIANTS } from '../scripts/build.mjs';
+
+const ROOF_VIEW = { center: [126.619, 37.4759], distance_m: 650, tilt_deg: 40, bearing_deg: 225 };
+const ROOF_REGION = {
+  id: 'incheon',
+  title: '인천 내륙',
+  experiments: { roofColor: { sheets: ['37611005'], orthoDir: 'maps/raw/manual/ngii-ortho', captureYear: 2025, view: ROOF_VIEW, overlay: { areas: {}, swatchBuildings: [] } } },
+};
+const ROOF_COLORS = () => ({
+  meta: { source: 'ngii-ortho' },
+  excluded: { insufficientSamples: [], suspectedMasking: [] },
+  colors: [{ id: 'b126.685', rgb: [200, 100, 50], samples: 40 }, { id: 'b126.71', rgb: [10, 20, 30], samples: 50 }],
+});
+const WITH_ROOF = () => ({ ...PROCESSED(), roofColors: ROOF_COLORS() });
+const blocksHash = (blocks) => createHash('sha256').update(blocks.map(([id, v]) => blockScript(id, v)).join('\n')).digest('hex');
+const BLOCK_HASH_BEFORE_ROOF_COLOR = {
+  default: '9ff22978a227f6af4ae78b0418151edb919ae56e37d50f19ab4f64f9315f1437',
+  'codec-json': 'd6337a60dc0ec87ebc6db9fa8ff0c8ef9349b5c316fdd74a00777b14545a4461',
+};
+
+describe('roof-color 변형 (지붕 색)', () => {
+  test('변형 목록에 roof-color가 있고, 결과물은 dist/variants/에 쓴다', () => {
+    assert.ok(VARIANTS.includes('roof-color'));
+    assert.equal(parseBuildArgs(['--variant', 'roof-color']).variant, 'roof-color');
+    assert.match(variantOutputPath({ output: 'incheon-map.html' }, 'roof-color'), /dist\/variants\/incheon-map-roof-color\.html$/);
+  });
+
+  test('기본 빌드와 codec-json의 데이터 블록은 이 변형을 더하기 전과 바이트 단위로 같다 (지붕 색·실험 설정이 입력에 있어도)', () => {
+    assert.equal(blocksHash(prepareData(WITH_ROOF(), { region: ROOF_REGION }).blocks), BLOCK_HASH_BEFORE_ROOF_COLOR.default);
+    assert.equal(blocksHash(prepareData(PROCESSED()).blocks), BLOCK_HASH_BEFORE_ROOF_COLOR.default);
+    assert.equal(blocksHash(prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'codec-json' }).blocks), BLOCK_HASH_BEFORE_ROOF_COLOR['codec-json']);
+  });
+
+  test('기본 빌드와 codec-json의 조각에는 roof가 없다', () => {
+    for (const variant of [null, 'codec-json']) {
+      for (const chunk of buildingChunks(prepareData(WITH_ROOF(), { region: ROOF_REGION, variant }).blocks)) assert.equal('roof' in chunk, false, variant);
+    }
+  });
+
+  test('변형의 모든 조각에 roof가 있고, 디코딩한 색이 roof-colors.json과 건물별로 같다 (없는 건물은 «색 없음»)', () => {
+    const { blocks } = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color', chunk_m: 1000 });
+    const chunks = buildingChunks(JSON.parse(JSON.stringify(blocks)));
+    assert.equal(chunks.length, 3);
+    const byArea = { 120: [10, 20, 30, 1], 12: [0, 0, 0, 0], 300: [200, 100, 50, 1] };
+    for (const chunk of chunks) {
+      assert.ok(chunk.roof);
+      const d = decodeBuildings(chunk);
+      for (let i = 0; i < d.count; i++) assert.deepEqual([...d.roof.subarray(4 * i, 4 * i + 4)], byArea[d.attributes(i).area_m2]);
+    }
+  });
+
+  test('변형도 roof 말고는 기본 빌드와 같은 조각을 만든다', () => {
+    const base = buildingChunks(prepareData(WITH_ROOF(), { region: ROOF_REGION }).blocks);
+    const variant = buildingChunks(prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color' }).blocks);
+    assert.deepEqual(variant.map(({ roof, ...rest }) => rest), base);
+  });
+
+  test('변형의 data-window에는 처음 시점만 실험 설정으로 들어가고, 겹쳐 보기·원본 폴더는 들어가지 않는다', () => {
+    const win = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color' }).blocks.find(([id]) => id === 'data-window')[1];
+    assert.deepEqual(win.experiments, { roofColor: { view: ROOF_VIEW } });
+    const base = prepareData(WITH_ROOF(), { region: ROOF_REGION }).blocks.find(([id]) => id === 'data-window')[1];
+    assert.equal('experiments' in base, false);
+    const { experiments, ...rest } = win;
+    assert.deepEqual(rest, base);
+  });
+
+  test('인천 설정의 처음 시점은 차이나타운(EPSG:5186 E 166,300 / N 541,900 근처)을 남서쪽에서 45~55° 내려다보는 가까운 시점이다', () => {
+    const { view } = JSON.parse(readFileSync(new URL('../regions/incheon.json', import.meta.url), 'utf8')).experiments.roofColor;
+    assert.deepEqual(Object.keys(view), ['center', 'distance_m', 'tilt_deg', 'bearing_deg']);
+    const [e, n] = wgs84ToEpsg5186(view.center);
+    assert.ok(Math.abs(e - 166300) <= 50 && Math.abs(n - 541900) <= 50, `${e}, ${n}`);
+    assert.ok(view.distance_m >= 500 && view.distance_m <= 900);
+    assert.ok(90 - view.tilt_deg >= 45 && 90 - view.tilt_deg <= 55);
+    assert.ok(view.bearing_deg > 180 && view.bearing_deg < 270);
+  });
+
+  test('지붕 색 데이터가 없으면 변형 빌드는 정제 명령과 함께 멈춘다', () => {
+    assert.throws(() => prepareData(PROCESSED(), { region: ROOF_REGION, variant: 'roof-color' }), /roof-colors\.json.*process\.mjs/);
+  });
+
+  test('지역 설정에 처음 시점이 없으면 변형 빌드는 멈춘다', () => {
+    const region = { ...ROOF_REGION, experiments: { roofColor: { ...ROOF_REGION.experiments.roofColor, view: undefined } } };
+    assert.throws(() => prepareData(WITH_ROOF(), { region, variant: 'roof-color' }), /experiments\.roofColor\.view/);
+  });
+
+  test('건물 데이터에 없는 id의 색은 조용히 넘어가지 않고 센다', () => {
+    const d = WITH_ROOF();
+    d.roofColors.colors.push({ id: 'nope', rgb: [1, 2, 3], samples: 9 });
+    const { report } = prepareData(d, { region: ROOF_REGION, variant: 'roof-color' });
+    assert.match(report.steps.join(' '), /지붕 색 2동 \(건물 3동 중\), 건물 데이터에 없는 id 1건/);
+  });
+});
+
 import { parseBuildArgs } from '../scripts/build.mjs';
 
 describe('parseBuildArgs', () => {

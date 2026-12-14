@@ -1,4 +1,4 @@
-import { decodeInts, openRing, TEXT_SEP } from '../geo/codec.js';
+import { decodeInts, decodeRoof, openRing, TEXT_SEP } from '../geo/codec.js';
 import { fromLocal, toLocal } from '../geo/project.js';
 
 const isJsonBlock = (p) => p.format === 'json';
@@ -99,7 +99,9 @@ export function decodeBuildingGeometry(p) {
   const heights = new Float32Array(count);
   for (let i = 0; i < count; i++) heights[i] = height[i] / 100;
 
-  return withPolygons({ count, xz, heights, buildingPoly, polyRing, ringVert });
+  const g = withPolygons({ count, xz, heights, buildingPoly, polyRing, ringVert });
+  if (p.roof) g.roof = decodeRoof(p.roof, count);
+  return g;
 }
 
 function attributesOfRecord(b) {

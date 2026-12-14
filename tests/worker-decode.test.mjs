@@ -9,7 +9,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { bundleModules } from '../scripts/build.mjs';
 import { createChunkPreparer, prepareAllChunks } from '../src/techniques/worker.js';
 import { prepareChunk, triangulatorFrom } from '../src/data/building-chunk.js';
-import { encodeBuildings } from '../src/geo/codec.js';
+import { encodeBuildings, encodeRoof } from '../src/geo/codec.js';
 
 const WORKER_ENTRY = fileURLToPath(new URL('../src/workers/prepare-worker.js', import.meta.url));
 const ORIGIN = { lon: 126.70, lat: 37.40 };
@@ -82,6 +82,17 @@ describe('createChunkPreparer (워커에 조각 준비 맡기기)', () => {
     }
     assert.deepEqual(fromWorker.box, onMain.box);
     assert.equal(fromWorker.count, 2);
+    preparer.close();
+  });
+
+  test('roof가 붙은 조각(roof-color 변형)도 워커에서 준비되고, 형상은 roof 없는 조각과 같다', async () => {
+    const buildings = [building(126.7001, 37.4001, 12), building(126.7010, 37.4003, 30.5)];
+    const plain = JSON.parse(chunkText(...buildings));
+    const withRoof = JSON.stringify({ ...plain, roof: encodeRoof([[10, 20, 30], null]) });
+    const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: vmSpawn });
+    const fromWorker = await preparer.prepare('data-buildings-0', withRoof);
+    const onMain = prepareChunk(plain, triangulatorFrom(fakeThree));
+    for (const key of ['positions', 'colors', 'indices', 'triStart', 'bounds', 'heights']) assert.deepEqual([...fromWorker[key]], [...onMain[key]], key);
     preparer.close();
   });
 
