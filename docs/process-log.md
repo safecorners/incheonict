@@ -2656,3 +2656,112 @@ $ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
   - `prepareChunk(payload, …)`의 `payload.roof`가 원본 열이고, 그 안에서 부르는 `decodeBuildingGeometry(payload)`의 결과 `d.roof`(`Uint8Array(count × 4)`, 건물 `i`는 `d.roof[4i..4i+3]`)가 풀린 색이다. 지금 `prepareChunk`는 `d.roof`를 쓰지 않는다. `roof`가 없는 조각(기본 빌드, `codec-json`)은 `d.roof`가 `undefined`다.
   - 처음 시점은 `windowData.experiments?.roofColor?.view`다. `app.js`의 지금 계산은 `cameraOffset(dist_m, TILT_DEG)`라 방위가 180°로 고정이다. `bearing_deg`를 쓰려면 오프셋을 수평으로 돌려야 한다: 방위 θ에서 카메라 오프셋은 `[d sin t sin θ, d cos t, −d sin t cos θ]`(t = `tilt_deg`, +x 동쪽, +z 남쪽)이고, θ = 180°이면 지금 `cameraOffset`과 같다.
   - `src/techniques/codec.js`의 `variantLink`는 변형이 `codec-json`이 아니면 «JSON 변형 열기» 링크를 `variants/…-codec-json.html`로 만든다. `roof-color` 변형은 이미 `dist/variants/` 안에 있어 이 링크가 `dist/variants/variants/…`를 가리킨다. Task 8에서 변형 링크를 정리해야 한다.
+
+### Task 7: 조각 색 속성과 건물 재질 (2026-12-14)
+
+- **무엇**: 지붕 색이 든 조각에 정점 속성을 더하고, 건물 재질을 `onBeforeCompile`로 고쳐 지붕은 고른 색, 벽은 그 벽 톤, 색 없는 건물은 지금의 흰 모형 색으로 그린다. 모드(흰 모형/사진/팔레트)는 uniform 하나로 바꾼다.
+  - `src/layers/roof-color.js`(새): `ROOF_MODES = { white: 0, photo: 1, palette: 2 }`, `DEFAULT_ROOF_MODE = 'photo'`, `parseRoofMode(value)`(세 이름 밖은 `photo`, `?roof=`용), `ROOF_ROW_BYTES = 8`, `ROOF_ATTRIBUTES`, `roofRows(roof, count, look)`, `spreadRows(rows, starts)`, `roofAttributesFrom(THREE, vertexRows)`, `createRoofColoring(look, initialMode)` → `{ uniforms, mode, setMode(name), patch(material) }`. three를 직접 가져오지 않아(워커 번들에도 들어간다) 속성 클래스는 `triangulatorFrom`처럼 인자로 받는다.
+  - `src/layers/building-mesh.js`: `buildingVertexStarts(d)`(건물 i의 정점 = `starts[i]..starts[i+1]`), `boxArrays`는 `roofRows`가 있을 때만 `roofVertexRows`를 더 준다.
+  - `src/data/building-chunk.js`: `prepareChunk(payload, triangulate, { wire, roofLook = THEME.roofColor })`. 색 있는 건물이 있을 때만 `roofRows`(건물마다 8바이트)와 `roofVertexRows`(정점마다 8바이트)를 더한다. `mergeChunks`는 색 든 조각이 하나라도 있을 때만 `roofVertexRows`를 이어 붙이고 색 없는 조각 자리는 0이다.
+  - `src/layers/buildings.js`: 재질 둘. 지금 재질과 같은 값으로 만든 «건물 색 재질»에 패치를 붙이고, 지오메트리에 `roofPhoto`가 있으면 그 재질을 쓴다. chunk·merge·naive·LOD(box, roof) 모두 같은 규칙이다. 레이어에 `setRoofMode(name)`, `roofMode()`, 생성 옵션 `roofMode`(기본 `photo`)를 더했다.
+  - `src/theme.js`: `THEME_A.roofColor = { palette: [8색], wallLighten: 0.35, wallChroma: 0.5 }`.
+- **속성 배치** (건물 한 줄 = 정점 한 줄 = 8바이트, `Uint8Array`)
+
+  | 바이트 | 내용 | three 속성 |
+  |---|---|---|
+  | 0~2 | 사진 RGB (sRGB) | `roofPhoto.rgb` (정규화) |
+  | 3 | 색 있음 255 / 없음 0 | `roofPhoto.a` (정규화) |
+  | 4~6 | 사진 색의 벽 톤 RGB (`wallTone`, CPU) | `wallPhoto` (정규화) |
+  | 7 | 팔레트 번호 0~7 (`nearestPaletteIndex`) | `roofPaletteIndex` (정규화 안 함) |
+
+  - 세 속성은 `InterleavedBuffer`(보폭 8) 하나를 함께 쓴다. 버퍼 하나를 한 번 올린다.
+  - 색 없는 건물의 줄은 0 여덟 개다. 셰이더는 `roofPhoto.a`가 0이면 아무것도 바꾸지 않는다. 검정 사진 색도 색 있음 바이트로 구별한다.
+  - **색 든 조각에만 붙인다**: 변형 397개 조각 모두 `roof` 열이 있지만 색 있는 건물이 든 조각은 15개다. 15개 조각 정점 86,330개 × 8 B = 690,640 B(건물 줄 포함 745,664 B)만 더 올린다. 모든 조각에 붙였다면 정점 2,891,646개 × 8 B = 약 23 MB였다. 색 없는 조각은 지금 재질을 그대로 써서 셰이더 비용도 없다. 속성이 없는 지오메트리를 패치한 재질로 그리면 꺼진 정점 속성의 기본값 (0, 0, 0, 1)을 읽어 `roofPhoto.a = 1`(색 있음, 검정)이 되므로 재질을 나눠야 한다.
+- **벽 톤을 어디서 계산하나**: CPU에서 `src/color/oklab.js`의 `wallTone`으로 건물마다 한 번 계산해 줄에 넣었다. GLSL에 OKLab 변환을 다시 쓰면 테스트된 함수와 두 벌이 되고 Node에서 검증할 수 없다. 팔레트 쪽은 8색뿐이라 지붕·벽 색을 uniform 배열 둘(`roofPaletteColors[8]`, `wallPaletteColors[8]`, 0~1 sRGB)로 넘기고 정점에는 번호 1바이트만 둔다. 사진 벽 톤 3바이트를 더해도 정점당 8바이트로, 계획의 «Uint8×3 두 개»(6바이트)보다 2바이트 많지만 4바이트 정렬이고 팔레트 값을 바꿔도 정점 버퍼는 그대로다(번호만 테마에 따라 바뀐다).
+- **셰이더** (주석 없는 GLSL, `MeshLambertMaterial`에 넣는다)
+  - 정점: `#include <common>` 뒤에 속성 셋, `uniform int roofColorMode`, 팔레트 uniform 둘, varying 셋을 선언한다. `#include <color_vertex>` 뒤에 고른다.
+
+    ```glsl
+    int roofPaletteSlot = int( roofPaletteIndex + 0.5 );
+    bool roofUsesPalette = roofColorMode == 2;
+    vRoofSrgb = roofUsesPalette ? roofPaletteColors[ roofPaletteSlot ] : roofPhoto.rgb;
+    vWallSrgb = roofUsesPalette ? wallPaletteColors[ roofPaletteSlot ] : wallPhoto;
+    vRoofColored = roofColorMode == 0 ? 0.0 : roofPhoto.a;
+    ```
+
+  - 조각: `#include <color_fragment>` 앞에 넣는다. 그래서 그 뒤의 `diffuseColor.rgb *= vColor`(지금의 벽 아래 `WALL_BASE_SHADE` 음영)가 그대로 곱해진다.
+
+    ```glsl
+    if ( vRoofColored > 0.5 ) {
+      vec3 roofFaceNormal = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+      float roofFaceUp = abs( ( vec4( roofFaceNormal, 0.0 ) * viewMatrix ).y );
+      vec3 roofSurfaceSrgb = roofFaceUp > 0.5 ? vRoofSrgb : vWallSrgb;
+      diffuseColor.rgb = sRGBTransferEOTF( vec4( roofSurfaceSrgb, 1.0 ) ).rgb;
+    }
+    ```
+
+  - 면 법선은 three의 `FLAT_SHADED` 법선과 같은 식(`vViewPosition`의 화면 미분)으로 따로 구한다. three의 `normal`은 `color_fragment`보다 뒤(`normal_fragment_begin`)에서 생기기 때문이다. 뷰 공간 법선에 `viewMatrix`를 오른쪽에서 곱하면 세계 공간 방향이다(three `transformNormalByInverseViewMatrix`와 같은 식, r185에서 이름이 바뀌어 직접 썼다). 미분 법선은 늘 카메라 쪽을 향하므로 `abs(y) > 0.5`로 본다. 벽은 수직(y = 0), 지붕은 수평(y = 1)이라 문턱값 0.5는 여유가 크다.
+  - 사진·팔레트 색은 sRGB 바이트라 `sRGBTransferEOTF`(three 내장)로 선형으로 바꾼다. 재질 색(`#f5f5f3`)도 three가 선형으로 바꿔 넘기므로 같은 공간이다.
+  - 흰 모형 모드와 색 없는 건물은 `if`를 건너뛰어 `diffuseColor`가 지금과 같다. 법선·깊이·조명·그림자 코드는 건드리지 않는다. 그림자 지도(`MeshDepthMaterial`)와 AO 법선 패스(`GTAOPass.normalMaterial`)는 따로 재질을 쓰므로 영향이 없다. 선택 덧칠은 별도 메시다.
+  - 넣을 자리(`#include <common>`, `<color_vertex>`, `<color_fragment>`)가 없으면 «건물 색 셰이더: three 셰이더에 … 가 없습니다»로 멈춘다. three를 올려 셰이더가 바뀌었을 때 조용히 흰 모형으로 그려지지 않게 하려는 것이다.
+- **모드 바꾸기**: `createRoofColoring`이 uniform 객체 셋을 한 번 만들고, `onBeforeCompile`이 그 객체를 셰이더 uniform에 그대로 넣는다. `setMode(name)`은 `uniforms.roofColorMode.value`만 바꾸므로 버퍼를 다시 올리거나 재질을 다시 컴파일하지 않는다. 모든 건물 색 재질이 같은 `onBeforeCompile` 함수와 같은 `customProgramCacheKey`(`roof-color-8`)를 써서 프로그램은 하나다. Task 8의 라디오는 `buildingLayer.setRoofMode('white' | 'photo' | 'palette')`를, `?roof=`는 `createBuildingLayer({ …, roofMode: parseRoofMode(params.get('roof')) })`를 부르면 된다. 모르는 이름은 `setMode`가 `RangeError`로 거부한다.
+- **팔레트** (`THEME_A.roofColor.palette`): Task 4의 `paletteSeed`는 회녹색·회색이 많고 붉은 기와가 없어(Checkpoint 1) 다시 정했다.
+  - 방법: 지붕 계열 8개마다 사진 쪽 기준색을 하나 정하고, OKLab에서 밝기 +0.02, 채도 ×1.2, 색상 그대로로 옮겼다. «조금 밝고 깨끗하게»다.
+  - 처음에는 밝기 +0.05, 채도 ×1.15로 했는데, 팔레트가 사진보다 밝아지자 최근접 색이 어두운 쪽으로 밀렸다. Checkpoint 1 견본 10개 중 황토(#a99680)가 중간 회색에, 성당 파랑(#3775a2)이 어두운 회색에 붙었다. +0.03·×1.15에서도 녹색 견본(#52937f)이나 파랑 견본이 엉뚱한 색에 붙었다. +0.02·×1.2에서 견본 10개가 모두 제 계열에 붙어서 이 값으로 정했다. 밝기는 지붕에서 조금만 올리고, 벽 톤(밝기 +35 %)이 일러스트의 밝은 느낌을 맡는다.
+  - 기준색과 결과, 색 있는 5,453동이 어느 색에 붙는지(scratchpad 일회성 스크립트, 변형 HTML의 조각을 `prepareChunk`로 준비해 `roofRows`의 번호를 셌다)
+
+  | # | 계열 | 값 | 기준색 (OKLab L, C, h) | 붙는 건물 | 비율 |
+  |---|---|---|---|---|---|
+  | 0 | 붉은 기와 | #c56e5e | 차이나타운 견본 #b96c60·#ad6755·#be766a의 OKLab 중앙값 #b66e60 (0.613, 0.095, 32°) | 136 | 2.5 % |
+  | 1 | 황토·베이지 | #b29b81 | 견본 #a99680 (0.684, 0.039, 71°) | 674 | 12.4 % |
+  | 2 | 녹색 | #63b897 | 견본 #6baf93 (0.701, 0.081, 166°) | 414 | 7.6 % |
+  | 3 | 짙은 청록 | #4a9c84 | 견본 #52937f (0.614, 0.074, 172°) | 155 | 2.8 % |
+  | 4 | 파랑 | #4495cd | 견본 #4398cb·#3775a2와 `paletteSeed` #548fb1의 중앙값 #4e8ebc (0.623, 0.096, 242°) | 336 | 6.2 % |
+  | 5 | 밝은 회색 | #c3cfc5 | 채도 0.03 미만·밝기 0.72 이상 1,035동의 OKLab 중앙값 (0.823, 0.016, 152°) | 924 | 16.9 % |
+  | 6 | 중간 회색 | #828e82 | 채도 0.03 미만·밝기 0.5~0.72 1,738동의 중앙값 (0.612, 0.019, 145°) | 1,533 | 28.1 % |
+  | 7 | 어두운 회색 | #495d59 | 채도 0.03 미만·밝기 0.5 미만 545동의 중앙값 (0.441, 0.022, 179°) | 1,281 | 23.5 % |
+
+  - 안 쓰이는 색이 없고 가장 많은 색이 28.1 %로 50 %를 넘지 않는다. 사진 쪽 계열 수(채도·색상으로 나눔)는 중간 회색 1,738, 녹색 1,064, 밝은 회색 1,035, 파랑 769, 어두운 회색 545, 붉은·주황 257, 황토 45동이다. 황토 색(12.4 %)은 따뜻한 회색도 함께 받는다. 붉은 기와는 136동(전체 2.5 %)이지만 차이나타운에 몰려 있다.
+  - 견본 10개가 붙는 색: #b96c60·#ad6755·#be766a → 붉은 기와, #a99680 → 황토, #6baf93 → 녹색, #52937f → 짙은 청록, #4398cb·#3775a2 → 파랑, #5e5b55 → 어두운 회색, #e4eae9 → 밝은 회색.
+  - 벽 톤 계수는 SPEC 출발값(밝기 +35 %, 채도 ×0.5) 그대로다. 팔레트와 함께 마지막 비교에서 사람이 본다.
+- **LOD**: `roof` 형상은 원래 조각의 위치·색과 지붕 색 속성 셋을 함께 쓰고, 형상을 바꿀 때 그 속성도 `deleteAttribute`한 뒤 `dispose`한다(three는 `InterleavedBufferAttribute`를 지우면 공유 버퍼를 지운다). 지우는 목록에서 지붕 색 속성을 빼면 LOD 테스트가 실패하는 것을 확인했다. `box` 형상은 상자 정점 8개마다 그 건물 줄을 편 자기 버퍼를 쓴다.
+- **셰이더 미리 컴파일**: 단계 5의 `compileFor(renderer, scene, …)`는 `renderer.compileAsync(scene)`이고, three는 장면 전체(`scene.traverse`, 보이지 않는 것 포함)의 재질을 컴파일한다. 색 든 조각 메시는 채우기가 끝날 때(단계 4) 이미 레이어 그룹 안에 있으므로 건물 색 재질도 이 경로로 미리 컴파일된다. LOD 메시는 같은 재질·같은 프로그램 키라 새 프로그램이 생기지 않는다. 기본 빌드에서는 색 든 메시가 없어 건물 색 재질은 만들기만 하고 컴파일하지 않는다.
+- **워커**: 워커도 같은 `prepareChunk`를 부르고(`roofLook` 기본값이 테마), `chunkTransferables`가 조각의 타입 배열을 모두 넘기므로 `roofRows`, `roofVertexRows`도 옮겨진다. 워커 결과의 키·배열 타입·값이 메인 스레드와 같다(테스트).
+- **draw call과 삼각형 수**: 색이 있어도 위치·명암·인덱스·`triStart`·삼각형 수·상자가 `roof` 없는 조각과 같고, 모드를 바꿔도 메시·재질·지오메트리·인덱스·속성 객체가 그대로다(테스트). 메시 수는 흰 모형과 같다(재질만 조각마다 둘 중 하나).
+- **빌드**
+
+```
+$ node scripts/build.mjs
+✓ dist/incheon-map.html (14.26 MiB) · 소스 78b992b + 커밋 안 한 변경
+$ node scripts/build.mjs --region incheon --variant roof-color
+✓ dist/variants/incheon-map-roof-color.html (14.30 MiB) · 소스 78b992b + 커밋 안 한 변경
+$ node scripts/verify.mjs dist/incheon-map.html
+크기: 14.26 MiB (gzip 6.85 MiB)
+✓ 검증 통과
+$ node scripts/verify.mjs dist/variants/incheon-map-roof-color.html
+크기: 14.30 MiB (gzip 6.87 MiB)
+✓ 검증 통과
+```
+
+- **크기**: 기본 14,920,296 → 14,947,711 B(+27,415 B), 변형 14,962,487 → 14,989,902 B(+27,415 B). 데이터가 아니라 소스다. `app-js` 127.2 → 139.7 KiB, `worker-js` 31.6 → 45.9 KiB. 워커가 `roof-color.js`, `color/oklab.js`, `theme.js`를 함께 묶는다. 워커에서 테마를 빼려면 `init` 메시지로 `roofLook`을 넘기면 되지만, 14 KiB(파일의 0.1 %)라 지금은 단순한 쪽을 둔다.
+- **데이터 블록 해시 비교**: Task 6 뒤에 저장한 기본 빌드 블록 해시(scratchpad `after-default.json`)와 이번 기본 빌드를 비교했다. 406개 중 다른 블록 0개. 변형과 기본 빌드는 Task 6과 같이 399개(`data-window`, `data-credits`, 건물 조각 397개)가 다르다.
+- **테스트**
+  - `tests/roof-color.test.mjs`(새, 22개): 모드 값과 기본, `parseRoofMode`(세 이름, 빈 값·대문자·`constructor` 같은 이름은 `photo`), `roofRows`(줄 모양, 사진·255·벽 톤·팔레트 번호, 색 없음 0, `roof` 없음·색 없는 조각은 `null`, 검정 사진 색, 팔레트를 바꾸면 번호가 바뀜), `spreadRows`, `roofAttributesFrom`(버퍼 하나 보폭 8, 세 속성의 크기·위치·정규화), `createRoofColoring`(처음 모드, 팔레트 uniform 값, `setMode`는 같은 uniform 객체의 값만, 모르는 이름 거부, 재질마다 같은 `onBeforeCompile`·캐시 키, 셰이더 uniform이 같은 객체, 넣는 자리와 순서, 흰 모형 조건, GLSL에 주석 없음, 넣을 자리가 없으면 멈춤).
+  - `tests/building-chunk.test.mjs`(+8): `roof` 없는 조각의 키 목록이 이 작업 전과 같음(`wire` 포함·미포함), 색 없는 `roof` 열은 `roof` 없는 조각과 키·바이트가 같음, 색이 있어도 형상 배열과 삼각형 수·상자가 같음, `roofRows` = 테마로 만든 `roofRows`, 건물의 모든 정점이 같은 줄(사진 RGB, 팔레트 번호 < 8), 색 없는 건물 정점은 0, `mergeChunks`, 워커 transfer 목록.
+  - `tests/worker-decode.test.mjs`(+1): 지붕 색이 든 조각의 워커 결과 = 메인 스레드 결과(키, 배열 타입, `roofRows`, `roofVertexRows` 포함).
+  - `tests/buildings-layer.test.mjs`(+10): 색 든 조각만 건물 색 재질과 속성 셋(버퍼 하나), 두 재질의 색·정점 색·면 음영이 같음, 모드를 바꿔도 메시·재질·지오메트리·인덱스·속성이 그대로이고 uniform이 셰이더에 닿음, 처음 모드 옵션, 기본 빌드 데이터에는 건물 색 재질 메시 없음, 채우기 뒤 건물 색 재질 메시가 장면 안에 있음(미리 컴파일), merge, naive, LOD roof(공유·놓지 않음), LOD box(상자 정점 줄).
+  - `tests/building-mesh.test.mjs`(+3): `buildingVertexStarts`, `boxArrays`의 `roofRows` 있음·없음.
+  - `tests/theme.test.mjs`(+3): 팔레트 서로 다른 `#rrggbb` 8색, 벽 톤 계수 0.35·0.5, 붉은 기와 견본이 붉은 색에 붙음.
+  - `tests/fixtures/fake-three.mjs`: `InterleavedBuffer`, `InterleavedBufferAttribute`를 더했다.
+  - `tests/lod.test.mjs`는 `farChunks`(먼 조각 고르기)만 다뤄 고치지 않았다. LOD 형상의 속성은 `buildings-layer` 테스트에 있다.
+- **RED → GREEN**: `roof-color`, `building-chunk`, `worker-decode`, `theme` 테스트를 먼저 써서 모듈이 없어(`ERR_MODULE_NOT_FOUND`) 또는 `THEME.roofColor`가 없어 실패하는 것을 본 뒤 구현했다. 처음 실행에서 «넣을 자리가 없으면 멈춤» 테스트 하나가 실패했는데, 테스트의 가짜 조각 셰이더에 `#include <common>`이 없어 다른 자리에서 먼저 멈춘 것이라 테스트를 고쳤다. `buildings-layer` 테스트 10개 중 8개가 실패하는 것을 본 뒤 `buildings.js`를 고쳤고(나머지 2개는 기본 빌드에서 바뀌지 않음을 고정하는 테스트), naive 테스트는 선택 덧칠 메시까지 세어 실패해서 테스트의 메시 고르기를 고쳤다. `building-mesh`의 `buildingVertexStarts`·`boxArrays` 테스트는 조각 준비를 구현하면서 함수를 먼저 만든 뒤에 써서 처음부터 통과했다.
+- **확인**: `node --test tests/roof-color.test.mjs tests/building-chunk.test.mjs tests/worker-decode.test.mjs tests/lod.test.mjs tests/theme.test.mjs` 82개 통과. 전체 1115개 통과(실패 0, 건너뜀 0). 바꾸기 전에는 1068개였다. 새로 만들거나 고친 파일 12개(`src/layers/roof-color.js`, `src/layers/buildings.js`, `src/layers/building-mesh.js`, `src/data/building-chunk.js`, `src/theme.js`, 테스트 6개, `tests/fixtures/fake-three.mjs`)는 `findComments`로 따로 봤고 주석은 0개였다.
+- **남은 확인**: 앱 안 브라우저에서 변형을 열어 콘솔 에러 0건(기본 모드)과 그림자·AO가 켜진 채 지붕·벽 색을 보는 것은 상위 에이전트가 한다.
+- **Task 8에 넘길 것**
+  - 라디오: `buildingLayer.setRoofMode(name)`, 지금 값은 `buildingLayer.roofMode()`.
+  - 처음 값: `createBuildingLayer({ …, roofMode: parseRoofMode(new URLSearchParams(location.search).get('roof')) })`. 기본 빌드에서는 색 든 메시가 없어 모드가 아무것도 바꾸지 않는다.
+- **앱 안 브라우저 확인** (상위 에이전트, `node scripts/serve.mjs 8765`):
+  - 변형을 열면 콘솔 메시지가 0건이다. 카메라를 차이나타운(초점 로컬 −3621, 0, 1010, 남서쪽 650 m, 기울기 40°)으로 옮겨 봤다.
+  - 사진 모드에서는 지붕에 사진 색, 벽에 옅은 톤이 칠해진다. 팔레트 모드에서는 붉은 기와·녹색·파랑·회색 계열로 나뉜다. 흰 모형 모드는 지금 화면과 같다.
+  - 재질 uniform `roofColorMode`만 0/2/1로 바꿨다. 세 모드 모두 draw call 47, 삼각형 2,564,515로 같고, 새로고침 없이 바로 바뀐다.
+  - 기본 빌드(`/incheon-map.html`)도 콘솔 메시지 0건으로 끝까지 그려진다. 건물 214,581동이 있고, 건물 색 재질(`roof-color-8`)을 쓰는 메시는 0개다.

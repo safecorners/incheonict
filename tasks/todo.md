@@ -204,15 +204,15 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 - 팔레트 8색과 벽 톤 계수는 `THEME_A.roofColor`에 둔다. 팔레트 출발값은 Task 4의 `paletteSeed`를 조금 밝게 다듬은 값이다.
 
 **수용 기준:**
-- [ ] `roof`가 없는 조각의 준비 결과(속성, 바이트)는 이 작업 전과 같다.
-- [ ] `roof`가 있는 조각에서 건물마다 그 건물의 모든 정점이 같은 사진 RGB를 갖고, 팔레트 RGB는 테마 팔레트 중 하나다. 색 없음 건물은 표시 값이다.
-- [ ] 워커 준비 결과 = 메인 스레드 준비 결과 (기존 테스트 확장)
-- [ ] 모드를 바꿔도 지오메트리, draw call, 삼각형 수가 같다(단위 테스트로 지오메트리·인덱스 불변 확인).
-- [ ] 셰이더 미리 컴파일 경로에 새 재질이 들어간다.
+- [x] `roof`가 없는 조각의 준비 결과(속성, 바이트)는 이 작업 전과 같다.
+- [x] `roof`가 있는 조각에서 건물마다 그 건물의 모든 정점이 같은 사진 RGB를 갖고, 팔레트 RGB는 테마 팔레트 중 하나다. 색 없음 건물은 표시 값이다.
+- [x] 워커 준비 결과 = 메인 스레드 준비 결과 (기존 테스트 확장)
+- [x] 모드를 바꿔도 지오메트리, draw call, 삼각형 수가 같다(단위 테스트로 지오메트리·인덱스 불변 확인).
+- [x] 셰이더 미리 컴파일 경로에 새 재질이 들어간다.
 
 **검증:**
-- [ ] `node --test tests/roof-color.test.mjs tests/building-chunk.test.mjs tests/worker-decode.test.mjs tests/lod.test.mjs tests/theme.test.mjs`
-- [ ] 변형 빌드 후 로컬 서버로 열어 콘솔 에러 0건(앱 안 브라우저, 기본 모드)
+- [x] `node --test tests/roof-color.test.mjs tests/building-chunk.test.mjs tests/worker-decode.test.mjs tests/lod.test.mjs tests/theme.test.mjs`
+- [x] 변형 빌드 후 로컬 서버로 열어 콘솔 에러 0건(앱 안 브라우저, 기본 모드)
 
 **의존:** Task 1, Task 6
 

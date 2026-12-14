@@ -1,5 +1,7 @@
 import { decodeBuildingGeometry } from './decode.js';
-import { buildExtrusion, buildingBounds, indexArrayFor, shadeColors, wireIndices } from '../layers/building-mesh.js';
+import { buildExtrusion, buildingBounds, buildingVertexStarts, indexArrayFor, shadeColors, wireIndices } from '../layers/building-mesh.js';
+import { ROOF_ROW_BYTES, roofRows as roofRowsOf, spreadRows } from '../layers/roof-color.js';
+import { THEME } from '../theme.js';
 
 function chunkBox(bounds, heights, count) {
   const box = [Infinity, 0, Infinity, -Infinity, 0, -Infinity];
@@ -13,7 +15,7 @@ function chunkBox(bounds, heights, count) {
   return box;
 }
 
-export function prepareChunk(payload, triangulate, { wire = false } = {}) {
+export function prepareChunk(payload, triangulate, { wire = false, roofLook = THEME.roofColor } = {}) {
   const d = decodeBuildingGeometry(payload);
   const g = buildExtrusion(d, triangulate);
   const { bounds, heights } = buildingBounds(d);
@@ -30,6 +32,11 @@ export function prepareChunk(payload, triangulate, { wire = false } = {}) {
     heights,
     box: chunkBox(bounds, heights, d.count),
   };
+  const roofRows = roofRowsOf(d.roof, d.count, roofLook);
+  if (roofRows) {
+    chunk.roofRows = roofRows;
+    chunk.roofVertexRows = spreadRows(roofRows, buildingVertexStarts(d));
+  }
   if (wire) chunk.wire = wireIndices(d.ringVert);
   return chunk;
 }
@@ -41,6 +48,16 @@ export function prepareChunkText(text, triangulate, options, now = () => perform
   const chunk = prepareChunk(payload, triangulate, options);
   const t2 = now();
   return { ...chunk, timing: { parse_ms: t1 - t0, prepare_ms: t2 - t1 } };
+}
+
+function mergedRoofRows(chunks, vertexCount) {
+  const rows = new Uint8Array(vertexCount * ROOF_ROW_BYTES);
+  let vertexOffset = 0;
+  for (const c of chunks) {
+    if (c.roofVertexRows) rows.set(c.roofVertexRows, vertexOffset * ROOF_ROW_BYTES);
+    vertexOffset += c.positions.length / 3;
+  }
+  return rows;
 }
 
 export function mergeChunks(chunks) {
@@ -59,7 +76,9 @@ export function mergeChunks(chunks) {
     indexOffset += c.indices.length;
     vertexOffset += c.positions.length / 3;
   }
-  return { positions, colors, indices, triangleCount: indices.length / 3 };
+  const merged = { positions, colors, indices, triangleCount: indices.length / 3 };
+  if (chunks.some((c) => c.roofVertexRows)) merged.roofVertexRows = mergedRoofRows(chunks, vertexOffset);
+  return merged;
 }
 
 export function triangulatorFrom({ ShapeUtils, Vector2 }) {

@@ -2,9 +2,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { prepareChunk, prepareChunkText, mergeChunks, triangulatorFrom, chunkTransferables } from '../src/data/building-chunk.js';
-import { encodeBuildings } from '../src/geo/codec.js';
-import { decodeBuildings } from '../src/data/decode.js';
+import { encodeBuildings, encodeRoof } from '../src/geo/codec.js';
+import { decodeBuildings, decodeBuildingGeometry } from '../src/data/decode.js';
 import { buildExtrusion, rayBoxSpan, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { ROOF_ROW_BYTES, roofRows } from '../src/layers/roof-color.js';
+import { THEME } from '../src/theme.js';
 
 const ORIGIN = { lon: 126.70, lat: 37.40 };
 const fan = (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]);
@@ -58,6 +60,83 @@ describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
       const [x, y, z] = chunk.positions.subarray(k, k + 3);
       assert.ok(x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ);
     }
+  });
+});
+
+describe('prepareChunk: 지붕 색 (roof-color 변형)', () => {
+  const PLAIN_KEYS = ['count', 'positions', 'colors', 'indices', 'triStart', 'triangleCount', 'bounds', 'heights', 'box'];
+  const GEOMETRY = ['positions', 'colors', 'indices', 'triStart', 'bounds', 'heights'];
+  const three = () => [building(126.7001, 37.4001, 12), building(126.7010, 37.4003, 30.5), building(126.7020, 37.4005, 8)];
+  const plain = () => JSON.parse(JSON.stringify(encodeBuildings(three(), ORIGIN)));
+  const withRoof = (colors) => ({ ...plain(), roof: encodeRoof(colors) });
+  const red = [185, 108, 96];
+  const blue = [67, 152, 203];
+  const colored = prepareChunk(withRoof([red, null, blue]), fan);
+  const vertexRow = (c, v) => [...c.roofVertexRows.subarray(ROOF_ROW_BYTES * v, ROOF_ROW_BYTES * (v + 1))];
+  const vertexRange = (c, i) => {
+    const used = [...c.indices.subarray(3 * c.triStart[i], 3 * c.triStart[i + 1])];
+    return [Math.min(...used), Math.max(...used)];
+  };
+
+  test('roof가 없는 조각은 이 작업 전과 같은 키·같은 바이트다', () => {
+    const chunk = prepareChunk(plain(), fan);
+    assert.deepEqual(Object.keys(chunk), PLAIN_KEYS);
+    assert.deepEqual(Object.keys(prepareChunk(plain(), fan, { wire: true })), [...PLAIN_KEYS, 'wire']);
+  });
+
+  test('roof 열은 있어도 색 있는 건물이 없으면 roof 없는 조각과 키·바이트가 같다 (빈 조각 382개)', () => {
+    const a = prepareChunk(plain(), fan);
+    const b = prepareChunk(withRoof([null, null, null]), fan);
+    assert.deepEqual(Object.keys(b), Object.keys(a));
+    for (const key of GEOMETRY) assert.deepEqual(Buffer.from(b[key].buffer, b[key].byteOffset, b[key].byteLength), Buffer.from(a[key].buffer, a[key].byteOffset, a[key].byteLength), key);
+  });
+
+  test('색이 있어도 형상(위치·명암·인덱스·삼각형 수)은 roof 없는 조각과 같다 (모드와 상관없이 draw call·삼각형 수 같음)', () => {
+    const a = prepareChunk(plain(), fan);
+    for (const key of GEOMETRY) {
+      assert.equal(colored[key].constructor, a[key].constructor, key);
+      assert.deepEqual([...colored[key]], [...a[key]], key);
+    }
+    assert.equal(colored.triangleCount, a.triangleCount);
+    assert.deepEqual(colored.box, a.box);
+    assert.deepEqual(Object.keys(colored), [...PLAIN_KEYS, 'roofRows', 'roofVertexRows']);
+  });
+
+  test('건물 줄(roofRows)은 테마로 만든 roofRows와 같다', () => {
+    const d = decodeBuildingGeometry(withRoof([red, null, blue]));
+    assert.deepEqual([...colored.roofRows], [...roofRows(d.roof, 3, THEME.roofColor)]);
+  });
+
+  test('건물의 모든 정점이 그 건물 줄을 갖는다: 같은 사진 RGB, 팔레트 번호는 테마 팔레트 안', () => {
+    assert.equal(colored.roofVertexRows.length, (colored.positions.length / 3) * ROOF_ROW_BYTES);
+    for (const [i, photo] of [[0, red], [2, blue]]) {
+      const [first, last] = vertexRange(colored, i);
+      for (let v = first; v <= last; v++) {
+        const row = vertexRow(colored, v);
+        assert.deepEqual(row.slice(0, 4), [...photo, 255], `건물 ${i} 정점 ${v}`);
+        assert.ok(row[7] < THEME.roofColor.palette.length);
+        assert.deepEqual(row, [...colored.roofRows.subarray(8 * i, 8 * i + 8)]);
+      }
+    }
+  });
+
+  test('색 없는 건물의 정점은 0(흰 모형 표시)이다', () => {
+    const [first, last] = vertexRange(colored, 1);
+    for (let v = first; v <= last; v++) assert.deepEqual(vertexRow(colored, v), [0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  test('mergeChunks: 색 있는 조각이 있으면 정점 줄도 이어 붙이고, 색 없는 조각 자리는 0이다', () => {
+    const other = prepareChunk(plain(), fan);
+    const merged = mergeChunks([other, colored]);
+    assert.deepEqual([...merged.roofVertexRows], [...new Uint8Array(other.positions.length / 3 * ROOF_ROW_BYTES), ...colored.roofVertexRows]);
+    assert.deepEqual(Object.keys(mergeChunks([other, prepareChunk(plain(), fan)])), ['positions', 'colors', 'indices', 'triangleCount']);
+  });
+
+  test('워커가 보낼 때 지붕 색 배열도 옮겨진다', () => {
+    const chunk = prepareChunkText(JSON.stringify(withRoof([red, null, blue])), fan);
+    const buffers = chunkTransferables(chunk);
+    assert.ok(buffers.includes(chunk.roofRows.buffer));
+    assert.ok(buffers.includes(chunk.roofVertexRows.buffer));
   });
 });
 

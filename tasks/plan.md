@@ -85,7 +85,7 @@ TIFF 읽기·도엽 위치 (T2) ─┐                     │
 
 ### Phase 2: 변형에서 보이기
 - [x] Task 6: 빌드 변형 `roof-color` (조각 블록의 `roof` 필드, 실험 설정, 출처 줄)
-- [ ] Task 7: 조각 색 속성과 건물 재질 (지붕·벽 나누기, 모드 uniform, LOD)
+- [x] Task 7: 조각 색 속성과 건물 재질 (지붕·벽 나누기, 모드 uniform, LOD)
 - [ ] Task 8: «건물 색» 라디오, `?roof=` 플래그, 처음 시점
 
 ### Checkpoint 2: 화면 (사람 확인)

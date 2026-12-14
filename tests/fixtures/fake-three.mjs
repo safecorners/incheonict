@@ -28,6 +28,23 @@ export class BufferAttribute {
   }
 }
 
+export class InterleavedBuffer {
+  constructor(array, stride) {
+    this.array = array;
+    this.stride = stride;
+  }
+}
+
+export class InterleavedBufferAttribute {
+  constructor(data, itemSize, offset, normalized = false) {
+    this.id = nextAttributeId++;
+    this.data = data;
+    this.itemSize = itemSize;
+    this.offset = offset;
+    this.normalized = normalized;
+  }
+}
+
 export class BufferGeometry {
   constructor() {
     this.attributes = {};

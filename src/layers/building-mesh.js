@@ -1,4 +1,14 @@
+import { spreadRows } from './roof-color.js';
+
 export const WALL_BASE_SHADE = 196;
+
+const VERTICES_PER_RING_VERTEX = 2;
+
+export function buildingVertexStarts({ count, ringVert, polyRing, buildingPoly }) {
+  const starts = new Uint32Array(count + 1);
+  for (let i = 0; i <= count; i++) starts[i] = VERTICES_PER_RING_VERTEX * ringVert[polyRing[buildingPoly[i]]];
+  return starts;
+}
 
 function ringArea(xz, from, to) {
   let s = 0;
@@ -180,8 +190,11 @@ export function roofOnlyIndices(indices) {
 }
 
 const BOX_CORNERS = [[0, 1], [2, 1], [2, 3], [0, 3]];
+const BOX_VERTICES = 8;
 
-export function boxArrays({ count, bounds, heights }) {
+const boxVertexStarts = (count) => Uint32Array.from({ length: count + 1 }, (_, i) => BOX_VERTICES * i);
+
+export function boxArrays({ count, bounds, heights, roofRows }) {
   const positions = new Float32Array(count * 8 * 3);
   const colors = new Uint8Array(count * 8 * 3);
   const indices = indexArrayFor(count * 8, count * 30);
@@ -205,6 +218,7 @@ export function boxArrays({ count, bounds, heights }) {
     tri(first + 1, first + 7, first + 5);
     tri(first + 1, first + 5, first + 3);
   }
+  if (roofRows) return { positions, colors, indices, roofVertexRows: spreadRows(roofRows, boxVertexStarts(count)) };
   return { positions, colors, indices };
 }
 
