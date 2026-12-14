@@ -1,6 +1,6 @@
 # Spec Delta: 인천 지도 다듬기 — V3
 
-Status: approved (2026-12-14)
+Status: implemented (2026-12-14) — 승인 2026-12-14, 0~3단계 구현 완료(Task 1~15). SPEC.md에 합친 뒤 지운다
 원 스펙: [SPEC.md](SPEC.md) (V2까지 합친 현재 시스템) · 의도: [docs/intent/incheon-polish.md](docs/intent/incheon-polish.md)
 
 > 이 문서는 SPEC.md에서 바뀌는 것만 적는다. 여기 없는 내용은 SPEC.md를 그대로 따른다. V3가 끝나면 SPEC.md에 합치고 이 파일을 지운다(V2와 같은 방식).
