@@ -321,3 +321,33 @@ Chrome 창을 띄우므로 **돌리기 전에 승인을 받는다.**
 - [ ] 성공 기준 1~10을 모두 충족
 - [ ] 사람이 안을 골랐다. 다음 단계(V5: 인천 전체, 로딩 전환 연출) 의도는 따로 인터뷰한다
 - [ ] Pages 배포는 하지 않는다(물으면 Ask first)
+
+---
+
+## Phase 4 (추가, 2026-12-14): 아이소메트릭 보기와 바닥 색
+
+추가 인터뷰로 생겼다(`docs/intent/coloring.md` «추가 인터뷰», `SPEC-coloring.md` «5. 추가»). Task 10의 사람 선택은 이 단계의 비교까지 본 뒤에 받는다.
+
+### Task 11: 바닥 색 정제 단계 `groundcolors`
+- [ ] 분류 함수(초록 지수 + 색상 범위, 흙, 포장)와 건물 자리 빼기, 다수결 필터가 단위 테스트를 통과한다
+- [ ] 실제 실행으로 분류 격자 파일과 manifest 기록이 생긴다. 분류 비율이 process-log에 있다
+- [ ] 차이나타운 확인 그림(분류 색)이 `docs/perf/screens/v4/`에 있다
+- 파일: `scripts/process/ground-colors.mjs`, `scripts/process.mjs`, `tests/ground-colors.test.mjs`, `maps/processed/incheon/ground-colors.*`, `maps/manifest.json`
+
+### Task 12: 변형에 바닥 색 층
+- [ ] 변형 빌드에만 바닥 색 블록이 들어가고, 기본 빌드 데이터 블록은 그대로다
+- [ ] 바닥 색 평면이 정사영상 범위에 맞게 깔리고(텍스처 한 장, draw call 1), 도로·물·건물이 그 위에 보인다
+- [ ] 분류 색은 테마의 이름 붙은 값이다
+- 파일: `scripts/build.mjs`, `src/layers/ground-color.js`, `src/app.js`, `src/theme.js`, 테스트
+
+### Task 13: 아이소메트릭 보기와 90° 회전
+- [ ] «보기» 선택(원근 / 아이소메트릭)과 `?view=iso`. 변형에서만
+- [ ] 직교 카메라 35.26°, 방위 45° + 90° × k, ⟲ ⟳ 버튼과 `Q`/`E`, 확대·이동, 건물 고르기
+- [ ] 거리에 기대는 것(LOD, 라벨, 마커, 그림자)이 직교 카메라에서도 맞게 돈다. 원근으로 돌아오면 지금과 같다
+- [ ] 앱 안 브라우저에서 콘솔 에러 0건
+- 파일: `src/camera-fit.js`, `src/app.js`, `src/ui/panel.js`, `src/techniques/flags.js`, `src/index.html`, 테스트
+
+### Task 14: 아이소메트릭 비교 스크린샷
+- [ ] 스모크 변형 경로에 아이소메트릭 시점을 더해 `roof-iso-{white,photo,palette}.png` 세 장을 찍는다
+- [ ] 세 모드 draw call·삼각형이 같다
+- 파일: `scripts/smoke-ui.mjs`, `scripts/lib/smoke-ui.mjs`, `tests/smoke-ui.test.mjs`
