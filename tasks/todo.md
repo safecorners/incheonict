@@ -256,10 +256,10 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 **규모:** M
 
 ### Checkpoint 2: 화면 (사람 확인)
-- [ ] `node --test tests/` 통과, 두 빌드 `verify.mjs` 통과
-- [ ] 로컬 서버(`node scripts/serve.mjs`)로 변형을 열어 사람이 세 모드를 본다
-- [ ] 벽 톤 계수와 팔레트 값을 사람과 조정하고, 값과 이유를 process-log에 남긴다
-- [ ] 기본 빌드 화면이 V3와 같다
+- [x] `node --test tests/` 통과, 두 빌드 `verify.mjs` 통과
+- [ ] 로컬 서버(`node scripts/serve.mjs`)로 변형을 열어 사람이 세 모드를 본다 (마지막 비교로 넘김)
+- [ ] (마지막 비교로 넘김) 벽 톤 계수와 팔레트 값을 사람과 조정하고, 값과 이유를 process-log에 남긴다
+- [x] 기본 빌드 화면이 V3와 같다
 
 ---
 
