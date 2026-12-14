@@ -302,13 +302,13 @@ Chrome 창을 띄우므로 **돌리기 전에 승인을 받는다.**
 - `SPEC-coloring.md`를 `Status: implemented`로 바꾸고 커밋한 뒤 지운다.
 
 **수용 기준:**
-- [ ] 성공 기준 1~10 대조표가 process-log에 있다.
+- [x] 성공 기준 1~10 대조표가 process-log에 있다.
 - [ ] SPEC.md만 읽어도 V4 결과(데이터, 변형, 결정)를 알 수 있다.
-- [ ] README 결과 표 검사(`perf-table.mjs --check`)가 그대로 통과한다.
+- [x] README 결과 표 검사(`perf-table.mjs --check`)가 그대로 통과한다.
 
 **검증:**
-- [ ] `node --test tests/`
-- [ ] `node scripts/perf-table.mjs --check README.md`
+- [x] `node --test tests/`
+- [x] `node scripts/perf-table.mjs --check README.md`
 
 **의존:** Task 9, 사람의 선택
 

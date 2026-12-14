@@ -2944,3 +2944,21 @@ $ node scripts/smoke-ui.mjs --viewport 375x812
 - **테스트** (`tests/smoke-ui.test.mjs` +16): `smokeRoute`(변형 → `roof-compare`, 본 빌드·`codec-json`·`null` → `default`), `compareShotName`(이름 규칙, 모르는 시점·모드에서 멈춤), `compareShotPlan`(여섯 장 순서, 항목 모양), 모드 순서 = `ROOF_MODES`, `topViewCamera`(초점 그대로, 거리·기울기, `TOP_VIEW`가 기울기 0~2°·700~800 m, 방위 유지, 카메라가 초점 바로 위면 남쪽에서 봄), `roofModeProblems`(통과, draw call·삼각형이 다르면 모드별 값, `roofMode()`가 안 바뀜, 라디오가 다름, 모드를 다 안 고름·하나도 안 고름, 카메라 위치·초점이 움직임과 그 거리, 1 mm 아래 차이는 통과).
 - **RED → GREEN**: 테스트를 먼저 더하고 `SyntaxError: The requested module '../scripts/lib/smoke-ui.mjs' does not provide an export named 'COMPARE_VIEWS'`로 파일 전체가 실패하는 것을 본 뒤 `scripts/lib/smoke-ui.mjs`에 함수를 더했다. 첫 실행 뒤 판정 문구에 움직인 거리를 넣을 때도 테스트 기대 문구를 먼저 바꿨다.
 - **확인**: `node --test tests/smoke-ui.test.mjs` 39개 통과. 전체 `node --test tests/` 1162개 통과(실패 0, 건너뜀 0, 전에는 1146개). 고친 파일 3개(`scripts/smoke-ui.mjs`, `scripts/lib/smoke-ui.mjs`, `tests/smoke-ui.test.mjs`)를 `findComments`로 봤고 주석은 0개다. `docs/scripts.md`의 스모크 줄에 변형 경로를 적었다.
+
+### Task 10 준비: 성공 기준 대조 (2026-12-14, 사람의 선택 전)
+
+| # | 기준 | 상태 | 근거 |
+|---|---|---|---|
+| 1 | `roofcolors`가 결과 파일과 manifest 기록을 만든다 | 충족 | Task 4. 후보 5,962 → 대상 5,783 → 색 5,453, 사유별로 뺀 수 기록 |
+| 2 | 정합을 눈으로 확인한다 | 충족 | Task 5 `overlay-chinatown.png`, Checkpoint 1 |
+| 3 | 보안 처리 구역은 빠지고 육지는 빠지지 않는다 | 충족 | Task 5 `overlay-inner-harbor.png`(수면 26동 모두 의심, 육지 206동 모두 뽑음). 차이나타운 768동 중 2동만 의심 |
+| 4 | 변형 verify 통과, 기본·`codec-json`에 실험 요소 없음, 데이터 블록 동일 | 충족 | Task 6·7·8 블록 해시 비교(406개 중 0개 다름), Checkpoint 2 |
+| 5 | 차이나타운 시점, 새로고침·카메라 이동 없이 모드 전환, `?roof=` | 충족 | Task 8 앱 안 브라우저 확인, Task 9 스모크 |
+| 6 | 세 모드 draw call·삼각형 같음 | 충족 | Task 9: oblique 48 / 2,565,238, top 46 / 2,449,810 |
+| 7 | 1안·2안의 벽은 지붕 계열 옅은 톤, 아래 음영 유지 | 충족(사람 판단 남음) | Task 9 스크린샷. 2안의 어두운 회색 건물은 벽도 꽤 어둡다 |
+| 8 | 변형 출처에 정사영상 줄 | 충족 | Task 6 |
+| 9 | 스크린샷 여섯 장과 사람의 선택 | 스크린샷만 충족 | `docs/perf/screens/v4/roof-*.png`. 선택은 사람에게 보냈고 아직 받지 않았다 |
+| 10 | 테스트 전부 통과, 주석 금지와 테마 규칙 | 충족 | `node --test tests/` 1162개 통과 |
+
+- README에 «채색 실험 (V4, 로컬 빌드만)» 절과 `?roof=` 플래그 줄을 더했다.
+- 남은 일: 사람이 안을 고르면 결정을 SPEC.md 부록 A와 여기에 남기고, V4를 SPEC.md에 합친 뒤 `SPEC-coloring.md`를 `Status: implemented`로 바꿔 지운다.
