@@ -86,6 +86,11 @@ export const THEME_A = {
     wallLighten: 0.35,
     wallChroma: 0.5,
   },
+  groundColor: {
+    green: '#b5d69a',
+    tree: '#8fbf7f',
+    bare: '#eadbb8',
+  },
   diagnostics: {
     roofJudgement: {
       extracted: '#ffe100',

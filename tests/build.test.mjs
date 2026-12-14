@@ -228,6 +228,7 @@ describe('markBrokenText (원본에서 깨진 글자)', () => {
 });
 
 import { createHash } from 'node:crypto';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { wgs84ToEpsg5186 } from '../src/geo/tm.js';
 import { jsonScript as blockScript, VARIANTS } from '../scripts/build.mjs';
 
@@ -242,7 +243,15 @@ const ROOF_COLORS = () => ({
   excluded: { insufficientSamples: [], suspectedMasking: [] },
   colors: [{ id: 'b126.685', rgb: [200, 100, 50], samples: 40 }, { id: 'b126.71', rgb: [10, 20, 30], samples: 50 }],
 });
-const WITH_ROOF = () => ({ ...PROCESSED(), roofColors: ROOF_COLORS() });
+const GROUND_CLASS_BYTES = [0, 1, 2, 3, 255, 1];
+const GROUND_COLORS = () => ({
+  meta: {
+    source: 'ngii-ortho', crs: 'EPSG:5186', cell_m: 2, origin: { e: 164606, n: 544580 }, width: 2, height: 3,
+    classes: ['paved', 'green', 'tree', 'bare'], noData: 255, rules: { sample: '칸 평균' }, counts: { cells: 6 }, generatedAt: '2026-12-14T23:18:37+09:00',
+  },
+  data: deflateSync(Uint8Array.from(GROUND_CLASS_BYTES)).toString('base64'),
+});
+const WITH_ROOF = () => ({ ...PROCESSED(), roofColors: ROOF_COLORS(), groundColors: GROUND_COLORS() });
 const blocksHash = (blocks) => createHash('sha256').update(blocks.map(([id, v]) => blockScript(id, v)).join('\n')).digest('hex');
 const BLOCK_HASH_BEFORE_ROOF_COLOR = {
   default: '9ff22978a227f6af4ae78b0418151edb919ae56e37d50f19ab4f64f9315f1437',
@@ -286,9 +295,9 @@ describe('roof-color 변형 (지붕 색)', () => {
     assert.deepEqual(variant.map(({ roof, ...rest }) => rest), base);
   });
 
-  test('변형의 data-window에는 처음 시점만 실험 설정으로 들어가고, 겹쳐 보기·원본 폴더는 들어가지 않는다', () => {
+  test('변형의 data-window에는 처음 시점과 바닥 색 블록 이름만 실험 설정으로 들어가고, 겹쳐 보기·원본 폴더는 들어가지 않는다', () => {
     const win = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color' }).blocks.find(([id]) => id === 'data-window')[1];
-    assert.deepEqual(win.experiments, { roofColor: { view: ROOF_VIEW } });
+    assert.deepEqual(win.experiments, { roofColor: { view: ROOF_VIEW }, groundColor: { block: 'data-ground-colors' } });
     const base = prepareData(WITH_ROOF(), { region: ROOF_REGION }).blocks.find(([id]) => id === 'data-window')[1];
     assert.equal('experiments' in base, false);
     const { experiments, ...rest } = win;
@@ -312,6 +321,45 @@ describe('roof-color 변형 (지붕 색)', () => {
   test('지역 설정에 처음 시점이 없으면 변형 빌드는 멈춘다', () => {
     const region = { ...ROOF_REGION, experiments: { roofColor: { ...ROOF_REGION.experiments.roofColor, view: undefined } } };
     assert.throws(() => prepareData(WITH_ROOF(), { region, variant: 'roof-color' }), /experiments\.roofColor\.view/);
+  });
+
+  test('기본 빌드와 codec-json에는 바닥 색 블록이 없다 (입력에 있어도)', () => {
+    for (const variant of [null, 'codec-json']) {
+      const ids = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant }).blocks.map(([id]) => id);
+      assert.equal(ids.includes('data-ground-colors'), false, variant);
+    }
+  });
+
+  test('변형은 바닥 색 블록을 건물 조각 뒤 맨 끝에 싣고, 분류 바이트(zlib + base64)는 정제 파일 그대로다', () => {
+    const { blocks } = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color' });
+    const [id, block] = blocks.at(-1);
+    assert.equal(id, 'data-ground-colors');
+    assert.equal(block.data, GROUND_COLORS().data);
+    assert.deepEqual([...inflateSync(Buffer.from(block.data, 'base64'))], GROUND_CLASS_BYTES);
+  });
+
+  test('바닥 색 블록의 meta는 화면에 필요한 것(좌표계·칸·원점·크기·분류 이름·자료 없음)만 남긴다', () => {
+    const block = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color' }).blocks.at(-1)[1];
+    assert.deepEqual(block.meta, {
+      crs: 'EPSG:5186', cell_m: 2, origin: { e: 164606, n: 544580 }, width: 2, height: 3, classes: ['paved', 'green', 'tree', 'bare'], noData: 255,
+    });
+  });
+
+  test('바닥 색 데이터가 없으면 변형 빌드는 정제 명령과 함께 멈춘다', () => {
+    const d = WITH_ROOF();
+    delete d.groundColors;
+    assert.throws(() => prepareData(d, { region: ROOF_REGION, variant: 'roof-color' }), /ground-colors\.json.*process\.mjs.*groundcolors/);
+  });
+
+  test('바닥 색 격자가 EPSG:5186이 아니면 변형 빌드는 멈춘다', () => {
+    const d = WITH_ROOF();
+    d.groundColors.meta.crs = 'EPSG:4326';
+    assert.throws(() => prepareData(d, { region: ROOF_REGION, variant: 'roof-color' }), /EPSG:5186/);
+  });
+
+  test('변형 빌드 단계 보고에 바닥 색 격자 크기가 나온다', () => {
+    const { report } = prepareData(WITH_ROOF(), { region: ROOF_REGION, variant: 'roof-color' });
+    assert.match(report.steps.join(' '), /바닥 색 2 × 3칸 \(2 m\)/);
   });
 
   test('건물 데이터에 없는 id의 색은 조용히 넘어가지 않고 센다', () => {
@@ -371,7 +419,21 @@ describe('스트리밍 HTML 조립', () => {
     const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
     const d = { ...PROCESSED(), manifest };
     const kinds = prepareData(d, { region: { id: 'incheon' } }).blocks.map(([id]) => blockKind(id));
+    assert.deepEqual([...new Set(kinds)], DATA_BLOCK_ORDER.filter((id) => id !== 'data-ground-colors'));
+  });
+
+  test('roof-color 변형의 블록도 DATA_BLOCK_ORDER를 따르고, 바닥 색 블록은 맨 끝이다', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../maps/manifest.json', import.meta.url), 'utf8'));
+    const d = { ...WITH_ROOF(), manifest };
+    const kinds = prepareData(d, { region: { ...ROOF_REGION, id: 'incheon' }, variant: 'roof-color' }).blocks.map(([id]) => blockKind(id));
     assert.deepEqual([...new Set(kinds)], DATA_BLOCK_ORDER);
+    assert.equal(DATA_BLOCK_ORDER.at(-1), 'data-ground-colors');
+  });
+
+  test('바닥 색 블록이 건물 조각 뒤에 오면 verify를 통과한다', () => {
+    const order = ['data-window', 'data-buildings-index', 'data-buildings-0', 'data-ground-colors'];
+    const h = assembleHtml(TEMPLATE, { boot: '', app: '', blocks: order.map((id) => [id, jsonScript(id, {})]) });
+    assert.deepEqual(verifyHtml(h, { env: {} }).problems, []);
   });
 
   test('건물 조각 블록은 색인 블록 뒤에 오면 verify를 통과하고, 앞에 오면 순서 오류다', () => {

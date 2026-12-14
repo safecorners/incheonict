@@ -11,7 +11,7 @@ function bytesToBase64(bytes) {
   return btoa(s);
 }
 
-function base64ToBytes(b64) {
+export function base64ToBytes(b64) {
   if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(b64);
   const s = atob(b64);
   const out = new Uint8Array(s.length);

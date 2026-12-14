@@ -6,12 +6,13 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { toLocal } from '../geo/project.js';
 import { ROAD_TIERS, roadSegments, ringToShapePoints } from './base-data.js';
 import { THEME } from '../theme.js';
+import { FLAT_ORDER } from './flat-order.js';
 
 const COLORS = THEME.scene.map;
 
 const ROAD_WIDTH_M = { major: 14, mid: 9, minor: 4.5 };
 
-const ORDER = { outside: -50, ground: -49, water: -48, waterLine: -47, roadMinor: -46, roadMid: -45, roadMajor: -44, boundary: -43 };
+const ORDER = FLAT_ORDER;
 
 function flatMaterial(color, extra = {}) {
   return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, ...extra });

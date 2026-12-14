@@ -8,9 +8,10 @@ import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 
 export const ALLOWED_HOSTS = ['cdn.jsdelivr.net'];
 export const BUILDING_CHUNK_BLOCKS = 'data-buildings-*';
+export const GROUND_COLOR_BLOCK = 'data-ground-colors';
 export const DATA_BLOCK_ORDER = [
   'data-window', 'data-credits', 'data-boundary', 'data-water', 'data-roads',
-  'data-hydrants', 'data-schoolzones', 'data-stations', 'data-buildings-index', BUILDING_CHUNK_BLOCKS,
+  'data-hydrants', 'data-schoolzones', 'data-stations', 'data-buildings-index', BUILDING_CHUNK_BLOCKS, GROUND_COLOR_BLOCK,
 ];
 export const blockKind = (id) => (/^data-buildings-\d+$/.test(id) ? BUILDING_CHUNK_BLOCKS : id);
 export const feedSignal = (id) => `<script>__feed.push(${JSON.stringify(id)})</script>`;

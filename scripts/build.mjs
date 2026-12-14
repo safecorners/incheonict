@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { ROOT, runMain } from './lib/common.mjs';
-import { DATA_BLOCK_ORDER, BUILDING_CHUNK_BLOCKS, blockKind, feedSignal } from './verify.mjs';
+import { DATA_BLOCK_ORDER, BUILDING_CHUNK_BLOCKS, GROUND_COLOR_BLOCK, blockKind, feedSignal } from './verify.mjs';
 import { encodeBuildings, encodeRoads, encodePoints, encodeRoof } from '../src/geo/codec.js';
 import { buildCredits } from './lib/credits.mjs';
 import { loadRegion, parseRegionArgs, processedDir, outputPath } from './lib/region.mjs';
@@ -98,6 +98,8 @@ const PROCESSED_FILES = {
 };
 
 const ROOF_COLORS_FILE = 'roof-colors.json';
+const GROUND_COLORS_FILE = 'ground-colors.json';
+const GROUND_COLOR_CRS = 'EPSG:5186';
 
 const M_PER_DEG_LAT = 111320;
 function expandBbox([w, s, e, n], buffer_m) {
@@ -138,7 +140,15 @@ function roofColorLookup(roofColors, buildings, region) {
 function roofColorExperiment(region) {
   const view = region?.experiments?.roofColor?.view;
   if (!view) throw new Error(`regions/${region?.id ?? '<지역>'}.json에 experiments.roofColor.view(처음 시점)가 없습니다`);
-  return { roofColor: { view } };
+  return { roofColor: { view }, groundColor: { block: GROUND_COLOR_BLOCK } };
+}
+
+function groundColorPayload(groundColors, region) {
+  if (!groundColors) throw new Error(`바닥 색 데이터 ${GROUND_COLORS_FILE}이 없습니다 (node scripts/process.mjs --region ${region?.id ?? '<지역>'} groundcolors 먼저 실행)`);
+  const { crs, cell_m, origin, width, height, classes, noData } = groundColors.meta;
+  if (crs !== GROUND_COLOR_CRS) throw new Error(`바닥 색 격자의 좌표계가 ${GROUND_COLOR_CRS}가 아닙니다: ${crs}`);
+  const block = { meta: { crs, cell_m, origin, width, height, classes, noData }, data: groundColors.data };
+  return { block, step: `바닥 색 ${width} × ${height}칸 (${cell_m} m)` };
 }
 
 function roadsPayload(meta, roads, nodes, origin, variant) {
@@ -191,11 +201,13 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_
   }
   bMeta.count = buildings.length;
   let roofById = null;
+  let groundColor = null;
   if (usesRoofColor(variant)) {
     win = { ...win, experiments: roofColorExperiment(region) };
     const roof = roofColorLookup(d.roofColors, buildings, region);
     roofById = roof.roofById;
-    steps.push(`4. ${roof.step}`);
+    groundColor = groundColorPayload(d.groundColors, region);
+    steps.push(`4. ${roof.step}`, `5. ${groundColor.step}`);
   }
   const building = buildingBlocks(buildings, bMeta, { origin, focus: win.focus?.center, chunk_m, variant, roofById });
 
@@ -209,6 +221,7 @@ export function prepareData(d, { minArea_m2 = 0, buffer_m = null, region, chunk_
     'data-schoolzones': facilityPayload(d.schoolzones, 'zones', zones, origin, variant),
     'data-stations': facilityPayload(d.stations, 'stations', stations, origin, variant),
     'data-buildings-index': building.index,
+    [GROUND_COLOR_BLOCK]: groundColor?.block,
   };
   const blocks = DATA_BLOCK_ORDER.flatMap((id) => {
     if (id === BUILDING_CHUNK_BLOCKS) return building.chunks;
@@ -300,6 +313,8 @@ async function build(args) {
   processed.manifest = JSON.parse(await readFile(join(ROOT, 'maps', 'manifest.json'), 'utf8'));
   const roofColorsPath = join(dir, ROOF_COLORS_FILE);
   if (usesRoofColor(opts.variant) && existsSync(roofColorsPath)) processed.roofColors = JSON.parse(await readFile(roofColorsPath, 'utf8'));
+  const groundColorsPath = join(dir, GROUND_COLORS_FILE);
+  if (usesRoofColor(opts.variant) && existsSync(groundColorsPath)) processed.groundColors = JSON.parse(await readFile(groundColorsPath, 'utf8'));
   osmRecordFor(processed.manifest.sources.find((src) => src.id === 'osm'), region);
   const { blocks, report } = prepareData(processed, { ...opts, region });
   const scripts = blocks.map(([id, value]) => jsonScript(id, value));

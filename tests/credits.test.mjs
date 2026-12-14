@@ -137,7 +137,7 @@ describe('정사영상 출처 (roof-color 변형만)', () => {
       window: { aoiBbox: [0, 0, 1, 1], bbox: [0, 0, 1, 1], origin: { lon: 0.5, lat: 0.5 } }, boundary: {}, water: {},
       roads: { meta: {}, roads: [] }, nodes: { nodes: {} }, hydrants: { meta: {}, hydrants: [] },
       schoolzones: { meta: {}, zones: [] }, stations: { meta: {}, stations: [] }, buildings: { meta: {}, buildings: [] },
-      manifest, roofColors: { colors: [] },
+      manifest, roofColors: { colors: [] }, groundColors: { meta: { crs: 'EPSG:5186', cell_m: 2, origin: { e: 0, n: 0 }, width: 0, height: 0, classes: [], noData: 255 }, data: '' },
     });
     const creditsOf = (variant) => prepareData(d(), { region: INCHEON, variant }).blocks.find(([id]) => id === 'data-credits')[1];
     assert.ok(creditLines(creditsOf('roof-color')).includes(ORTHO_LINE));

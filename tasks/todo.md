@@ -335,9 +335,9 @@ Chrome 창을 띄우므로 **돌리기 전에 승인을 받는다.**
 - 파일: `scripts/process/ground-colors.mjs`, `scripts/process.mjs`, `tests/ground-colors.test.mjs`, `maps/processed/incheon/ground-colors.*`, `maps/manifest.json`
 
 ### Task 12: 변형에 바닥 색 층
-- [ ] 변형 빌드에만 바닥 색 블록이 들어가고, 기본 빌드 데이터 블록은 그대로다
-- [ ] 바닥 색 평면이 정사영상 범위에 맞게 깔리고(텍스처 한 장, draw call 1), 도로·물·건물이 그 위에 보인다
-- [ ] 분류 색은 테마의 이름 붙은 값이다
+- [x] 변형 빌드에만 바닥 색 블록이 들어가고, 기본 빌드 데이터 블록은 그대로다
+- [x] 바닥 색 평면이 정사영상 범위에 맞게 깔리고(텍스처 한 장, draw call 1), 도로·물·건물이 그 위에 보인다
+- [x] 분류 색은 테마의 이름 붙은 값이다
 - 파일: `scripts/build.mjs`, `src/layers/ground-color.js`, `src/app.js`, `src/theme.js`, 테스트
 
 ### Task 13: 아이소메트릭 보기와 90° 회전

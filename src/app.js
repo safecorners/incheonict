@@ -28,6 +28,7 @@ import { connectMenu, labelObstacleIds } from './ui/menu.js';
 import { createFullscreenToggle, documentFullscreenApi } from './ui/fullscreen.js';
 import { techniquesFromBuild, variantLink, experimentFlags } from './techniques/codec.js';
 import { ROOF_FLAG } from './layers/roof-color.js';
+import { createGroundColorLayer, decodeGroundColorBlock } from './layers/ground-color.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
 import { createCameraViews } from './render/camera-views.js';
@@ -131,6 +132,7 @@ const uploadQueue = techniques.stream ? createUploadQueue({ budgetBytes: UPLOAD_
 const windowData = await readData('data-window');
 setOrigin(windowData.origin);
 const roofColorExperiment = windowData.experiments?.roofColor ?? null;
+const groundColorBlockId = windowData.experiments?.groundColor?.block ?? null;
 const credits = await readData('data-credits');
 
 const container = document.getElementById('map');
@@ -308,6 +310,14 @@ scene.add(base.group);
 for (const layer of facilityLayers) scene.add(layer.object3d);
 await buildingLayer.fill(preparedChunks, { queue: uploadQueue, onFirstFace: markAfterRenderOnce('stage-4') });
 
+async function addGroundColorLayer(blockId) {
+  const { meta, classes } = await decodeGroundColorBlock(await readData(blockId));
+  const layer = createGroundColorLayer({ meta, classes, roofMode: buildingLayer.roofMode(), anisotropy: renderer.capabilities.getMaxAnisotropy() });
+  base.group.add(layer.object3d);
+  return layer;
+}
+const groundColor = groundColorBlockId ? await addGroundColorLayer(groundColorBlockId) : null;
+
 const layers = sortLayers([
   { id: 'roads', label: '도로', color: THEME.scene.map.road.major, object3d: base.roads, count: base.counts.roads },
   ...facilityLayers,
@@ -391,6 +401,7 @@ function select(hitInfo, pin) {
 function chooseRoofMode(mode) {
   techniques.roof = mode;
   buildingLayer.setRoofMode(mode);
+  groundColor?.setRoofMode(mode);
 }
 layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   onToggle: (layer, on) => {
@@ -551,6 +562,7 @@ window.__incheonMap = {
   card: { current: () => card.current(), pinned: () => card.isPinned() },
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn, roofMode: () => buildingLayer.roofMode() },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
+  groundColor: groundColor && { object3d: groundColor.object3d, shown: () => groundColor.shown() },
   markerPx: markerScreenPx,
   view: {
     modes: views.modes,

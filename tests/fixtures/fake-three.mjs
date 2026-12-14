@@ -74,6 +74,29 @@ export class PlaneGeometry extends BufferGeometry {
 }
 
 export const HalfFloatType = 'HalfFloatType';
+export const UnsignedByteType = 'UnsignedByteType';
+export const RGBAFormat = 'RGBAFormat';
+export const SRGBColorSpace = 'srgb';
+export const LinearFilter = 'LinearFilter';
+export const LinearMipmapLinearFilter = 'LinearMipmapLinearFilter';
+export const NormalBlending = 'NormalBlending';
+export const CustomBlending = 'CustomBlending';
+export const OneFactor = 'OneFactor';
+export const OneMinusSrcAlphaFactor = 'OneMinusSrcAlphaFactor';
+
+export class DataTexture {
+  constructor(data, width, height, format, type) {
+    this.image = { data, width, height };
+    this.format = format;
+    this.type = type;
+    this.colorSpace = '';
+    this.magFilter = 'NearestFilter';
+    this.minFilter = 'NearestFilter';
+    this.generateMipmaps = false;
+    this.anisotropy = 1;
+    this.needsUpdate = false;
+  }
+}
 export const MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
 export const TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
 
@@ -170,12 +193,21 @@ export class DirectionalLight extends Object3D {
   }
 }
 
+export class Color {
+  constructor(r = 1, g = r, b = r) { this.r = r; this.g = g; this.b = b; }
+  setScalar(value) { this.r = value; this.g = value; this.b = value; return this; }
+}
+
 class Material {
   constructor(params = {}) { Object.assign(this, params); }
 }
 
 export class MeshLambertMaterial extends Material {}
-export class MeshBasicMaterial extends Material {}
+export class MeshBasicMaterial extends Material {
+  constructor(params = {}) {
+    super({ color: new Color(), opacity: 1, ...params });
+  }
+}
 export class LineBasicMaterial extends Material {}
 export class ShadowMaterial extends Material {}
 
