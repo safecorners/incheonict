@@ -306,7 +306,7 @@ node scripts/smoke-ui.mjs
 - [x] `node --test tests/`, 빌드·verify 통과
 - [x] `smoke-ui.mjs` 데스크톱·휴대폰 통과, `file://` 콘솔 에러 0건
 - [x] 성공 기준 4, 5, 6, 7, 11, 12 충족
-- [ ] 데스크톱·휴대폰 스크린샷(처음 화면, 패널 열림, 전체 화면)을 사람에게 보여 주고 확인을 받음
+- [x] 데스크톱·휴대폰 스크린샷(처음 화면, 패널 열림, 전체 화면)을 사람에게 보여 주고 확인을 받음
 
 ---
 
@@ -390,5 +390,5 @@ node scripts/smoke-ui.mjs
 
 ### Checkpoint 완료
 - [x] 성공 기준 1~12 모두 충족 또는 사람 판정 (process-log «SPEC 성공 기준 대조표 (V3)», 기준 10은 Checkpoint 3 사람 판정)
-- [ ] 사람 검토
+- [x] 사람 검토
 - [ ] Pages 배포는 따로 묻는다(빌드 → verify → `deploy.mjs --region incheon --push`)

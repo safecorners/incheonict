@@ -79,7 +79,7 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 ### Checkpoint 1: UI 배치
 - [x] 테스트·빌드·verify 통과, `smoke-ui.mjs`(데스크톱·휴대폰) 통과, `file://` 콘솔 에러 0건
 - [x] 성공 기준 4~7, 11, 12 충족
-- [ ] 사람이 스크린샷과 실제 화면으로 확인
+- [x] 사람이 스크린샷과 실제 화면으로 확인
 
 ### Phase 2: 레이어 목록 순서
 - [x] Task 14: `LAYER_ORDER`로 도로 → 건물 → 시설 순서
@@ -100,7 +100,8 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 
 ### Checkpoint 완료
 - [x] 성공 기준 1~12 대조표를 process-log에 남김
-- [ ] 사람 검토. Pages 배포는 따로 묻는다(SPEC «Ask first»)
+- [x] 사람 검토
+- [ ] Pages 배포는 따로 묻는다(SPEC «Ask first»)
 
 ## Risks and Mitigations
 
