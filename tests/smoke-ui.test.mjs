@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, smokeRoute, compareShotName, compareShotPlan, topViewCamera, roofModeProblems, FIRST_SCREEN, LAYER_LIST, NEAR_VIEW_M, COMPARE_VIEWS, ROOF_MODE_ORDER, TOP_VIEW } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, smokeRoute, compareShotName, compareShotPlan, topViewCamera, roofModeProblems, compareViewProblems, groundColorProblems, COMPARE_VIEW_SETUP, ISO_COMPARE_BEARING_DEG, FIRST_SCREEN, LAYER_LIST, NEAR_VIEW_M, COMPARE_VIEWS, ROOF_MODE_ORDER, TOP_VIEW } from '../scripts/lib/smoke-ui.mjs';
 import { LAYER_ORDER } from '../src/layers/order.js';
 import { ROOF_MODES } from '../src/layers/roof-color.js';
 
@@ -161,14 +161,21 @@ describe('compareShotName, compareShotPlan (비교 스크린샷 이름 규칙)',
     assert.throws(() => compareShotName('top', 'pink'), /모드/);
   });
 
-  test('시점 둘 × 모드 셋 = 여섯 장이고, 시점마다 흰 모형 → 사진 색 → 팔레트 순서다', () => {
-    assert.deepEqual(COMPARE_VIEWS, ['oblique', 'top']);
+  test('아이소메트릭 시점 이름은 roof-iso-<모드>다', () => {
+    assert.equal(compareShotName('iso', 'white'), 'roof-iso-white');
+    assert.equal(compareShotName('iso', 'palette'), 'roof-iso-palette');
+  });
+
+  test('시점 셋 × 모드 셋 = 아홉 장이고, 시점마다 흰 모형 → 사진 색 → 팔레트 순서다', () => {
+    assert.deepEqual(COMPARE_VIEWS, ['oblique', 'top', 'iso']);
     assert.deepEqual(ROOF_MODE_ORDER, ['white', 'photo', 'palette']);
     assert.deepEqual(compareShotPlan().map((s) => s.name), [
       'roof-oblique-white', 'roof-oblique-photo', 'roof-oblique-palette',
       'roof-top-white', 'roof-top-photo', 'roof-top-palette',
+      'roof-iso-white', 'roof-iso-photo', 'roof-iso-palette',
     ]);
     assert.deepEqual(compareShotPlan()[4], { view: 'top', mode: 'photo', name: 'roof-top-photo' });
+    assert.deepEqual(compareShotPlan()[8], { view: 'iso', mode: 'palette', name: 'roof-iso-palette' });
   });
 
   test('모드 순서는 앱의 ROOF_MODES와 같다', () => {
@@ -248,5 +255,91 @@ describe('roofModeProblems (건물 색 모드 전환 판정)', () => {
   test('1 mm보다 작은 차이는 움직임으로 보지 않는다', () => {
     const jitter = [ok[0], sample('photo', { position: [-3917.1104, 497.93, 1308.45] }), ok[2]];
     assert.deepEqual(roofModeProblems('oblique', jitter, before), []);
+  });
+});
+
+describe('COMPARE_VIEW_SETUP (비교 시점마다 앱 보기와 카메라)', () => {
+  test('oblique·top은 원근 보기, iso는 아이소메트릭 보기(직교 카메라)다', () => {
+    assert.deepEqual(Object.keys(COMPARE_VIEW_SETUP), COMPARE_VIEWS);
+    assert.equal(COMPARE_VIEW_SETUP.oblique.mode, 'perspective');
+    assert.equal(COMPARE_VIEW_SETUP.top.mode, 'perspective');
+    assert.equal(COMPARE_VIEW_SETUP.iso.mode, 'iso');
+    assert.equal(COMPARE_VIEW_SETUP.oblique.projection, 'perspective');
+    assert.equal(COMPARE_VIEW_SETUP.iso.projection, 'orthographic');
+  });
+
+  test('iso는 처음 시점(남서쪽에서 봄)에서 들어가 방위 225°다', () => {
+    assert.equal(ISO_COMPARE_BEARING_DEG, 225);
+    assert.equal((ISO_COMPARE_BEARING_DEG - 45) % 90, 0);
+    assert.equal(COMPARE_VIEW_SETUP.iso.bearing_deg, ISO_COMPARE_BEARING_DEG);
+    assert.equal(COMPARE_VIEW_SETUP.iso.camera, 'oblique');
+  });
+});
+
+describe('compareViewProblems (비교 시점의 보기·카메라·방위 판정)', () => {
+  const sample = (mode, extra = {}) => ({ requested: mode, viewMode: 'iso', projection: 'orthographic', bearing: 225, ...extra });
+  const iso = ROOF_MODE_ORDER.map((m) => sample(m));
+  const perspective = ROOF_MODE_ORDER.map((m) => sample(m, { viewMode: 'perspective', projection: 'perspective', bearing: 225.0000001 }));
+
+  test('iso에서 세 모드 모두 직교 카메라, 방위 225°면 문제 없음', () => {
+    assert.deepEqual(compareViewProblems('iso', iso), []);
+  });
+
+  test('oblique·top은 원근 보기·원근 카메라면 방위와 상관없이 통과한다', () => {
+    assert.deepEqual(compareViewProblems('oblique', perspective), []);
+    assert.deepEqual(compareViewProblems('top', perspective.map((s) => ({ ...s, bearing: 10 }))), []);
+  });
+
+  test('iso인데 보기나 카메라가 원근이면 실패한다', () => {
+    const stuck = [sample('white', { viewMode: 'perspective', projection: 'perspective' }), iso[1], iso[2]];
+    assert.deepEqual(compareViewProblems('iso', stuck), [
+      'iso: white에서 보기가 perspective입니다 (기대 iso)',
+      'iso: white에서 카메라가 perspective입니다 (기대 orthographic)',
+    ]);
+  });
+
+  test('oblique인데 직교 카메라면 실패한다', () => {
+    const ortho = [perspective[0], { ...perspective[1], viewMode: 'iso', projection: 'orthographic' }, perspective[2]];
+    assert.deepEqual(compareViewProblems('oblique', ortho), [
+      'oblique: photo에서 보기가 iso입니다 (기대 perspective)',
+      'oblique: photo에서 카메라가 orthographic입니다 (기대 perspective)',
+    ]);
+  });
+
+  test('iso 방위가 225°가 아니면(다른 45° + 90k여도) 실패한다', () => {
+    const turned = [iso[0], sample('photo', { bearing: 135 }), sample('palette', { bearing: 225.4 })];
+    assert.deepEqual(compareViewProblems('iso', turned), [
+      'iso: photo에서 방위가 135.00°입니다 (기대 225°)',
+      'iso: palette에서 방위가 225.40°입니다 (기대 225°)',
+    ]);
+  });
+
+  test('방위는 360°를 돌아도 같은 각으로 본다', () => {
+    assert.deepEqual(compareViewProblems('iso', iso.map((s) => ({ ...s, bearing: 225 - 360 }))), []);
+    assert.deepEqual(compareViewProblems('iso', iso.map((s) => ({ ...s, bearing: 224.999 }))), []);
+  });
+});
+
+describe('groundColorProblems (모드별 바닥 색 층 판정)', () => {
+  const sample = (mode, ground) => ({ requested: mode, ground });
+  const ok = [sample('white', false), sample('photo', true), sample('palette', true)];
+
+  test('흰 모형에서 꺼지고 사진 색·팔레트에서 켜지면 문제 없음', () => {
+    assert.deepEqual(groundColorProblems('iso', ok), []);
+  });
+
+  test('흰 모형에서 켜져 있으면 실패한다', () => {
+    assert.deepEqual(groundColorProblems('oblique', [sample('white', true), ok[1], ok[2]]), ['oblique: white에서 바닥 색이 켜져 있습니다 (기대 꺼짐)']);
+  });
+
+  test('사진 색·팔레트에서 꺼져 있으면 실패한다', () => {
+    assert.deepEqual(groundColorProblems('top', [ok[0], sample('photo', false), sample('palette', false)]), [
+      'top: photo에서 바닥 색이 꺼져 있습니다 (기대 켜짐)',
+      'top: palette에서 바닥 색이 꺼져 있습니다 (기대 켜짐)',
+    ]);
+  });
+
+  test('바닥 색 층이 없으면(null) 한 줄로 알린다', () => {
+    assert.deepEqual(groundColorProblems('iso', ROOF_MODE_ORDER.map((m) => sample(m, null))), ['iso: 바닥 색 층이 없습니다']);
   });
 });

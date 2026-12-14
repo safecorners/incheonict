@@ -115,7 +115,13 @@ export function smokeRoute(build) {
   return build?.variant === ROOF_COLOR_VARIANT ? 'roof-compare' : 'default';
 }
 
-export const COMPARE_VIEWS = ['oblique', 'top'];
+export const ISO_COMPARE_BEARING_DEG = 225;
+export const COMPARE_VIEW_SETUP = Object.freeze({
+  oblique: Object.freeze({ mode: 'perspective', projection: 'perspective', camera: 'oblique' }),
+  top: Object.freeze({ mode: 'perspective', projection: 'perspective', camera: 'top' }),
+  iso: Object.freeze({ mode: 'iso', projection: 'orthographic', camera: 'oblique', bearing_deg: ISO_COMPARE_BEARING_DEG }),
+});
+export const COMPARE_VIEWS = Object.keys(COMPARE_VIEW_SETUP);
 export const ROOF_MODE_ORDER = Object.keys(ROOF_MODES);
 export const TOP_VIEW = { distance_m: 750, tilt_deg: 1 };
 
@@ -165,4 +171,32 @@ export function roofModeProblems(view, samples, before) {
     if (targetGap > CAMERA_TOLERANCE_M) problems.push(`${view}: ${s.requested}를 고른 뒤 카메라 초점이 ${targetGap.toFixed(3)} m 움직였습니다`);
   }
   return problems;
+}
+
+const BEARING_TOLERANCE_DEG = 0.01;
+const bearingGap = (a, b) => {
+  const d = (((a - b) % 360) + 360) % 360;
+  return Math.min(d, 360 - d);
+};
+
+export function compareViewProblems(view, samples) {
+  const expected = COMPARE_VIEW_SETUP[view];
+  return samples.flatMap((s) => [
+    s.viewMode !== expected.mode ? `${view}: ${s.requested}에서 보기가 ${s.viewMode}입니다 (기대 ${expected.mode})` : null,
+    s.projection !== expected.projection ? `${view}: ${s.requested}에서 카메라가 ${s.projection}입니다 (기대 ${expected.projection})` : null,
+    expected.bearing_deg !== undefined && bearingGap(s.bearing, expected.bearing_deg) > BEARING_TOLERANCE_DEG
+      ? `${view}: ${s.requested}에서 방위가 ${s.bearing.toFixed(2)}°입니다 (기대 ${expected.bearing_deg}°)`
+      : null,
+  ].filter(Boolean));
+}
+
+const groundExpectedIn = (mode) => mode !== 'white';
+
+export function groundColorProblems(view, samples) {
+  if (samples.some((s) => s.ground === null || s.ground === undefined)) return [`${view}: 바닥 색 층이 없습니다`];
+  return samples.flatMap((s) => {
+    const want = groundExpectedIn(s.requested);
+    if (s.ground === want) return [];
+    return [`${view}: ${s.requested}에서 바닥 색이 ${s.ground ? '켜져' : '꺼져'} 있습니다 (기대 ${want ? '켜짐' : '꺼짐'})`];
+  });
 }

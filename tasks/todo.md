@@ -348,6 +348,6 @@ Chrome 창을 띄우므로 **돌리기 전에 승인을 받는다.**
 - 파일: `src/camera-fit.js`, `src/app.js`, `src/ui/panel.js`, `src/techniques/flags.js`, `src/index.html`, 테스트
 
 ### Task 14: 아이소메트릭 비교 스크린샷
-- [ ] 스모크 변형 경로에 아이소메트릭 시점을 더해 `roof-iso-{white,photo,palette}.png` 세 장을 찍는다
-- [ ] 세 모드 draw call·삼각형이 같다
+- [x] 스모크 변형 경로에 아이소메트릭 시점을 더해 `roof-iso-{white,photo,palette}.png` 세 장을 찍는다
+- [x] 세 모드 draw call·삼각형이 같다
 - 파일: `scripts/smoke-ui.mjs`, `scripts/lib/smoke-ui.mjs`, `tests/smoke-ui.test.mjs`
