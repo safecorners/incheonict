@@ -18,7 +18,7 @@
 </script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
-<meta name="build" content="{&quot;commit&quot;:&quot;3dd65af34854ff40131b95400d5c009dc21eb3cf&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;incheon&quot;,&quot;output&quot;:&quot;incheon-map.html&quot;,&quot;variant&quot;:null,&quot;chunk_m&quot;:1000}">
+<meta name="build" content="{&quot;commit&quot;:&quot;fdac121008fbccac97e119973491348065011bc1&quot;,&quot;dirty&quot;:false,&quot;region&quot;:&quot;incheon&quot;,&quot;output&quot;:&quot;incheon-map.html&quot;,&quot;variant&quot;:null,&quot;chunk_m&quot;:1000}">
 <style id="theme">:root{--ink:#2b2f36;--ink-muted:#52575f;--warn:#9a3412;--link:#1a45c4;--card:#ffffff;--card-shadow:0 1px 2px rgba(20, 24, 31, .08), 0 4px 16px rgba(20, 24, 31, .08);--glass-top:rgba(255, 255, 255, 0.84);--glass-bottom:rgba(246, 247, 244, 0.8);--glass-edge:rgba(255, 255, 255, 0.55);--glass-highlight:rgba(255, 255, 255, 0.9);--glass-shadow:0 1px 2px rgba(20, 24, 31, .06), 0 8px 24px rgba(20, 24, 31, .12);--glass-blur:18px;--glass-saturate:1.6;--slider-track:rgba(64, 96, 128, .12);--slider-fill:rgba(64, 96, 128, .24);--hover:#f4f5f7;--hover-strong:#f1f2f4;--paper:#f5f6f2;--grid-major:rgba(64, 96, 128, .16);--grid-minor:rgba(64, 96, 128, .07);--progress-track:rgba(64, 96, 128, .14);--progress-fill:#2b2f36;--finish:#ffffff;--label-station:#b51d16;--label-road-major:#3d424a;--label-road-mid:#555b64;--label-road-minor:#6b7079;--label-halo:#ffffff}</style>
 <script>function createFeed({ expect, mark = () => {}, onProgress = () => {} }) {
   const total = Object.values(expect).reduce((s, b) => s + b, 0);
@@ -161,14 +161,14 @@ __boot.init({"data-window":411,"data-credits":1695,"data-boundary":60430,"data-w
   #map.finished::before { opacity: 0; }
   @media (prefers-reduced-motion: reduce) { #map::before { transition: none; } }
   #map canvas { display: block; position: relative; }
-  #title { position: fixed; top: 16px; left: 20px; z-index: 1; pointer-events: none; }
+  #title { position: fixed; top: 16px; left: 20px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; pointer-events: none; }
   #title a { pointer-events: auto; color: var(--ink-muted); }
   #title a:focus-visible, .card a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
   #title a:hover, #title a:focus-visible { color: var(--ink); }
-  #title .repo { display: grid; place-items: center; width: 32px; height: 32px; margin: 4px 0 0 -6px; border-radius: 50%; }
+  #title .repo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
   #title .repo:focus-visible { border-radius: 50%; }
   #title .repo svg { width: 20px; height: 20px; filter: drop-shadow(0 0 2px var(--label-halo)); }
-  #title .loading { width: 180px; margin: 6px 0 0; font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; text-shadow: 0 0 2px var(--label-halo), 0 0 4px var(--label-halo); }
+  #title .loading { flex-basis: 100%; max-width: 180px; margin: 6px 0 0; font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; text-shadow: 0 0 2px var(--label-halo), 0 0 4px var(--label-halo); }
   #title .loading[hidden] { display: none; }
   #title .bar { display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--progress-track); overflow: hidden; }
   #title .bar > span { display: block; height: 100%; width: 0; background: var(--progress-fill); }
@@ -266,6 +266,10 @@ __boot.init({"data-window":411,"data-credits":1695,"data-boundary":60430,"data-w
     #info { top: 96px; left: 12px; right: 12px; width: auto; max-height: calc(50vh - 104px); }
     body.menu-open #info { display: none; }
     #source { max-height: 45vh; }
+  }
+  @media (max-width: 359px) {
+    #title { column-gap: 2px; }
+    #title h1 { font-size: 22px; }
   }
   body.text-hidden #title, body.text-hidden #panels, body.text-hidden #info { display: none; }
   body.text-hidden #menu { opacity: .45; transition: opacity .2s; }
