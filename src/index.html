@@ -41,14 +41,14 @@
   #map.finished::before { opacity: 0; }
   @media (prefers-reduced-motion: reduce) { #map::before { transition: none; } }
   #map canvas { display: block; position: relative; }
-  #title { position: fixed; top: 16px; left: 20px; z-index: 1; pointer-events: none; }
+  #title { position: fixed; top: 16px; left: 20px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; pointer-events: none; }
   #title a { pointer-events: auto; color: var(--ink-muted); }
   #title a:focus-visible, .card a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
   #title a:hover, #title a:focus-visible { color: var(--ink); }
-  #title .repo { display: grid; place-items: center; width: 32px; height: 32px; margin: 4px 0 0 -6px; border-radius: 50%; }
+  #title .repo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
   #title .repo:focus-visible { border-radius: 50%; }
   #title .repo svg { width: 20px; height: 20px; filter: drop-shadow(0 0 2px var(--label-halo)); }
-  #title .loading { width: 180px; margin: 6px 0 0; font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; text-shadow: 0 0 2px var(--label-halo), 0 0 4px var(--label-halo); }
+  #title .loading { flex-basis: 100%; max-width: 180px; margin: 6px 0 0; font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; text-shadow: 0 0 2px var(--label-halo), 0 0 4px var(--label-halo); }
   #title .loading[hidden] { display: none; }
   #title .bar { display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--progress-track); overflow: hidden; }
   #title .bar > span { display: block; height: 100%; width: 0; background: var(--progress-fill); }
@@ -146,6 +146,10 @@
     #info { top: 96px; left: 12px; right: 12px; width: auto; max-height: calc(50vh - 104px); }
     body.menu-open #info { display: none; }
     #source { max-height: 45vh; }
+  }
+  @media (max-width: 359px) {
+    #title { column-gap: 2px; }
+    #title h1 { font-size: 22px; }
   }
   body.text-hidden #title, body.text-hidden #panels, body.text-hidden #info { display: none; }
   body.text-hidden #menu { opacity: .45; transition: opacity .2s; }

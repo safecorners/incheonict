@@ -35,6 +35,13 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(ruleBody('#title h1') ?? '', /text-shadow:[^;]*var\(--label-halo\)/);
   });
 
+  test('GitHub 아이콘은 제목 오른쪽 같은 줄에 있고, 진행 표시는 다음 줄로 내려간다', () => {
+    const title = ruleBody('#title') ?? '';
+    for (const rule of [/display:\s*flex/, /flex-wrap:\s*wrap/, /align-items:\s*center/]) assert.match(title, rule);
+    assert.ok(titleBlock().indexOf('<h1>') < titleBlock().indexOf('class="repo"'));
+    assert.match(ruleBody('#title .loading') ?? '', /flex-basis:\s*100%/);
+  });
+
   test('제목 안 링크는 클릭을 받는다', () => {
     assert.match(ruleBody('#title a') ?? '', /pointer-events:\s*auto/);
     assert.match(titleBlock(), /<a\b[^>]*href="https:\/\/github\.com\/safecorners\/incheonict"/);
@@ -125,11 +132,16 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.doesNotMatch(ruleBody('#panels > .card[hidden]') ?? '', /content-visibility|contain:/);
   });
 
-  const narrow = () => html.match(/@media \(max-width: 599px\) \{([\s\S]*?)\n  \}/)?.[1] ?? '';
-  const narrowRule = (selector) => {
+  const mediaBody = (max_px) => html.match(new RegExp(`@media \\(max-width: ${max_px}px\\) \\{([\\s\\S]*?)\\n  \\}`))?.[1] ?? '';
+  const narrowRule = (selector, max_px = 599) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return narrow().match(new RegExp(`(?:^|[\\s}])${escaped}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? null;
+    return mediaBody(max_px).match(new RegExp(`(?:^|[\\s}])${escaped}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? null;
   };
+
+  test('아주 좁은 화면(360 px 미만)에서는 제목 글자를 22 px로 줄이고 아이콘 간격을 좁혀 버튼 줄과 닿지 않는다 (폭 320: 제목 끝 약 152 px < 버튼 줄 164 px)', () => {
+    assert.match(narrowRule('#title h1', 359) ?? '', /font-size:\s*22px/);
+    assert.match(narrowRule('#title', 359) ?? '', /column-gap:\s*2px/);
+  });
 
   test('좁은 화면(600 px 미만)에서 열린 패널은 좌우 여백만 빼고 화면 폭으로 제목 아래에 열린다', () => {
     const panels = narrowRule('#panels') ?? '';
