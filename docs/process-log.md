@@ -2324,3 +2324,32 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - 녹색 옥상, 파란 지붕, 붉은·주황 기와, 회색 지붕이 뚜렷하게 구분된다.
 - **보안 처리 구역**: 인천항 내항 쪽은 수면과 부두 건물이 뭉개져 있다. 이 구역 건물은 사진에서 색을 뽑을 수 없으니 따로 정한 색이 필요하다.
 - 이 확인은 scratchpad의 일회성 Python(numpy, Pillow)으로 했다. 프로젝트 코드에는 아직 아무것도 더하지 않았다.
+
+# V4: 채색 실험
+
+스펙: `SPEC-coloring.md` · 계획: `tasks/plan.md`, `tasks/todo.md`
+
+## Phase 1: 사진 → 지붕 색 데이터
+
+### Task 1: 색 공용 모듈 (2026-12-14)
+
+- **무엇**: 정제와 앱이 함께 쓰는 색 계산을 `src/color/oklab.js`(새)에 모았다. 외부 모듈을 가져오지 않는 순수 함수라 Node와 브라우저 양쪽에서 돈다.
+- **내보내기**: 색은 모두 sRGB 0~255 `[r, g, b]` 배열로 주고받는다. 돌려주는 sRGB는 반올림하고 0~255로 자른 정수다.
+  - `srgbToOklab([r, g, b])` → `[L, a, b]`, `oklabToSrgb([L, a, b])` → `[r, g, b]`: sRGB 전달 함수와 Björn Ottosson의 OKLab 행렬을 쓴다.
+  - `medianColor(samples)`: 표본을 OKLab으로 바꿔 채널마다 중앙값을 내고 sRGB로 되돌린다. 짝수 개면 가운데 두 값의 평균이다.
+  - `nearestPaletteIndex(color, palette)`: OKLab 유클리드 거리가 가장 가까운 팔레트 번호다.
+  - `wallTone(color, { lighten, chroma })`: OKLab에서 `L' = L + (1 − L) × lighten`, a·b에 `chroma`를 곱한다. 계수 출발값(0.35, 0.5)은 나중에 테마에 두고, 이 모듈에는 넣지 않았다.
+  - `kMeansColors(colors, { k, seed, maxIterations = 50 })`: OKLab에서 묶은 중심을 sRGB 정수로 돌려준다.
+- **결정**:
+  - 표본이 없으면 `medianColor`는 `null`을 돌려준다. 예외를 던지지 않고, 표본 부족 판정은 부르는 쪽(Task 3)이 한다.
+  - 팔레트가 비면 `nearestPaletteIndex`는 −1이다. 거리가 같으면 앞 번호를 고른다(엄격한 `<` 비교).
+  - k-평균 초기 중심은 k-means++로 고른다. 난수는 시드를 받는 mulberry32이고 `Math.random`은 쓰지 않는다. 배정이 바뀌지 않으면 멈추고, 빈 무리는 이전 중심을 그대로 둔다.
+  - 서로 다른 색이 k개 이하이면 계산하지 않고 그 색들을 처음 나온 순서대로 돌려준다. 같은 색이 여러 번 나오면 k-평균에서는 그만큼 무게가 실린다.
+  - `wallTone`은 밝기를 올린 뒤 sRGB 범위로 자른다. 그래서 `lighten 1`이어도 `chroma`가 0이 아니면 흰색이 아니다(테스트는 `chroma 0`일 때 흰색을 본다).
+- **허용 오차**:
+  - 왕복은 채널마다 1 이하(검정, 흰색, 원색 여섯, 회색 일곱, 시드 고정 무작위 색 500개). 실제 오차는 모두 0이었다(0~255를 3 간격으로 훑은 별도 확인도 0).
+  - 흰색 L, 회색 a·b는 1e-4. 빨강·초록·파랑 기준값(Ottosson 공개값)은 1e-3.
+  - 벽 톤의 «밝기는 원래 이상, 채도는 원래 이하»는 정수 반올림 몫으로 OKLab 0.005를 허용했다. 계수 세 쌍(0.35/0.5, 0.1/0.9, 1/0)과 색 315개로 본다.
+  - 중앙값은 초록 14개 + 검정(그림자) 6개에서 결과가 초록과 OKLab 거리 0.01 안이다.
+- **RED → GREEN**: `tests/oklab.test.mjs`(새)를 먼저 써서 모듈이 없어 실패(`ERR_MODULE_NOT_FOUND`)하는 것을 봤다. 구현 뒤 한 개가 실패했다. «`lighten 1`이면 흰색» 기대가 틀린 것이어서(채도를 남기면 흰색이 아님) 테스트를 `chroma 0`으로 고쳤다.
+- **확인**: `tests/oklab.test.mjs` 23개 통과. 전체 889개 통과(실패 0, 건너뜀 0). 바꾸기 전에는 866개였다. 새 파일은 아직 git에 올리지 않아 `no-comments.test.mjs`가 보지 않는다. 그래서 `scripts/lib/comments.mjs`의 `findComments`로 두 파일을 따로 봤고 주석은 0개였다. `theme.test.mjs`는 `src/` 아래 파일을 모두 읽으므로 새 모듈도 색 리터럴 규칙을 통과했다.

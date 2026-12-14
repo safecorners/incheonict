@@ -29,15 +29,15 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 **설명:** 정제와 앱이 함께 쓰는 색 계산을 `src/color/oklab.js`에 둔다. 들어가는 것은 sRGB(0~255) ↔ OKLab 변환, 표본의 채널별 중앙값, 팔레트 최근접 색, 벽 톤, 고정 시드 k-평균이다. 벽 톤은 OKLab 밝기를 흰색 쪽으로 비율만큼 올리고 채도에 계수를 곱한다.
 
 **수용 기준:**
-- [ ] sRGB → OKLab → sRGB 왕복 오차가 채널마다 1 이하다(검정, 흰색, 원색, 회색, 무작위 색).
-- [ ] 알려진 기준값과 맞는다: 흰색 L = 1, 검정 L = 0, 회색은 a, b ≈ 0.
-- [ ] 벽 톤: 계수 0이면 원래 색이다. 밝기는 원래 이상이고, 채도는 원래 이하다. 결과는 0~255 정수다.
-- [ ] 최근접 색이 OKLab 거리로 고르고, 거리가 같으면 앞 번호를 고른다.
-- [ ] k-평균은 같은 입력·시드에서 같은 결과를 낸다. 점이 k보다 적으면 있는 만큼만 돌려준다.
+- [x] sRGB → OKLab → sRGB 왕복 오차가 채널마다 1 이하다(검정, 흰색, 원색, 회색, 무작위 색).
+- [x] 알려진 기준값과 맞는다: 흰색 L = 1, 검정 L = 0, 회색은 a, b ≈ 0.
+- [x] 벽 톤: 계수 0이면 원래 색이다. 밝기는 원래 이상이고, 채도는 원래 이하다. 결과는 0~255 정수다.
+- [x] 최근접 색이 OKLab 거리로 고르고, 거리가 같으면 앞 번호를 고른다.
+- [x] k-평균은 같은 입력·시드에서 같은 결과를 낸다. 점이 k보다 적으면 있는 만큼만 돌려준다.
 
 **검증:**
-- [ ] `node --test tests/oklab.test.mjs`
-- [ ] `tests/no-comments.test.mjs`, `tests/theme.test.mjs` 통과 (색 리터럴 규칙)
+- [x] `node --test tests/oklab.test.mjs`
+- [x] `tests/no-comments.test.mjs`, `tests/theme.test.mjs` 통과 (색 리터럴 규칙)
 
 **의존:** 없음
 
