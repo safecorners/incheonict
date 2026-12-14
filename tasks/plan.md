@@ -86,7 +86,7 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 
 ### Checkpoint 2
 - [x] 성공 기준 8 충족(단위 테스트, `smoke-ui.mjs` 데스크톱·휴대폰)
-- [ ] 사람이 레이어 패널 스크린샷(`cp2-layer-order.png`)으로 확인
+- [x] 사람이 레이어 패널 스크린샷(`cp2-layer-order.png`)으로 확인
 
 ### Phase 3: 소화전 크기
 - [ ] Task 15: 소화전 화면 반지름을 거리에 따라 줄이기 (a안)

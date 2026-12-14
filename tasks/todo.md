@@ -331,7 +331,7 @@ node scripts/smoke-ui.mjs
 
 ### Checkpoint 2
 - [x] 성공 기준 8 충족(단위 테스트, `smoke-ui.mjs` 데스크톱·휴대폰)
-- [ ] 사람이 레이어 패널 스크린샷(`cp2-layer-order.png`)으로 확인
+- [x] 사람이 레이어 패널 스크린샷(`cp2-layer-order.png`)으로 확인
 
 ---
 
