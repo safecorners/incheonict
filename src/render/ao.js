@@ -41,14 +41,27 @@ function createComposer({ renderer, scene, camera, aoCamera, resolution }) {
   const composer = new EffectComposer(renderer, target);
   composer.setPixelRatio(pixelRatio);
   composer.setSize(size.x, size.y);
-  composer.addPass(new RenderPass(scene, camera));
+  const scenePass = new RenderPass(scene, camera);
+  composer.addPass(scenePass);
   const gtao = new GTAOPass(scene, aoCamera, size.x * pixelRatio, size.y * pixelRatio);
   normalsFromFacesLikeBuildings(gtao.normalMaterial);
   const applyResolution = scaleBuffersWith(gtao, resolution);
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
-  return { composer, gtao, applyResolution };
+  return { composer, scenePass, gtao, applyResolution };
 }
+
+function pointPassesAt(post, camera, aoCamera) {
+  post.scenePass.camera = camera;
+  post.gtao.camera = aoCamera;
+  const perspective = camera.isPerspectiveCamera ? 1 : 0;
+  const defines = post.gtao.gtaoMaterial.defines;
+  if (defines.PERSPECTIVE_CAMERA === perspective) return;
+  defines.PERSPECTIVE_CAMERA = perspective;
+  post.gtao.gtaoMaterial.needsUpdate = true;
+}
+
+const newCameraLike = (camera) => (camera.isOrthographicCamera ? new THREE.OrthographicCamera() : new THREE.PerspectiveCamera());
 
 export function createAo({ renderer, scene, camera, look }) {
   keepScreenLinesOutOfAo(scene, camera);
@@ -58,20 +71,38 @@ export function createAo({ renderer, scene, camera, look }) {
     renderPasses();
     renderer.shadowMap.autoUpdate = true;
   };
-  const aoCamera = new THREE.PerspectiveCamera();
+  const aoCameras = new Map();
+  const aoCameraFor = (source) => {
+    const kind = source.isOrthographicCamera ? 'orthographic' : 'perspective';
+    if (!aoCameras.has(kind)) aoCameras.set(kind, newCameraLike(source));
+    return aoCameras.get(kind);
+  };
+  let viewCamera = camera;
+  let aoCamera = aoCameraFor(camera);
   let post = null;
   let enabled = false;
   let applied = null;
   const resolution = { scale: 1 };
 
   function syncAoCamera() {
-    aoCamera.copy(camera);
+    aoCamera.copy(viewCamera);
     aoCamera.layers.disable(NOT_OCCLUDING_LAYER);
   }
 
   function setEnabled(on) {
     enabled = on;
-    if (on && !post) post = createComposer({ renderer, scene, camera, aoCamera, resolution });
+    if (on && !post) {
+      post = createComposer({ renderer, scene, camera: viewCamera, aoCamera, resolution });
+      pointPassesAt(post, viewCamera, aoCamera);
+    }
+  }
+
+  function setCamera(next) {
+    if (next === viewCamera) return;
+    viewCamera = next;
+    viewCamera.layers.enable(NOT_OCCLUDING_LAYER);
+    aoCamera = aoCameraFor(next);
+    if (post) pointPassesAt(post, viewCamera, aoCamera);
   }
 
   function setResolution(scale) {
@@ -82,6 +113,7 @@ export function createAo({ renderer, scene, camera, look }) {
   return {
     get enabled() { return enabled; },
     setEnabled,
+    setCamera,
     setResolution,
     applyTechnique(percentOrOff) {
       if (percentOrOff !== false) setResolution(percentOrOff / 100);
@@ -98,7 +130,7 @@ export function createAo({ renderer, scene, camera, look }) {
     },
     render() {
       if (!enabled) {
-        renderer.render(scene, camera);
+        renderer.render(scene, viewCamera);
         return;
       }
       syncAoCamera();

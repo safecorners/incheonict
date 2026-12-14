@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { toLocal, setOrigin } from './geo/project.js';
 import { createBaseLayers } from './layers/base.js';
 import { wireSegments } from './layers/base-data.js';
-import { cameraOffset, fitDistance, viewCamera } from './camera-fit.js';
+import { cameraOffset, fitDistance, viewCamera, VIEW_FLAG, ISO_TURN_MS, isoTurnForKey } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
@@ -30,6 +30,7 @@ import { techniquesFromBuild, variantLink, experimentFlags } from './techniques/
 import { ROOF_FLAG } from './layers/roof-color.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
+import { createCameraViews } from './render/camera-views.js';
 import { createAo } from './render/ao.js';
 import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
@@ -141,6 +142,7 @@ renderer.info.autoReset = false;
 container.appendChild(renderer.domElement);
 
 let finish = null;
+let layerPanel = null;
 function applyPixelRatio(choice) {
   const ratio = effectivePixelRatio(choice, window.devicePixelRatio);
   renderer.setPixelRatio(ratio);
@@ -179,12 +181,40 @@ controls.maxDistance = dist_m * 2.5;
 controls.screenSpacePanning = false;
 controls.update();
 
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const views = createCameraViews({
+  camera,
+  controls,
+  iso: roofColorExperiment && {
+    createControls: (orthographic) => new OrbitControls(orthographic, renderer.domElement),
+    fitDistance_m: dist_m,
+    turnDuration_ms: reducedMotion ? 0 : ISO_TURN_MS,
+  },
+  onModeChange(mode, active) {
+    techniques.view = mode;
+    finish?.ao.setCamera(active);
+    layerPanel?.showView(mode);
+  },
+});
+if (techniques.view === 'iso') views.setMode('iso');
+const turnView = (turn) => views.turn(turn, performance.now());
+if (views.modes.length > 1) {
+  window.addEventListener('keydown', (e) => {
+    if (views.mode !== 'iso') return;
+    const turn = isoTurnForKey(e);
+    if (!turn) return;
+    e.preventDefault();
+    turnView(turn);
+  });
+}
+
 function resize() {
   const { clientWidth: w, clientHeight: h } = container;
   renderer.setSize(w, h);
   finish?.ao.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  views.resize(camera.aspect);
 }
 window.addEventListener('resize', resize);
 
@@ -192,12 +222,12 @@ let onReadyFrame = null;
 let lastFrame_ms = null;
 renderer.setAnimationLoop((now) => {
   const elapsedSinceLastFrame_s = lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000;
-  controls.update(elapsedSinceLastFrame_s);
+  views.update(elapsedSinceLastFrame_s, now);
   lastFrame_ms = now;
   renderer.info.reset();
   onReadyFrame?.before();
   if (!finish) {
-    renderer.render(scene, camera);
+    renderer.render(scene, views.camera);
   } else if (!finish.compiling) {
     finish.update();
     finish.ao.render();
@@ -293,13 +323,15 @@ function createFinish() {
   const sunShadow = createSunShadow({ renderer, sun, casters: buildingLayer, ground: groundOf(base.extent) });
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
+  ao.setCamera(views.camera);
   return {
     sunShadow,
     ao,
     compiling: false,
     update() {
-      const viewDistance_m = camera.position.distanceTo(controls.target);
-      sunShadow.update({ target: [controls.target.x, 0, controls.target.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect });
+      const viewDistance_m = views.distance_m();
+      const focus = views.controls.target;
+      sunShadow.update({ target: [focus.x, 0, focus.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect });
       ao.update(viewDistance_m);
     },
   };
@@ -316,7 +348,7 @@ async function enterFinishStage() {
   next.update();
   next.compiling = true;
   finish = next;
-  await compileFor(renderer, scene, camera, next.ao.compileTarget());
+  await compileFor(renderer, scene, views.camera, next.ao.compileTarget());
   next.compiling = false;
 }
 await enterFinishStage();
@@ -360,11 +392,12 @@ function chooseRoofMode(mode) {
   techniques.roof = mode;
   buildingLayer.setRoofMode(mode);
 }
-createLayerPanel(document.getElementById('layers'), layers, {
+layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   onToggle: (layer, on) => {
     if (!on && selected?.layer === layer) select(null, true);
   },
   roofColor: roofColorExperiment && { options: ROOF_FLAG.choices, value: buildingLayer.roofMode(), onChange: chooseRoofMode },
+  view: views.modes.length > 1 ? { options: VIEW_FLAG.choices, value: views.mode, onChange: (mode) => views.setMode(mode), onTurn: turnView } : null,
 });
 menu.addCloseButton('layers');
 
@@ -373,7 +406,7 @@ const ndc = new THREE.Vector2();
 function pickAt(clientX, clientY) {
   const rect = renderer.domElement.getBoundingClientRect();
   ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-  raycaster.setFromCamera(ndc, camera);
+  raycaster.setFromCamera(ndc, views.camera);
   const visible = pickable.filter((l) => l.object3d.visible);
   const hits = raycaster.intersectObjects(visible.map((l) => l.object3d), true);
   for (const hit of hits) {
@@ -407,13 +440,13 @@ renderer.domElement.addEventListener('pointerleave', () => { renderer.domElement
 
 let markerRadii = { shared: 0, hydrant: 0 };
 function updateMarkerScale() {
-  const radii = facilityMarkerRadii(camera.position.distanceTo(controls.target), { fov_deg: camera.fov, viewportH_px: container.clientHeight, fit_m: dist_m });
+  const radii = facilityMarkerRadii(views.distance_m(), { fov_deg: camera.fov, viewportH_px: container.clientHeight, fit_m: dist_m });
   if (radii.shared === markerRadii.shared && radii.hydrant === markerRadii.hydrant) return;
   markerRadii = radii;
   for (const layer of layers) layer.setMarkerScale?.(radii);
 }
 function markerScreenPx() {
-  const distance_m = camera.position.distanceTo(controls.target);
+  const distance_m = views.distance_m();
   const mPerPx = markerRadius(distance_m, { fov_deg: camera.fov, viewportH_px: container.clientHeight, px: 1, min_m: 0 });
   return { distance_m, fit_m: dist_m, shared: markerRadii.shared / mPerPx, hydrant: markerRadii.hydrant / mPerPx };
 }
@@ -444,9 +477,9 @@ buildingLayer.setLodShape(techniques.lodShape);
 onReadyFrame = {
   before: () => {
     updateMarkerScale();
-    buildingLayer.updateLod(camera.position);
+    buildingLayer.updateLod(views.lodEye());
   },
-  after: () => labels.update(camera, camera.position.distanceTo(controls.target), { width: container.clientWidth, height: container.clientHeight, obstacles }),
+  after: () => labels.update(views.camera, views.distance_m(), { width: container.clientWidth, height: container.clientHeight, obstacles }),
 };
 document.getElementById('loading').hidden = true;
 await afterNextRender();
@@ -519,6 +552,16 @@ window.__incheonMap = {
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn, roofMode: () => buildingLayer.roofMode() },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   markerPx: markerScreenPx,
+  view: {
+    modes: views.modes,
+    mode: () => views.mode,
+    camera: () => views.camera,
+    controls: () => views.controls,
+    setMode: (mode) => views.setMode(mode),
+    turn: turnView,
+    bearing: () => views.bearing(),
+    distance_m: () => views.distance_m(),
+  },
   credits,
   techniques,
   loadCpu_ms: () => loadCpu.totals(),

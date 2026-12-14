@@ -41,6 +41,7 @@ export function createLabelLayer(root, candidates, { isShown }) {
 
   const v = new THREE.Vector3();
   const lastMatrix = new THREE.Matrix4();
+  const lastProjection = new THREE.Matrix4();
   let lastKey = '';
   let shown = new Set();
   let placedRects = [];
@@ -48,10 +49,12 @@ export function createLabelLayer(root, candidates, { isShown }) {
   function update(camera, distance_m, { width, height, obstacles = [] }) {
     const vis = { station: isShown('station'), road: isShown('road') };
     const key = `${width}x${height}|${vis.station}|${vis.road}|${obstacles.map((o) => `${o.x0},${o.y0},${o.x1},${o.y1}`).join(';')}`;
-    if (!dirty && key === lastKey && lastMatrix.equals(camera.matrixWorld)) return false;
+    const sameView = lastMatrix.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix);
+    if (!dirty && key === lastKey && sameView) return false;
     dirty = false;
     lastKey = key;
     lastMatrix.copy(camera.matrixWorld);
+    lastProjection.copy(camera.projectionMatrix);
 
     const rects = [];
     const index = [];

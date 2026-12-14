@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { techniquesFromBuild, variantLink, experimentFlags, ROOF_COLOR_VARIANT, JSON_VARIANT } from '../src/techniques/codec.js';
 import { ROOF_COLOR_VARIANT as BUILD_ROOF_COLOR_VARIANT, VARIANTS } from '../scripts/build.mjs';
 import { ROOF_FLAG } from '../src/layers/roof-color.js';
+import { VIEW_FLAG } from '../src/camera-fit.js';
 import { TECHNIQUES } from '../src/techniques/registry.js';
 import { parseFlags } from '../src/techniques/flags.js';
 
@@ -41,8 +42,8 @@ describe('codec 기법 (빌드 변형)', () => {
 });
 
 describe('실험 변형이 더 받는 URL 플래그', () => {
-  test('roof-color 변형만 ?roof=를 받는다', () => {
-    assert.deepEqual(experimentFlags({ output: 'incheon-map.html', variant: 'roof-color' }), [ROOF_FLAG]);
+  test('roof-color 변형만 ?roof=와 ?view=를 받는다', () => {
+    assert.deepEqual(experimentFlags({ output: 'incheon-map.html', variant: 'roof-color' }), [ROOF_FLAG, VIEW_FLAG]);
     for (const build of [null, { variant: null }, { variant: 'codec-json' }]) assert.deepEqual(experimentFlags(build), [], JSON.stringify(build));
   });
 

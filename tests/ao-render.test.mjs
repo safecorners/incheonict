@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { createAo, NOT_OCCLUDING_LAYER } = await import('../src/render/ao.js');
 const { compileFor } = await import('../src/render/compile.js');
 const { composers, RenderPass, GTAOPass, OutputPass } = await import('./fixtures/fake-three-addons.mjs');
-const { Scene, Group, PerspectiveCamera, HalfFloatType } = await import('three');
+const { Scene, Group, PerspectiveCamera, OrthographicCamera, HalfFloatType } = await import('three');
 
 const LOOK = { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 };
 
@@ -175,6 +175,65 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
     assert.equal(ao.compileTarget(), composers[0].readBuffer);
     ao.setEnabled(false);
     assert.equal(ao.compileTarget(), null);
+  });
+});
+
+describe('createAo.setCamera (원근 ↔ 아이소메트릭 직교 카메라)', () => {
+  const gtaoOf = () => composers[0].passes.find((p) => p instanceof GTAOPass);
+  const renderPassOf = () => composers[0].passes.find((p) => p instanceof RenderPass);
+
+  test('AO를 끈 채로 바꾸면 그 카메라로 바로 그린다', () => {
+    const { scene, direct, ao } = setup();
+    const iso = new OrthographicCamera();
+    ao.setCamera(iso);
+    ao.render();
+    assert.deepEqual(direct, [[scene, iso]]);
+  });
+
+  test('새 카메라도 화면 선 층을 본다', () => {
+    const { ao } = setup();
+    const iso = new OrthographicCamera();
+    ao.setCamera(iso);
+    assert.ok(iso.layers.mask & bit(NOT_OCCLUDING_LAYER));
+  });
+
+  test('켠 뒤에 바꾸면 장면 패스는 그 카메라, GTAO는 직교 AO 카메라와 직교 깊이 셰이더를 쓴다', () => {
+    const { camera, ao } = setup();
+    ao.setEnabled(true);
+    assert.equal(gtaoOf().gtaoMaterial.defines.PERSPECTIVE_CAMERA, 1);
+    const iso = new OrthographicCamera();
+    ao.setCamera(iso);
+    ao.render();
+    assert.equal(renderPassOf().camera, iso);
+    assert.equal(gtaoOf().camera.isOrthographicCamera, true);
+    assert.equal(gtaoOf().camera.copiedFrom, iso);
+    assert.equal(gtaoOf().gtaoMaterial.defines.PERSPECTIVE_CAMERA, 0);
+    assert.equal(gtaoOf().gtaoMaterial.needsUpdate, true);
+    assert.equal(composers[0].frames[0].aoCameraMask & bit(NOT_OCCLUDING_LAYER), 0);
+    ao.setCamera(camera);
+    ao.render();
+    assert.equal(renderPassOf().camera, camera);
+    assert.equal(gtaoOf().camera.isPerspectiveCamera, true);
+    assert.equal(gtaoOf().camera.copiedFrom, camera);
+    assert.equal(gtaoOf().gtaoMaterial.defines.PERSPECTIVE_CAMERA, 1);
+  });
+
+  test('직교 카메라로 바꾼 뒤에 켜도 처음부터 직교로 만든다', () => {
+    const { ao } = setup();
+    const iso = new OrthographicCamera();
+    ao.setCamera(iso);
+    ao.setEnabled(true);
+    assert.equal(renderPassOf().camera, iso);
+    assert.equal(gtaoOf().camera.isOrthographicCamera, true);
+    assert.equal(gtaoOf().gtaoMaterial.defines.PERSPECTIVE_CAMERA, 0);
+  });
+
+  test('원근 카메라만 쓰면 직교 카메라를 만들지 않는다 (기본 빌드)', () => {
+    const before = OrthographicCamera.created;
+    const { ao } = setup();
+    ao.setEnabled(true);
+    ao.render();
+    assert.equal(OrthographicCamera.created, before);
   });
 });
 

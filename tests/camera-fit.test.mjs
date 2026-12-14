@@ -1,7 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cameraOffset, orbitOffset, viewCamera, projectToView, fitDistance } from '../src/camera-fit.js';
+import {
+  cameraOffset, orbitOffset, viewCamera, projectToView, fitDistance,
+  ISO_ELEVATION_DEG, ISO_TURN_MS, VIEW_FLAG, isoOffset, bearingOf, normalizeBearing, nearestIsoBearing, startIsoTurn, isoTurnAt, easeInOut,
+  isoFrustum, effectiveDistance, isoZoomFor, isoCameraDepth, pointToward, groundShift, isoTurnForKey, tiltOf, perspectiveAfterIso,
+} from '../src/camera-fit.js';
 import { toLocal } from '../src/geo/project.js';
 
 const OPTS = { fov_deg: 35, aspect: 4 / 3, tilt_deg: 50, margin: 0.9 };
@@ -94,5 +98,217 @@ describe('viewCamera (실험 설정의 처음 시점 → 카메라 위치와 대
     const d = position.map((v, i) => v - target[i]);
     assert.ok(Math.abs(Math.hypot(...d) - 650) < 1e-9);
     assert.ok(d[0] < 0 && d[1] > 0 && d[2] > 0);
+  });
+});
+
+const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+const unit = (v) => v.map((c) => c / Math.hypot(...v));
+const dot = (a, b) => a.reduce((s, c, i) => s + c * b[i], 0);
+
+describe('ISO_ELEVATION_DEG와 isoOffset (아이소메트릭 카메라 자리)', () => {
+  test('올려본 각은 atan(1/√2) ≈ 35.26°다', () => {
+    assert.ok(close(Math.tan((ISO_ELEVATION_DEG * Math.PI) / 180), 1 / Math.SQRT2));
+    assert.ok(close(ISO_ELEVATION_DEG, 35.2644, 1e-4));
+  });
+
+  test('길이는 거리이고 높이는 거리 × sin 35.26°, 방위는 orbitOffset과 같은 뜻이다', () => {
+    for (const bearing of [45, 135, 225, 315]) {
+      const offset = isoOffset(1000, bearing);
+      assert.ok(close(Math.hypot(...offset), 1000));
+      assert.ok(close(offset[1], 1000 * Math.sin((ISO_ELEVATION_DEG * Math.PI) / 180)));
+      assert.ok(close(bearingOf(offset), bearing, 1e-9), String(bearing));
+    }
+  });
+
+  test('방위 45° + 90° × k에서 x·y·z 세 축이 화면에 같은 길이로 비친다', () => {
+    for (const bearing of [45, 135, 225, 315]) {
+      const view = unit(isoOffset(1, bearing));
+      for (const axis of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) assert.ok(close(Math.abs(dot(axis, view)), 1 / Math.sqrt(3)), `${bearing} ${axis}`);
+    }
+  });
+
+  test('방위 225°는 남서쪽(−x, +z) 위다 (원근 처음 시점과 같은 쪽)', () => {
+    const [x, y, z] = isoOffset(1000, 225);
+    assert.ok(x < 0 && y > 0 && z > 0 && close(x, -z));
+  });
+});
+
+describe('bearingOf와 normalizeBearing (방위 다루기)', () => {
+  test('orbitOffset의 방위를 되돌려 읽는다', () => {
+    for (const bearing of [0, 30, 90, 180, 225, 359]) assert.ok(close(bearingOf(orbitOffset(500, 50, bearing)), bearing, 1e-9), String(bearing));
+  });
+
+  test('0° 이상 360° 미만으로 맞춘다', () => {
+    assert.deepEqual([-90, 0, 360, 405, 725, -450].map(normalizeBearing), [270, 0, 0, 45, 5, 270]);
+  });
+});
+
+describe('nearestIsoBearing (원근에서 아이소메트릭으로 바꿀 때 고르는 방위)', () => {
+  test('지금 방위에서 가장 가까운 45° + 90° × k', () => {
+    assert.deepEqual([225, 200, 260, 271, 10, 350, -30].map(nearestIsoBearing), [225, 225, 225, 315, 45, 315, 315]);
+  });
+
+  test('딱 가운데(0°, 90°)면 시계 방향 쪽으로 간다', () => {
+    assert.deepEqual([0, 90, 180, 270].map(nearestIsoBearing), [45, 135, 225, 315]);
+  });
+});
+
+describe('easeInOut (90° 회전 움직임)', () => {
+  test('0에서 시작해 1에서 끝나고, 가운데는 0.5이며 줄곧 늘어난다', () => {
+    assert.deepEqual([0, 0.5, 1].map(easeInOut), [0, 0.5, 1]);
+    const samples = Array.from({ length: 21 }, (_, i) => easeInOut(i / 20));
+    assert.ok(samples.every((v, i) => i === 0 || v > samples[i - 1]));
+  });
+
+  test('처음과 끝이 느리다 (앞뒤가 대칭)', () => {
+    assert.ok(easeInOut(0.1) < 0.1 && easeInOut(0.9) > 0.9);
+    assert.ok(close(easeInOut(0.2) + easeInOut(0.8), 1));
+  });
+});
+
+describe('startIsoTurn과 isoTurnAt (90° 회전)', () => {
+  test('⟲(ccw)는 방위 +90°, ⟳(cw)는 방위 −90°다', () => {
+    assert.deepEqual(startIsoTurn({ bearing_deg: 225, now_ms: 1000 }, 'ccw'), { from_deg: 225, to_deg: 315, start_ms: 1000 });
+    assert.deepEqual(startIsoTurn({ bearing_deg: 225, now_ms: 1000 }, 'cw'), { from_deg: 225, to_deg: 135, start_ms: 1000 });
+  });
+
+  test(`${ISO_TURN_MS} ms 동안 돌고, 끝나면 0~360° 방위에 멈춘다`, () => {
+    const turn = startIsoTurn({ bearing_deg: 45, now_ms: 0 }, 'cw');
+    assert.deepEqual(isoTurnAt(turn, 0), { bearing_deg: 45, raw_deg: 45, done: false });
+    assert.ok(close(isoTurnAt(turn, ISO_TURN_MS / 2).bearing_deg, 0));
+    assert.deepEqual(isoTurnAt(turn, ISO_TURN_MS), { bearing_deg: 315, raw_deg: -45, done: true });
+    assert.deepEqual(isoTurnAt(turn, ISO_TURN_MS * 3), { bearing_deg: 315, raw_deg: -45, done: true });
+  });
+
+  test('도는 중에 다시 누르면 지금 각에서 이어 돌고, 끝은 늘 45° + 90° × k다', () => {
+    const first = startIsoTurn({ bearing_deg: 225, now_ms: 0 }, 'ccw');
+    const again = startIsoTurn({ bearing_deg: isoTurnAt(first, ISO_TURN_MS / 2).bearing_deg, turning: first, now_ms: ISO_TURN_MS / 2 }, 'ccw');
+    assert.ok(close(again.from_deg, 270));
+    assert.equal(again.to_deg, 405);
+    assert.equal(isoTurnAt(again, ISO_TURN_MS * 2).bearing_deg, 45);
+    const back = startIsoTurn({ bearing_deg: 270, turning: first, now_ms: ISO_TURN_MS / 2 }, 'cw');
+    assert.equal(isoTurnAt(back, ISO_TURN_MS * 2).bearing_deg, 225);
+  });
+
+  test('시간 0이면 바로 끝난다 (움직임 줄이기 설정)', () => {
+    const turn = startIsoTurn({ bearing_deg: 135, now_ms: 50 }, 'ccw');
+    assert.deepEqual(isoTurnAt(turn, 50, 0), { bearing_deg: 225, raw_deg: 225, done: true });
+  });
+});
+
+describe('effectiveDistance (직교 카메라 → 같은 높이를 보는 원근 거리)', () => {
+  const FOV = 35;
+  const tanHalf = Math.tan((FOV * Math.PI) / 360);
+
+  test('반높이 d·tan(fov/2)인 직교 화면은 zoom 1에서 원근 거리 d와 같은 높이를 본다', () => {
+    const frustum = isoFrustum(3000 * tanHalf, 1.6);
+    assert.ok(close(effectiveDistance({ ...frustum, zoom: 1 }, FOV), 3000, 1e-6));
+  });
+
+  test('zoom을 두 배로 하면 거리가 반이 된다', () => {
+    const frustum = isoFrustum(3000 * tanHalf, 1.6);
+    assert.ok(close(effectiveDistance({ ...frustum, zoom: 2 }, FOV), 1500, 1e-6));
+  });
+
+  test('isoZoomFor는 그 거리를 내는 zoom이다 (되돌리기)', () => {
+    const frustum = isoFrustum(8000, 0.7);
+    for (const d of [150, 650, 12000]) assert.ok(close(effectiveDistance({ ...frustum, zoom: isoZoomFor(d, frustum, FOV) }, FOV), d, 1e-6), String(d));
+  });
+
+  test('isoFrustum은 가로세로 비를 좌우에만 쓴다', () => {
+    assert.deepEqual(isoFrustum(100, 1.5), { left: -150, right: 150, top: 100, bottom: -100 });
+  });
+});
+
+describe('isoCameraDepth (직교 카메라 거리와 near/far)', () => {
+  const e = (ISO_ELEVATION_DEG * Math.PI) / 180;
+
+  test('가장 멀리 본 화면 위·아래 끝의 땅과 400 m 건물이 near~far 안에 든다', () => {
+    const maxHalfHeight_m = 30000;
+    const { distance_m, near, far } = isoCameraDepth(maxHalfHeight_m);
+    const ground_m = maxHalfHeight_m / Math.sin(e);
+    const farthest = distance_m + ground_m * Math.cos(e);
+    const nearestTop = distance_m - ground_m * Math.cos(e) - 400 * Math.sin(e);
+    assert.ok(farthest < far && nearestTop > near, JSON.stringify({ distance_m, near, far, farthest, nearestTop }));
+  });
+
+  test('near는 0보다 크다', () => {
+    assert.ok(isoCameraDepth(100).near > 0);
+  });
+});
+
+describe('pointToward (한 점에서 다른 점 쪽으로 거리만큼)', () => {
+  test('방향은 그대로, 길이만 바꾼다', () => {
+    assert.ok(near(pointToward([10, 0, 20], [10, 300, 420], 1000), [10, 600, 820]));
+  });
+});
+
+describe('groundShift (화면 평행 이동으로 뜬 대상을 시선 따라 땅으로)', () => {
+  const forward = unit(isoOffset(1, 225)).map((c) => -c);
+
+  test('대상 + 이동은 높이 0이고, 이동은 시선과 나란하다', () => {
+    const target = [100, 37, -50];
+    const shift = groundShift(target, forward);
+    assert.ok(close(target[1] + shift[1], 0, 1e-9));
+    const cross = [shift[1] * forward[2] - shift[2] * forward[1], shift[2] * forward[0] - shift[0] * forward[2], shift[0] * forward[1] - shift[1] * forward[0]];
+    assert.ok(cross.every((c) => close(c, 0, 1e-9)));
+  });
+
+  test('이미 땅에 있으면 움직이지 않는다', () => {
+    assert.deepEqual(groundShift([5, 0, 5], forward).map((c) => c + 0), [0, 0, 0]);
+  });
+
+  test('시선이 수평이면 움직이지 않는다', () => {
+    assert.deepEqual(groundShift([5, 10, 5], [1, 0, 0]), [0, 0, 0]);
+  });
+});
+
+describe('isoTurnForKey (Q/E 키)', () => {
+  test('자판 배열과 상관없이 Q 자리는 ⟲(ccw), E 자리는 ⟳(cw)', () => {
+    assert.equal(isoTurnForKey({ code: 'KeyQ', key: 'ㅂ' }), 'ccw');
+    assert.equal(isoTurnForKey({ code: 'KeyE', key: 'e' }), 'cw');
+    assert.equal(isoTurnForKey({ code: 'KeyE', key: 'E', shiftKey: true }), 'cw');
+  });
+
+  test('누르고 있어 되풀이되는 키는 돌리지 않는다', () => {
+    assert.equal(isoTurnForKey({ code: 'KeyQ', key: 'q', repeat: true }), null);
+  });
+
+  test('다른 키나 Ctrl·Cmd·Alt를 함께 누르면 돌리지 않는다', () => {
+    assert.equal(isoTurnForKey({ code: 'KeyW', key: 'w' }), null);
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(isoTurnForKey({ code: 'KeyQ', key: 'q', [modifier]: true }), null, modifier);
+  });
+});
+
+describe('VIEW_FLAG (?view=, roof-color 변형만)', () => {
+  test('원근이 기본이고 값 이름만으로는 고르지 않는다', () => {
+    assert.equal(VIEW_FLAG.id, 'view');
+    assert.equal(VIEW_FLAG.default, 'perspective');
+    assert.equal(VIEW_FLAG.shorthand, false);
+    assert.deepEqual(VIEW_FLAG.choices.map((c) => [c.value, c.label]), [['perspective', '원근'], ['iso', '아이소메트릭']]);
+  });
+});
+
+describe('tiltOf (수직에서 잰 기울기)', () => {
+  test('orbitOffset의 기울기를 되돌려 읽는다', () => {
+    for (const tilt of [0, 40, 50, 80]) assert.ok(close(tiltOf(orbitOffset(700, tilt, 225)), tilt, 1e-9), String(tilt));
+  });
+});
+
+describe('perspectiveAfterIso (아이소메트릭에서 원근으로 돌아올 자리)', () => {
+  const target = [120, 0, -40];
+  const previousOffset = orbitOffset(650, 40, 200);
+
+  test('돌리지 않고 거리도 같으면 원근 카메라가 있던 방향·기울기 그대로다', () => {
+    const position = perspectiveAfterIso({ target, distance_m: 650, previousOffset, turned_deg: 0 });
+    assert.ok(near(position, target.map((v, i) => v + previousOffset[i]), 1e-9));
+  });
+
+  test('아이소메트릭에서 돈 만큼 방위를 돌리고, 기울기는 원근 것을 지킨다', () => {
+    const position = perspectiveAfterIso({ target, distance_m: 900, previousOffset, turned_deg: -90 });
+    const offset = position.map((v, i) => v - target[i]);
+    assert.ok(close(Math.hypot(...offset), 900, 1e-9));
+    assert.ok(close(bearingOf(offset), 110, 1e-9));
+    assert.ok(close(tiltOf(offset), 40, 1e-9));
   });
 });

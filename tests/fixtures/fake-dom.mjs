@@ -1,5 +1,5 @@
 const VOID_TAGS = new Set(['input']);
-const BOOLEAN_PROPS = new Set(['checked', 'disabled']);
+const BOOLEAN_PROPS = new Set(['checked', 'disabled', 'hidden']);
 const REFLECTED_PROPS = { type: 'type', name: 'name', value: 'value', className: 'class', title: 'title', href: 'href', min: 'min', max: 'max', step: 'step' };
 
 const escapeText = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -74,6 +74,10 @@ export class FakeElement {
   }
 
   click() {
+    if (this.tagName === 'BUTTON') {
+      this.dispatch('click');
+      return;
+    }
     if (this.type === 'checkbox') this.checked = !this.checked;
     if (this.type === 'radio') {
       if (this.checked) return;

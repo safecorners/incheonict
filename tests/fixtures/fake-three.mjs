@@ -10,6 +10,7 @@ export class Vector2 {
 export class Vector3 {
   constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
   set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
 }
 
 export class Sphere {}
@@ -73,6 +74,8 @@ export class PlaneGeometry extends BufferGeometry {
 }
 
 export const HalfFloatType = 'HalfFloatType';
+export const MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
+export const TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
 
 export class Layers {
   constructor() { this.mask = 1; }
@@ -131,7 +134,7 @@ export class LineSegments extends Mesh {}
 export class Scene extends Object3D {}
 
 export class PerspectiveCamera extends Object3D {
-  constructor() { super(); this.copiedFrom = null; }
+  constructor() { super(); this.copiedFrom = null; this.isPerspectiveCamera = true; }
   copy(source) {
     this.copiedFrom = source;
     this.layers.mask = source.layers.mask;
@@ -140,8 +143,23 @@ export class PerspectiveCamera extends Object3D {
 }
 
 export class OrthographicCamera extends Object3D {
-  constructor() { super(); this.projectionUpdates = 0; }
+  static created = 0;
+  constructor(left = -1, right = 1, top = 1, bottom = -1, near = 0.1, far = 2000) {
+    super();
+    OrthographicCamera.created++;
+    Object.assign(this, { left, right, top, bottom, near, far, zoom: 1 });
+    this.isOrthographicCamera = true;
+    this.copiedFrom = null;
+    this.projectionUpdates = 0;
+    this.lookedAt = null;
+  }
   updateProjectionMatrix() { this.projectionUpdates++; }
+  lookAt(x, y, z) { this.lookedAt = [x, y, z]; }
+  copy(source) {
+    this.copiedFrom = source;
+    this.layers.mask = source.layers.mask;
+    return this;
+  }
 }
 
 export class DirectionalLight extends Object3D {

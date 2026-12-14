@@ -29,7 +29,67 @@ function roofColorGroup({ options, value, onChange }) {
   return group;
 }
 
-export function createLayerPanel(root, layers, { onToggle = () => {}, roofColor = null } = {}) {
+const VIEW_LEGEND = '보기';
+const ISO_VIEW = 'iso';
+const TURN_BUTTONS = [
+  { turn: 'ccw', text: '⟲ 90°', name: '시계 반대 방향으로 90° 돌리기', key: 'Q' },
+  { turn: 'cw', text: '⟳ 90°', name: '시계 방향으로 90° 돌리기', key: 'E' },
+];
+
+function turnButton({ turn, text, name, key }, onTurn) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.turn = turn;
+  button.setAttribute('aria-label', name);
+  button.setAttribute('aria-keyshortcuts', key);
+  button.title = `${name} (${key})`;
+  button.textContent = text;
+  button.addEventListener('click', () => onTurn(turn));
+  return button;
+}
+
+function viewGroup({ options, value, onChange, onTurn }) {
+  const group = document.createElement('fieldset');
+  group.className = 'view-mode';
+  const legend = document.createElement('legend');
+  legend.textContent = VIEW_LEGEND;
+  group.append(legend);
+  const turns = document.createElement('div');
+  turns.className = 'turn';
+  turns.append(...TURN_BUTTONS.map((b) => turnButton(b, onTurn)));
+  const radios = [];
+  const show = (mode) => {
+    for (const radio of radios) radio.checked = radio.value === mode;
+    turns.hidden = mode !== ISO_VIEW;
+  };
+  for (const option of options) {
+    const label = document.createElement('label');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'view';
+    radio.value = option.value;
+    radio.checked = option.value === value;
+    radio.dataset.view = option.value;
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      turns.hidden = option.value !== ISO_VIEW;
+      onChange(option.value);
+    });
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = option.label;
+    label.append(radio, name);
+    group.append(label);
+    radios.push(radio);
+  }
+  turns.hidden = value !== ISO_VIEW;
+  group.append(turns);
+  return { group, show };
+}
+
+const ignoreView = () => {};
+
+export function createLayerPanel(root, layers, { onToggle = () => {}, roofColor = null, view = null } = {}) {
   root.replaceChildren();
   const heading = document.createElement('h2');
   heading.textContent = '레이어';
@@ -63,4 +123,8 @@ export function createLayerPanel(root, layers, { onToggle = () => {}, roofColor 
     list.append(li);
   }
   root.append(heading, list);
+  if (!view) return { showView: ignoreView };
+  const { group, show } = viewGroup(view);
+  root.append(group);
+  return { showView: show };
 }

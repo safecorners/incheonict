@@ -218,4 +218,23 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(ruleBody('#layers label') ?? '', /display:\s*flex/);
     assert.match(ruleBody('#layers input') ?? '', /accent-color:\s*var\(--ink\)/);
   });
+
+  test('«보기» 묶음(#layers .view-mode)은 들여 쓰지 않고 레이어 목록과 줄로 나눈다', () => {
+    const group = ruleBody('#layers .view-mode') ?? '';
+    assert.match(group, /margin:\s*8px 0 0/);
+    assert.match(group, /border-top:\s*1px solid var\(--glass-edge\)/);
+  });
+
+  test('회전 버튼 줄은 숨기면(hidden) 자리를 차지하지 않는다', () => {
+    assert.match(ruleBody('#layers .turn') ?? '', /display:\s*flex/);
+    assert.match(ruleBody('#layers .turn[hidden]') ?? '', /display:\s*none/);
+  });
+
+  test('회전 버튼은 진한 글자(--ink)이고 키보드 초점 테두리가 보이며 24px보다 크다', () => {
+    const button = ruleBody('#layers .turn button') ?? '';
+    assert.match(button, /color:\s*var\(--ink\)/);
+    const height = Number(button.match(/min-height:\s*(\d+)px/)?.[1]);
+    assert.ok(height >= 24, String(height));
+    assert.match(ruleBody('#layers .turn button:focus-visible') ?? '', /outline:\s*2px solid var\(--ink\)/);
+  });
 });

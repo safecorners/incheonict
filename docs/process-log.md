@@ -2996,3 +2996,43 @@ $ node scripts/smoke-ui.mjs --viewport 375x812
   - 표준편차 조건도 테스트를 먼저 고친 뒤 더했다. 균일한 칸에서 부동소수 오차가 나서, 분산을 정수 합으로 구하게 바꿨다.
 - **확인**
   - 따로 확인: 관련 테스트 100개 통과. 격자를 풀어 센 칸 수가 manifest와 같다. 고친 파일 7개의 주석은 0개다.
+
+### Task 13: 아이소메트릭 보기와 90° 회전 (2026-12-14)
+
+- **무엇**
+  - `roof-color` 변형에 «보기»(원근 / 아이소메트릭) 라디오와 `?view=iso|perspective`를 더했다.
+  - 아이소메트릭은 직교 카메라다. 올려본 각은 atan(1/√2) = 35.26°, 방위는 45° + 90° × k다.
+  - 조작
+    - ⟲ ⟳ 버튼과 `Q`/`E`(`e.code`로 읽어 한글 자판에서도 됨)로 90°씩 450 ms ease-in-out으로 돈다.
+    - 왼쪽·오른쪽 끌기는 이동, 휠은 확대다.
+    - 자유 회전은 원근 보기에 남긴다(추가 인터뷰).
+  - 지오메트리는 다시 만들지 않고 카메라와 컨트롤만 바꾼다.
+  - 바꾼 파일
+    - `src/camera-fit.js`: `VIEW_FLAG`와 순수 함수 `isoOffset`, `nearestIsoBearing`, `startIsoTurn`, `isoTurnAt`, `effectiveDistance`, `isoZoomFor`, `isoCameraDepth`, `groundShift`, `perspectiveAfterIso`, `isoTurnForKey` 등.
+    - `src/render/camera-views.js`(새): 두 카메라를 오가는 런타임이다.
+    - `src/render/ao.js`: `setCamera`.
+    - `src/layers/labels.js`: 캐시가 `projectionMatrix`도 비교한다.
+    - 그 밖에 `src/ui/panel.js`, `src/techniques/codec.js`, `src/app.js`, `src/index.html`.
+- **결정**
+  - **처음 방위**: 아이소메트릭으로 바꿀 때 원근 방위에서 가장 가까운 45° + 90k를 고른다. 처음 시점이면 225°(남서쪽에서 봄)다.
+  - **연타**: 도는 중에 다시 누르면 이전 목표 ±90°로 이어 돌아, 늘 45° + 90k에서 멈춘다(시안은 어중간한 각에 멈췄다).
+  - **`prefers-reduced-motion`**: 이 설정이면 바로 돈다.
+  - **환산 거리**: 같은 높이를 보이는 원근 거리 `(top − bottom)/zoom / (2·tan(fov/2))`다. LOD 눈 위치, 라벨, 마커 m/px, 그림자 맞춤, AO 반경이 이 값을 쓴다.
+  - **near/far**: 확대할 때마다 `isoCameraDepth`로 다시 잡는다. 처음 시점에서는 거리 1,289.8 m, far 2,579.7 m다.
+  - **이동**: 화면 평행 이동으로 대상이 뜨면 시선을 따라 땅(y = 0)으로 내린다.
+  - **AO**: GTAOPass가 직교를 지원해서 끄지 않았다. 처음 바꿀 때 셰이더가 한 번 다시 컴파일된다.
+  - **원근으로 돌아올 때**: 아이소메트릭의 대상과 환산 거리를 이어받는다. 기울기는 원근 것을 쓰고, 방위는 원근 방위에 돈 각을 더한다. 아무것도 안 했으면 원래 자리로 돌아온다.
+  - **기본 빌드**: `iso: null`이라 직교 카메라, 라디오, 키 리스너를 만들지 않는다.
+- **결과**
+  - 크기: 기본 14,951,383 → 14,967,230 B, 변형 15,009,421 B.
+  - 기본 빌드 데이터 블록 406개 중 다른 것 0개, 기본 패널 DOM 같음, verify 두 빌드 통과.
+- **RED → GREEN**: 테스트 +73개(camera-fit +31, camera-views 18, layer-panel +10, techniques +6, ao-render +5, page +3).
+- **확인(앱 안 브라우저, 따로)**
+  - `?view=iso`로 첫 프레임부터 직교 카메라, 방위 225°, 환산 거리 650 m, draw call 47, 콘솔 에러 0건이었다.
+  - E 한 번 → 135°, 그 뒤 연달아 ⟲ 세 번 → 45°에서 멈췄다.
+  - 건물을 클릭하면 정보 카드가 뜬다.
+  - 원근으로 돌아오면 거리 650 m, 회전 줄이 숨는다.
+  - `node --test tests/` 1281개 통과, README 결과 표 검사 통과.
+- **한계**
+  - `#perf` 자동 회전은 원근 전용이다.
+  - 보기를 바꿀 때 감쇠의 남은 움직임은 지우지 않는다.

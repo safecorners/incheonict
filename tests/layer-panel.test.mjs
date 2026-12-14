@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import { installFakeDocument, FakeElement } from './fixtures/fake-dom.mjs';
 import { ROOF_FLAG } from '../src/layers/roof-color.js';
+import { VIEW_FLAG } from '../src/camera-fit.js';
 
 installFakeDocument();
 const { createLayerPanel } = await import('../src/ui/panel.js');
@@ -35,9 +36,16 @@ const radios = (root) => byTag(root, 'input').filter((n) => n.type === 'radio');
 const radioFor = (root, mode) => radios(root).find((n) => n.value === mode);
 
 describe('레이어 패널 (기본 빌드)', () => {
-  test('건물 색 설정이 없으면 DOM이 지붕 색 작업 전과 같다', () => {
+  test('건물 색·보기 설정이 없으면 DOM이 지붕 색 작업 전과 같다', () => {
     assert.equal(panelWith([roads(), buildings()]).outerHTML, PANEL_BEFORE_ROOF_COLOR);
     assert.equal(panelWith([roads(), buildings()], { roofColor: null }).outerHTML, PANEL_BEFORE_ROOF_COLOR);
+    assert.equal(panelWith([roads(), buildings()], { roofColor: null, view: null }).outerHTML, PANEL_BEFORE_ROOF_COLOR);
+  });
+
+  test('보기 설정이 없으면 회전 버튼도 보기 라디오도 없다', () => {
+    const root = panelWith([roads(), buildings()]);
+    assert.equal(byTag(root, 'button').length, 0);
+    assert.equal(radios(root).length, 0);
   });
 });
 
@@ -104,5 +112,86 @@ describe('라디오 → 건물 재질 모드 (새로고침·카메라 이동 없
     }
     assert.deepEqual(assigned, []);
     assert.equal(location.href, 'http://localhost:8765/variants/incheon-map-roof-color.html');
+  });
+});
+
+const VIEW_GROUP = (mode = 'perspective') => '<fieldset class="view-mode"><legend>보기</legend>'
+  + `<label><input type="radio" name="view" value="perspective"${mode === 'perspective' ? ' checked' : ''} data-view="perspective"><span class="name">원근</span></label>`
+  + `<label><input type="radio" name="view" value="iso"${mode === 'iso' ? ' checked' : ''} data-view="iso"><span class="name">아이소메트릭</span></label>`
+  + `<div class="turn"${mode === 'iso' ? '' : ' hidden'}>`
+  + '<button type="button" data-turn="ccw" aria-label="시계 반대 방향으로 90° 돌리기" aria-keyshortcuts="Q" title="시계 반대 방향으로 90° 돌리기 (Q)">⟲ 90°</button>'
+  + '<button type="button" data-turn="cw" aria-label="시계 방향으로 90° 돌리기" aria-keyshortcuts="E" title="시계 방향으로 90° 돌리기 (E)">⟳ 90°</button>'
+  + '</div></fieldset>';
+const viewOption = (overrides = {}) => ({ options: VIEW_FLAG.choices, value: 'perspective', onChange: () => {}, onTurn: () => {}, ...overrides });
+const turnGroup = (root) => byTag(root, 'div').find((n) => n.className === 'turn');
+const buttonFor = (root, turn) => byTag(root, 'button').find((n) => n.dataset.turn === turn);
+
+describe('레이어 패널의 «보기» 라디오와 회전 버튼 (roof-color 변형)', () => {
+  test('레이어 목록 뒤에 fieldset·legend로 묶은 라디오 둘과 회전 버튼 둘이 있다', () => {
+    const root = panelWith([roads(), buildings()], { view: viewOption() });
+    assert.equal(root.children.at(-1).outerHTML, VIEW_GROUP());
+  });
+
+  test('나머지 DOM은 기본 빌드와 같다 (패널 끝에 fieldset만 더해진다)', () => {
+    const html = panelWith([roads(), buildings()], { view: viewOption() }).outerHTML;
+    assert.equal(html.replace(VIEW_GROUP(), ''), PANEL_BEFORE_ROOF_COLOR);
+  });
+
+  test('건물 색과 함께 쓰면 둘 다 있고 라디오 묶음 이름이 다르다', () => {
+    const root = panelWith([roads(), buildings()], { roofColor: roofColorOption(), view: viewOption() });
+    assert.equal(root.outerHTML.replace(VIEW_GROUP(), '').replace(ROOF_GROUP, ''), PANEL_BEFORE_ROOF_COLOR);
+    assert.deepEqual([...new Set(radios(root).map((r) => r.name))], ['roof', 'view']);
+  });
+
+  test('라디오는 이름이 같은 한 묶음이고, 버튼은 type=button이며 tabindex를 따로 두지 않는다', () => {
+    const root = panelWith([buildings()], { view: viewOption() });
+    assert.deepEqual(radios(root).map((r) => r.name), ['view', 'view']);
+    assert.ok(byTag(root, 'button').every((b) => b.type === 'button' && b.getAttribute('tabindex') === null));
+    assert.ok(byTag(root, 'button').every((b) => b.getAttribute('aria-label')));
+  });
+
+  test('회전 버튼은 아이소메트릭일 때만 보인다', () => {
+    assert.equal(turnGroup(panelWith([buildings()], { view: viewOption() })).hidden, true);
+    const iso = panelWith([buildings()], { view: viewOption({ value: 'iso' }) });
+    assert.equal(turnGroup(iso).hidden, false);
+    assert.equal(iso.children.at(-1).outerHTML, VIEW_GROUP('iso'));
+  });
+
+  test('고르면 onChange를 부르고 회전 버튼을 보이거나 숨긴다', () => {
+    const calls = [];
+    const root = panelWith([buildings()], { view: viewOption({ onChange: (mode) => calls.push(mode) }) });
+    radioFor(root, 'iso').click();
+    assert.equal(turnGroup(root).hidden, false);
+    radioFor(root, 'perspective').click();
+    assert.equal(turnGroup(root).hidden, true);
+    assert.deepEqual(calls, ['iso', 'perspective']);
+  });
+
+  test('⟲는 ccw, ⟳는 cw로 onTurn을 부른다', () => {
+    const turns = [];
+    const root = panelWith([buildings()], { view: viewOption({ value: 'iso', onTurn: (turn) => turns.push(turn) }) });
+    buttonFor(root, 'ccw').click();
+    buttonFor(root, 'cw').click();
+    assert.deepEqual(turns, ['ccw', 'cw']);
+  });
+
+  test('showView는 라디오와 버튼만 맞추고 onChange를 부르지 않는다 (?view=iso, 스크립트)', () => {
+    const calls = [];
+    const root = new FakeElement('section');
+    const panel = createLayerPanel(root, [buildings()], { view: viewOption({ onChange: (mode) => calls.push(mode) }) });
+    panel.showView('iso');
+    assert.deepEqual(radios(root).filter((r) => r.checked).map((r) => r.value), ['iso']);
+    assert.equal(turnGroup(root).hidden, false);
+    panel.showView('perspective');
+    assert.deepEqual(radios(root).filter((r) => r.checked).map((r) => r.value), ['perspective']);
+    assert.equal(turnGroup(root).hidden, true);
+    assert.deepEqual(calls, []);
+  });
+
+  test('보기 설정이 없어도 showView는 아무것도 하지 않고 넘어간다', () => {
+    const root = new FakeElement('section');
+    const panel = createLayerPanel(root, [roads(), buildings()]);
+    panel.showView('iso');
+    assert.equal(root.outerHTML, PANEL_BEFORE_ROOF_COLOR);
   });
 });

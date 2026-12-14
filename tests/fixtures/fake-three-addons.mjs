@@ -52,6 +52,7 @@ export class GTAOPass {
     this.width = width;
     this.height = height;
     this.normalMaterial = { flatShading: false, needsUpdate: false };
+    this.gtaoMaterial = { defines: { PERSPECTIVE_CAMERA: camera.isPerspectiveCamera ? 1 : 0 }, needsUpdate: false };
     this.blendIntensity = 1;
     this.materialUpdates = [];
   }
