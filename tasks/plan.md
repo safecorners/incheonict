@@ -101,7 +101,7 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 ### Checkpoint 완료
 - [x] 성공 기준 1~12 대조표를 process-log에 남김
 - [x] 사람 검토
-- [ ] Pages 배포는 따로 묻는다(SPEC «Ask first»)
+- [x] Pages 배포는 따로 묻는다(SPEC «Ask first»). 2026-12-14 사람 승인 뒤 배포
 
 ## Risks and Mitigations
 

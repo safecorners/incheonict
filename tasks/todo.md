@@ -391,4 +391,4 @@ node scripts/smoke-ui.mjs
 ### Checkpoint 완료
 - [x] 성공 기준 1~12 모두 충족 또는 사람 판정 (process-log «SPEC 성공 기준 대조표 (V3)», 기준 10은 Checkpoint 3 사람 판정)
 - [x] 사람 검토
-- [ ] Pages 배포는 따로 묻는다(빌드 → verify → `deploy.mjs --region incheon --push`)
+- [x] Pages 배포는 따로 묻는다(빌드 → verify → `deploy.mjs --region incheon --push`). 2026-12-14 사람 승인 뒤 배포

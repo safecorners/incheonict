@@ -2246,4 +2246,22 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
   - Checkpoint 1 UI 배치: GitHub 아이콘을 제목 오른쪽으로 옮긴 `47fb1e2` 화면과 `cp1-*.png` 포함
   - 최종 검토: SPEC.md, README «화면» 절, 위 성공 기준 대조표
 - 이로써 V3 성공 기준 1~12의 사람 판정 칸이 모두 채워졌다. 남은 것은 Pages 배포 여부 하나다.
-- 공개 페이지는 3단계 뒤 배포(소스 `3dd65af`) 그대로다. GitHub 아이콘 위치를 바꾼 `47fb1e2`는 아직 Pages에 반영되지 않았다.
+- 공개 페이지는 3단계 뒤 배포(소스 `3dd65af`) 그대로다. GitHub 아이콘 위치를 바꾼 `47fb1e2`는 아직 Pages에 반영되지 않았다. → 아래 «V3 마무리 배포»에서 반영했다.
+
+### V3 마무리 배포 (2026-12-14)
+
+- **올린 것**:
+  - 사람이 배포를 승인했다.
+  - main은 `3dd65af..fdac121`로 이미 푸시했다. 4단계 문서, GitHub 아이콘 위치, 사람 검토 기록이 들어 있다.
+  - `node scripts/deploy.mjs --region incheon --push`로 gh-pages를 `240cf72..0a73d42`로 올렸다. 파일은 `index.html`, `variants/incheon-map-codec-json.html`이다.
+  - JSON 변형(97.78 MB)이 GitHub 권장 크기 50 MB를 넘는다는 경고가 나왔다. 지난 배포와 같은 경고다.
+- **공개 페이지 확인** (https://safecorners.github.io/incheonict/):
+  - `<meta name="build">`의 소스는 `fdac121`, `dirty: false`다.
+  - `smoke-ui.mjs --url`을 1440×813과 375×812에서 돌렸고 둘 다 통과했다. 3단계 뒤에는 돌리지 않았던 휴대폰 크기도 이번에 확인했다. 결과는 아래와 같다.
+    - 레이어 목록 순서가 맞다.
+    - 패널, 정보 카드, 출처, 전체 화면 단계에서 겹침이 없다.
+    - 콘솔 에러는 0건이다.
+  - 소화전 반지름:
+    - 첫 화면: 데스크톱 0.98 px, 휴대폰 1.00 px
+    - 가까운 화면(1,000 m): 2.51 px
+- 이로써 V3의 남은 칸은 없다.
