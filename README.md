@@ -21,6 +21,17 @@ npm 의존성이 없다. three.js 0.187.0을 jsdelivr importmap으로 받고, �
 
 Pages 주소 + Fast 4G에서 단계 0→5는 0.84 / 1.88 / 2.25 / 2.52 / 8.72 / 8.86 s이고, 마지막 데이터 블록은 8.64 s에 도착한다. 첫 와이어(단계 1)가 데이터를 다 받기 약 7초 전에 그려진다(`pages/load-pages-4g`, 3회 중앙값). 스크린샷: [`incheon-screens-pages-4g-*`](docs/perf/screens/).
 
+## 화면
+
+V3(2026-12-14)에서 지도가 화면의 주인공이 되도록 패널을 접었다. 스크린샷: [docs/perf/screens/v3/](docs/perf/screens/v3/).
+
+- **처음 화면**: 왼쪽 위 큰 제목 «INCHEON»과 GitHub 아이콘, 오른쪽 위 원형 버튼 세 개, 아래 가운데 출처 한 줄뿐이다.
+- **원형 버튼** (왼쪽부터 레이어, 기법, 전체 화면): 레이어·기법 버튼은 버튼 줄 아래에 패널을 연다. 한 번에 하나만 열리고, 다시 누르거나 ✕나 `Esc`로 닫는다. 닫으면 포커스가 버튼으로 돌아온다. 아이콘은 인라인 SVG로 직접 그렸다. 레이어 목록은 도로 → 건물 → 소화전·급수탑 → 소방서·안전센터 → 어린이보호구역 순이다([`src/layers/order.js`](src/layers/order.js)의 `LAYER_ORDER`).
+- **전체 화면**: 브라우저 전체 화면에 들어가며 제목, 패널, 정보 카드를 숨겨 지도만 남긴다. 버튼 줄은 흐리게, 출처 줄은 그대로 남는다. 전체 화면을 지원하지 않거나 거부하는 브라우저(iPhone Safari)에서는 글자만 숨긴다([`src/ui/fullscreen.js`](src/ui/fullscreen.js)).
+- **정보 카드**는 제목 아래에, **출처**는 누르면 위로 펼쳐진다. 폭 600 px 미만에서는 패널과 카드가 화면 폭에 맞춰 열리고, 패널을 열면 카드가 숨는다.
+- **소화전 크기**: 소화전 점 9,414개가 첫 화면을 파랗게 덮어서, 소화전만 화면 반지름을 카메라 거리 1,500 m 이하 2.5 px에서 첫 화면 거리 1 px까지 로그 거리로 줄인다([`src/layers/facility-data.js`](src/layers/facility-data.js)의 `hydrantMarkerPx`). 소방서와 어린이보호구역 크기는 그대로다. 전후 비교: [`cp3-hydrant-fit-before.png`](docs/perf/screens/v3/cp3-hydrant-fit-before.png) → [`cp3-hydrant-fit.png`](docs/perf/screens/v3/cp3-hydrant-fit.png).
+- `#perf`로 열면 두 패널을 펼친 채 잰다. 그래서 V2 측정 결과와 같은 조건이다. V3는 성능을 다시 재지 않았다.
+
 ## How
 
 기법은 [`src/techniques/registry.js`](src/techniques/registry.js)의 등록 표 하나로 선언한다. 패널, URL 플래그, 측정 기록이 모두 이 표를 읽는다.
@@ -207,6 +218,20 @@ node --test tests/
 
 결과물은 `dist/incheon-map.html`, `dist/variants/incheon-map-codec-json.html`이고 더블클릭(`file://`)으로 열린다.
 
+화면 배치 스모크는 Chrome 창 하나를 몇 초 띄워 처음 화면의 요소, 패널 여닫기와 포커스, 레이어 목록 순서, 정보 카드, 출처 펼치기, 전체 화면, 요소끼리 겹침, 소화전 반지름, 콘솔 에러를 검사한다. `--viewport`로 창 크기를(기본 1440×813), `--shots <폴더>`로 단계별 스크린샷(`<폴더>/<너비x높이>/`)을, `--url`로 다른 주소(Pages 등)를 고른다.
+
+```bash
+node scripts/smoke-ui.mjs
+```
+
+```bash
+node scripts/smoke-ui.mjs --viewport 375x812
+```
+
+```bash
+node scripts/smoke-ui.mjs --shots dist/smoke-shots
+```
+
 3. **측정** (Chrome 창을 여러 번 띄운다. 목록 하나에 수십 분 걸린다):
 
 ```bash
@@ -230,4 +255,4 @@ node scripts/perf-table.mjs
 ## 누가 무엇을 했나
 
 - **Claude Opus 5.5** (Claude Code): 데이터 수집·정제 코드, 지도 앱, 기법 11개, 빌드·검증·측정·배포 도구, 테스트, 측정 실행과 해석, 이 README와 [process-log](docs/process-log.md)를 포함한 모든 문서를 썼다. 커밋마다 `Co-Authored-By: Claude Opus 5.5`가 있다. 코드 리뷰 네 번(Phase 2, 2차, R3, R4)은 맥락 없이 새로 띄운 리뷰 에이전트가 읽기만 하며 했다.
-- **사람**: 스펙의 결정(범위, 완성 톤, 회전 하한, 기본값), 브이월드 SHP 다운로드와 인증키 발급, 측정·배포 승인, 체크포인트 검토를 했다.
+- **사람**: 스펙의 결정(범위, 완성 톤, 회전 하한, 기본값, V3 화면 배치와 소화전 a안 판정), 브이월드 SHP 다운로드와 인증키 발급, 측정·배포 승인, 체크포인트 검토를 했다.

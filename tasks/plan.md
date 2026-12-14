@@ -1,6 +1,6 @@
 # Implementation Plan: 인천 지도 다듬기 (V3)
 
-Source spec: [`SPEC-incheon-polish.md`](../SPEC-incheon-polish.md) (승인 2026-12-14) · 의도: [`docs/intent/incheon-polish.md`](../docs/intent/incheon-polish.md)
+Source spec: [`SPEC.md`](../SPEC.md) (V3 delta `SPEC-incheon-polish.md`, 승인 2026-12-14, 구현 뒤 SPEC.md에 합치고 지웠다. 마지막 내용은 커밋 `ec6dedd`) · 의도: [`docs/intent/incheon-polish.md`](../docs/intent/incheon-polish.md)
 Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 목록은 그곳에 있다)
 지난 계획: [`tasks/v1/`](v1/plan.md), [`tasks/v2/`](v2/plan.md) (V2 계획은 2026-12-14에 옮겼다. 남은 미체크 두 칸은 «하지 않음»으로 닫힌 측정 항목이다)
 
@@ -96,10 +96,10 @@ T10, T11, T12는 서로 기대지 않지만 모두 `index.html`과 `app.js`를 �
 - [x] 사람이 첫 화면 스크린샷으로 성공 기준 10을 판정한다(2026-12-14, a안 유지). 별로면 스펙 3단계를 b안으로 고치고 Task 15b를 더한다.
 
 ### Phase 4: 마무리
-- [ ] Task 16: SPEC.md에 V3 합치기, README·process-log 갱신, delta 스펙 지우기
+- [x] Task 16: SPEC.md에 V3 합치기, README·process-log 갱신, delta 스펙 지우기
 
 ### Checkpoint 완료
-- [ ] 성공 기준 1~12 대조표를 process-log에 남김
+- [x] 성공 기준 1~12 대조표를 process-log에 남김
 - [ ] 사람 검토. Pages 배포는 따로 묻는다(SPEC «Ask first»)
 
 ## Risks and Mitigations

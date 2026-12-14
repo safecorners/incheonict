@@ -1,6 +1,6 @@
 # Tasks: 인천 지도 다듬기 (V3)
 
-Source: [`SPEC-incheon-polish.md`](../SPEC-incheon-polish.md), [`plan.md`](plan.md) (16개 작업, 체크포인트 5개)
+Source: [`SPEC.md`](../SPEC.md) (V3 delta `SPEC-incheon-polish.md`는 합친 뒤 지웠다. 마지막 내용은 커밋 `ec6dedd`), [`plan.md`](plan.md) (16개 작업, 체크포인트 5개)
 
 **공통 완료 조건** (모든 작업)
 - 실패하는 테스트를 먼저 쓴다(RED). 그다음 통과시키고(GREEN) 정리한다.
@@ -371,14 +371,14 @@ node scripts/smoke-ui.mjs
 **설명:** V2 때와 같은 방식으로 `SPEC-incheon-polish.md`의 결과를 SPEC.md 본문에 합치고 delta 파일을 지운다.
 
 **수용 기준:**
-- [ ] SPEC.md를 고친다.
+- [x] SPEC.md를 고친다.
   - 단계 표에 V3 행을 넣고, 상태 줄과 의도·계획 링크를 갱신한다.
   - «공간 범위»의 namdong 행과 «`--region namdong` 재생성 = V1» 문장을 뺀다.
   - «화면과 패널»과 «레퍼런스» 문장을 바꾸고, 프로젝트 구조와 Testing Strategy를 갱신한다.
   - 부록 D(V1 기록)는 남긴다.
-- [ ] README에 V3 화면 설명(원형 버튼, 전체 화면, 소화전 크기)과 `smoke-ui.mjs` 명령을 더한다.
-- [ ] process-log에 성공 기준 1~12 대조표(판정과 근거)를 남긴다.
-- [ ] `SPEC-incheon-polish.md`를 `Status: implemented`로 바꾼 커밋을 남긴 뒤 지운다.
+- [x] README에 V3 화면 설명(원형 버튼, 전체 화면, 소화전 크기)과 `smoke-ui.mjs` 명령을 더한다.
+- [x] process-log에 성공 기준 1~12 대조표(판정과 근거)를 남긴다.
+- [x] `SPEC-incheon-polish.md`를 `Status: implemented`로 바꾼 커밋을 남긴 뒤 지운다.
 
 **검증:** `node --test tests/`, `grep -n namdong SPEC.md`가 부록 D·역사 설명뿐
 
@@ -389,6 +389,6 @@ node scripts/smoke-ui.mjs
 **규모:** M
 
 ### Checkpoint 완료
-- [ ] 성공 기준 1~12 모두 충족 또는 사람 판정
+- [x] 성공 기준 1~12 모두 충족 또는 사람 판정 (process-log «SPEC 성공 기준 대조표 (V3)», 기준 10은 Checkpoint 3 사람 판정)
 - [ ] 사람 검토
 - [ ] Pages 배포는 따로 묻는다(빌드 → verify → `deploy.mjs --region incheon --push`)

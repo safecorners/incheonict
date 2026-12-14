@@ -2139,3 +2139,72 @@ performance-optimization 기준으로 잰 값만 근거로 삼는다. 고친 것
 - **사람 판정 (2026-12-14)**: 사용자가 첫 화면 전후 스크린샷을 비교하고 «전보다 좋아졌다»고 했다. a안을 그대로 두고, 출발값(1,500 m 이하 2.5 px, 첫 화면 거리 이상 1 px)을 확정한다. 값 조정은 없다.
 - b안(멀리서 흐리게 하거나 숨김)과 Task 15b는 하지 않는다. 스펙 3단계도 고치지 않는다.
 - 판정은 첫 화면 비교로 했다. 가까운 화면은 사용자가 같은 날 앱 서버(`scripts/serve.mjs`, 앱 안 브라우저)에서 직접 봤다. 스크린샷과 같은 송림119안전센터 1,000 m 화면이었고, 소화전 반지름은 2.39 px로 공유 반지름과 같았다. 사용자는 문제없다고 확인했다.
+
+## Phase 4: 마무리
+
+### 3단계 뒤 배포 기록 (2026-12-14)
+
+사용자가 이 배포 기록을 Task 16에서 함께 남기기로 했다.
+
+- **올린 것**:
+  - main 푸시: `c45ee9b..3dd65af`(커밋 18개, V3 0~3단계 전부).
+  - `node scripts/deploy.mjs --region incheon --push`로 gh-pages `788245d..240cf72`. 파일은 `index.html`, `variants/incheon-map-codec-json.html`이다. JSON 변형(97.78 MB)에 GitHub 50 MB 권장 크기 경고가 나온 것은 지난 배포와 같다.
+- **공개 페이지 확인** (https://safecorners.github.io/incheonict/):
+  - `<meta name="build">`의 소스는 `3dd65af`, `dirty: false`다.
+  - `node scripts/smoke-ui.mjs --url https://safecorners.github.io/incheonict/`(1440×813)가 통과했다. 콘솔 에러는 0건이다.
+  - 소화전 반지름은 첫 화면 0.98 px, 가까운 화면(1,000 m) 2.51 px이었다.
+  - 휴대폰 크기(375×812)는 공개 페이지에서 돌리지 않았다. `file://`에서만 통과를 확인했다.
+
+### Task 16: SPEC.md에 V3 합치기, README·process-log 갱신, delta 스펙 지우기 (2026-12-14)
+
+- **delta 스펙**: `SPEC-incheon-polish.md`를 `Status: implemented`로 바꿔 먼저 커밋했다(`ec6dedd`). 그다음 커밋에서 SPEC.md에 합치고 파일을 지웠다. V2 때(`8c79f8e` → `37d2403`)와 같은 순서다.
+- **SPEC.md**: V3가 바꾼 곳을 현재 시스템 설명으로 고쳤다.
+  - 머리: 상태 줄에 V3, 의도에 `docs/intent/incheon-polish.md`, 계획 링크를 `tasks/plan.md`·`tasks/todo.md`(V3)로 고쳤다. 머리말에 V3 delta의 마지막 커밋 `ec6dedd`를 적었다.
+  - «단계»: V3 행을 넣었다. «V1 범위는 `--region namdong`» 문장을 «지역은 `incheon` 하나»로 바꿨다.
+  - «사용자 시나리오»: 처음 화면, 원형 버튼으로 여는 패널, 레이어 목록 순서, 전체 화면, 소화전 크기, 제목 아래 정보 카드, 하단 중앙 출처 줄, `#perf` 패널 펼침을 반영했다.
+  - «공간 범위»: namdong 행, «`--region namdong` 재생성 = V1» 문장, V1 시흥 구역 출처 표기 문장을 지웠다. 알 수 없는 지역은 멈춘다는 문장을 더했다.
+  - «측정 틀»: `#perf`가 두 패널을 펼치는 이유(V2 조건 유지)를 더했다.
+  - «화면과 패널»: 왼쪽 한 열 문장을 V3 배치(그림, 제목, 정보 카드, 원형 버튼, 패널 여닫기, 전체 화면과 글자 숨김, 출처, 600 px 미만, 라벨 피하기)로 바꿨다. 레이어 목록 순서(`LAYER_ORDER`)와 시설 마커 크기(소화전 a안, 소방서 V2 그대로)를 더했다. 대비 문장에 제목·아이콘을, 레퍼런스 문장은 delta가 정한 문장으로 바꿨다.
+  - «Commands»: namdong 선택지와 `compare-processed.mjs`를 지우고 `smoke-ui.mjs`를 더했다.
+  - «Project Structure»: `regions/`(incheon 하나), `scripts/smoke-ui.mjs`, `scripts/lib/smoke-ui.mjs`, `src/ui/menu.js`·`fullscreen.js`, `src/layers/order.js`·`facility-data.js`, `docs/intent/`, `docs/perf/screens/v3/`을 반영했다.
+  - «Testing Strategy»: 화면 상태 단위 테스트, 화면 구조(`page.test.mjs`), 화면 배치 스모크(`smoke-ui.mjs`, CDP) 행을 더했다. 데이터 검증에서 namdong 재생성과 `compare-processed.mjs`를 뺐다.
+  - «Boundaries»: delta의 Always·Ask first·Never 추가분을 넣었다.
+  - «Success Criteria (V3)»를 V2 표 앞에 두고, «Out of Scope»에 V3에서 하지 않은 것을 더했다.
+  - 부록 A: 결정 11~13(남동구 제거, 화면 가정, 소화전 a안)을 더했다. 부록 D: V3에서 지운 것과 지우기 전 커밋을 적었다.
+  - `grep -n namdong SPEC.md`에 남는 것은 V3 성공 기준 1의 문장, V2 성공 기준 2(지난 결과), 부록 D 두 줄이다.
+- **README**: «화면» 절을 새로 두었다. 원형 버튼과 패널, 전체 화면과 글자 숨김, 정보 카드·출처, 600 px 미만, 소화전 크기(전후 스크린샷 링크), `#perf` 조건을 설명한다. «다시 만들기»에 `smoke-ui.mjs` 명령 세 개(기본, `--viewport 375x812`, `--shots`)를 더했다. «누가 무엇을 했나»의 사람 줄에 V3 판정을 더했다. 결과 표는 손대지 않았다(`perf-table --check` 통과).
+- **확인**: `node --test tests/` 864개 통과(건너뜀 0). `build.mjs`(14.23 MiB) → `verify.mjs dist/incheon-map.html` 통과(gzip 6.84 MiB, 외부 호스트 `cdn.jsdelivr.net`뿐). 이번 작업은 문서만 바꿨고 앱 소스는 그대로다. 그래서 스모크는 다시 돌리지 않았다.
+
+### SPEC 성공 기준 대조표 (V3, 2026-12-14)
+
+| # | 기준 | 판정 | 근거 |
+|---|---|---|---|
+| 1 | `git ls-files`와 `src/`·`scripts/`·`tests/`·`regions/`에 `namdong` 경로나 지역 값이 없다(정해진 예외 빼고) | 충족 | Task 16에서 다시 봤다. `git ls-files`의 `namdong` 경로는 V2 지난 기록 스크린샷 `docs/perf/screens/namdong-pages-fast4g-*.jpg` 세 장뿐이다(Checkpoint 0에서 남기기로 함). `git grep -i namdong -- src scripts tests regions package.json`은 `stations.test.mjs`(남동소방서 보정), `fixtures/overpass-small.json`(경계 태그), `region.test.mjs`(남동구를 «알 수 없는 지역»으로 거부하는 테스트, Task 4에서 예외로 봄)뿐이다 |
+| 2 | `node --test tests/` 전부 통과, 인천 실데이터 테스트 건너뜀 없음 | 충족 | 864개 통과, 건너뜀 0 |
+| 3 | V1 아티팩트가 목록에 없다 | 충족 | Task 6에서 사람 승인 뒤 지웠다. Task 16에서 아티팩트 목록을 «남동구»로 다시 찾아 결과 0건 |
+| 4 | 처음 화면의 보이는 요소는 제목·원형 버튼 세 개·출처 줄뿐 | 충족 | `smoke-ui.mjs` «처음 화면: title, menu, source»(1440×813, 375×812, Pages 1440×813), `page.test.mjs`(패널 처음 `hidden`) |
+| 5 | 열기·닫기·`Esc`에서 `aria-expanded`, 포커스 복귀, 하나만 열림 | 충족 | `menu.test.mjs`, 스모크 레이어 → 기법 → `Esc` |
+| 6 | 1440×813·375×812에서 패널·정보 카드·출처·버튼이 겹치지 않음 | 충족 | 스모크의 모든 단계에서 `overlappingPairs` 0(두 크기, 덧붙여 320×640). 스크린샷 `cp1-*.png` |
+| 7 | 전체 화면이 `fullscreenElement`를 채우고 글자를 숨김, 빠져나오면 둘 다 풀림, 미지원이면 글자만 | 충족 | 스모크 전체 화면 단계(두 크기), `fullscreen.test.mjs`(미지원·거부·`fullscreenchange`) |
+| 8 | 레이어 목록이 도로, 건물, 소화전·급수탑, 소방서·안전센터, 어린이보호구역 순 | 충족 | `layer-order.test.mjs`, `smoke-ui.test.mjs`, 스모크 «레이어 목록»(두 크기). 사람이 `cp2-layer-order.png`로 확인 |
+| 9 | 소화전 반지름 1,500 m 이하 2.5 px, 첫 화면 거리 이상 1 px, 사이 단조 감소. 소방서 V2와 같음 | 충족 | `facility-data.test.mjs`(경계·단조 감소·소방서 = V2 식 일곱 거리), 스모크 첫 화면·가까운 화면 마커(두 크기), Pages 0.98 px·2.51 px |
+| 10 | 첫 화면에서 도로와 건물이 소화전 점에 덮이지 않음 | 충족 (a안, 사람 판정) | Checkpoint 3에서 사용자가 `cp3-hydrant-fit-before.png`와 `cp3-hydrant-fit.png`를 비교하고 «전보다 좋아졌다»고 판정했다. 가까운 화면도 사용자가 직접 보고 문제없다고 했다. a안과 출발값을 확정했고 b안은 하지 않는다 |
+| 11 | 아이콘 3:1, 패널 글자 AA 4.5:1, 키보드 조작 | 충족 | `theme.test.mjs`(아이콘·눌린 버튼 3:1, 제목·패널 글자 4.5:1). 버튼·링크는 모두 `<button>`·`<a>`이고 `:focus-visible` 윤곽이 있다. `Esc`와 포커스 복귀는 스모크로 확인 |
+| 12 | `file://`와 Pages에서 콘솔 에러 0건, `verify.mjs` 통과, 외부 호스트 jsdelivr뿐 | 충족 (Pages는 데스크톱 크기) | `file://`: 스모크 두 크기 콘솔 에러 0건. `verify.mjs` 통과, 외부 호스트 `cdn.jsdelivr.net`(Task 16). Pages: 3단계 뒤 배포본(gh-pages `240cf72`, 소스 `3dd65af`)에서 스모크 1440×813 통과, 콘솔 에러 0건. Task 16은 문서만 바꿔 배포본의 앱이 현재 소스와 같다. 휴대폰 크기는 Pages에서 돌리지 않았다 |
+
+**바뀌면 안 되는 것**
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| 단계 0→5 로딩 순서 | 지킴 | `git diff --stat c45ee9b..HEAD -- src/`에 `src/loader/`, `src/data/`, `src/workers/`가 없다. V3가 바꾼 소스는 `app.js`, `index.html`, `layers/{facility-data,hydrants,order,stations}.js`, `ui/{credits,fullscreen,menu}.js`뿐이다. 스모크는 `ready` 마크를 기다린 뒤 검사하고 콘솔 에러 0건이다. 단계 시각은 다시 재지 않았다 |
+| 기법 11개의 동작과 URL 플래그 | 지킴 | `src/techniques/`는 V3에서 바뀌지 않았고 `techniques.test.mjs`·`technique-panel.test.mjs`가 그대로 통과한다. 패널을 여닫아도 기법 상태를 바꾸지 않는다(`menu.js`는 열린 패널만 다룬다) |
+| `#perf` 측정 조건(패널 펼침 포함) | 지킴 | `menu.test.mjs`의 측정 틀 펼침 테스트, `page.test.mjs`의 «측정이 쓰는 패널 DOM은 닫혀 있어도 문서에 있다». 측정 배치는 돌리지 않았다 |
+| 데이터 계약 | 지킴 | 정제 결과와 계약 테스트는 바뀌지 않았다(인천 실데이터 테스트 통과) |
+| 출처 표기 내용 | 지킴 | 펼친 목록의 소스별 문구는 그대로이고, 접힌 줄은 같은 세 출처를 줄여 쓴 것이다(`credits.test.mjs`) |
+| `OrbitControls` 조작 | 지킴 | `app.js`의 V3 변경은 `controls.target`까지 거리를 읽을 뿐 조작 설정을 바꾸지 않았다 |
+
+### 사람 판정 대기
+
+- **Checkpoint 1 사람 검토**: 데스크톱·휴대폰 스크린샷(`cp1-*.png`)과 실제 화면으로 UI 배치를 확인하는 칸이 비어 있다. Checkpoint 2·3의 사람 확인은 끝났다.
+- **Checkpoint 완료 사람 검토**: 위 대조표와 합친 SPEC.md, README «화면» 절을 사람이 확인한다.
+- **Pages**: 이번 커밋은 문서만 바꿔 다시 배포할 필요는 없다. 배포할지는 따로 묻는다. 공개 페이지의 휴대폰 크기 스모크는 돌리지 않았다.
