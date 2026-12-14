@@ -134,14 +134,14 @@ node scripts/build.mjs --variant roof-color && node scripts/verify.mjs dist/vari
 - 두 장을 만든다: 차이나타운~자유공원, 내항 보안 처리 구역. 결과물은 `docs/perf/screens/v4/`에 둔다.
 
 **수용 기준:**
-- [ ] PNG 인코더 결과를 다시 읽어 크기와 픽셀이 같다(테스트 안에서 IHDR·IDAT를 inflate해 비교).
+- [x] PNG 인코더 결과를 다시 읽어 크기와 픽셀이 같다(테스트 안에서 IHDR·IDAT를 inflate해 비교).
 - [ ] 두 확인 그림이 만들어지고, 외곽선이 지붕과 맞는다(사람 확인).
 - [ ] 내항 구역에서는 «보안 처리 의심» 색이, 차이나타운 육지에서는 «색 뽑음» 색이 대부분이다(사람 확인, 수치는 process-log).
-- [ ] 판정 색은 테마의 이름 붙은 값이다(테마 밖 색 리터럴 금지).
+- [x] 판정 색은 테마의 이름 붙은 값이다(테마 밖 색 리터럴 금지).
 
 **검증:**
-- [ ] `node --test tests/png.test.mjs`
-- [ ] `node scripts/roof-overlay.mjs --area chinatown` / `--area inner-harbor`
+- [x] `node --test tests/png.test.mjs`
+- [x] `node scripts/roof-overlay.mjs --area chinatown` / `--area inner-harbor`
 
 **의존:** Task 4
 

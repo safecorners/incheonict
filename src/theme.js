@@ -81,6 +81,16 @@ export const THEME_A = {
     sunIntensity: 1.6,
     sunPosition: [-3000, 6000, 2000],
   },
+  diagnostics: {
+    roofJudgement: {
+      extracted: '#ffe100',
+      suspectedMasking: '#ff2bd6',
+      insufficientSamples: '#00d5ff',
+      unjudged: '#ff7a00',
+    },
+    outsideImage: '#202326',
+    swatchBackground: WHITE,
+  },
 };
 
 export const THEME = THEME_A;

@@ -2539,3 +2539,52 @@ $ node scripts/process.mjs --region incheon roofcolors
   - Task 5 확인 그림은 `excluded.suspectedMasking`(330동)과 `colors`로 판정 색을 칠하면 된다. 다시 잴 필요가 없다. 뭉갠 구역이 내항 말고도 원창동·만석동·항동7가 부두에 있으니 그림 범위를 차이나타운 하나로 좁히지 말고 한 장은 37611015 남쪽(항동7가)이나 원창동을 넣는 것이 좋다.
   - Task 6은 `colors`의 id로 건물을 찾는다. 색이 없는 건물(이미지 밖 179, 보안 처리 의심 330, 실험 구역 밖 전부)은 «색 없음»이다.
   - Task 7 팔레트 출발값은 `meta.paletteSeed`(밝기 오름차순 8색)다.
+
+### Task 5: 정합·판정 확인 그림 (2026-12-14)
+
+- **무엇**: 정사영상 일부 위에 건물 외곽선을 판정별 색으로 겹친 확인 그림 두 장과, Checkpoint 1용 색 견본 한 장을 만들었다.
+  - `scripts/lib/png.mjs`(새): `encodePng({ width, height, data })` → `Buffer`, `writePng(path, image)` → 쓴 바이트 수, `PNG_SIGNATURE`. 8비트 RGB(색 형식 2), 줄마다 필터 0, IDAT 하나(`node:zlib` `deflateSync`), CRC는 `node:zlib` `crc32`다. 크기가 양의 정수가 아니거나 픽셀 바이트가 `width × height × 3`이 아니면 멈춘다.
+  - `scripts/roof-overlay.mjs`(새, CLI): `--area <이름>`, `--scale <m/픽셀>`(기본 0.5, 0.25 m의 정수배만), `--swatches`. 순수 함수 `parseOverlayArgs`, `overlayArea`, `judgementIndex`, `outputSize`, `toOutputPixel`, `composeOrtho`, `drawRing`, `drawBuildings`, `buildingsInBox`, `countJudgements`, `swatchRows`, `swatchImage`, `hexToRgb`와 상수 `DEFAULT_SCALE_M = 0.5`, `OUTLINE_THICKNESS_PX = 2`, `JUDGEMENT_ORDER`, `JUDGEMENT_LABELS`, `SWATCH_BLOCK_PX = 64`, `SWATCH_GAP_PX = 8`을 내보낸다.
+  - `src/theme.js`: `THEME.diagnostics`를 더했다. `roofJudgement.extracted`(색 뽑음, 노랑 #ffe100), `suspectedMasking`(보안 처리 의심, 자홍 #ff2bd6), `insufficientSamples`(표본 부족, 하늘 #00d5ff), `unjudged`(판정 없음, 주황 #ff7a00), `outsideImage`(이미지 밖 픽셀, #202326), `swatchBackground`(견본 바탕, 흰색). 사진의 회녹색·회색·파랑 지붕 위에서 눈에 띄는 색으로 골랐다.
+  - `regions/incheon.json`: `experiments.roofColor.overlay = { areas: { chinatown, inner-harbor }, swatchBuildings: [10동] }`. 상자는 EPSG:5186 `{ minE, maxE, minN, maxN }`다. `tests/roof-colors.test.mjs`의 지역 설정 테스트는 `overlay`를 뺀 나머지를 비교하도록 고쳤다.
+- **그리는 법**
+  - **사진 잇기**: 출력 픽셀마다 중심점을 보고, 그 점을 이미지 안에 둔 도엽 중 도엽 경계 상자(`sheetEpsg5186Bounds`)에 중심이 든 도엽을 쓴다(없으면 설정 순서의 첫 도엽). Task 4가 건물을 도엽에 나눈 규칙과 같다. 두 상자 모두 두 도엽에 걸치므로(경계 N ≈ 541,800) 실제로 두 장을 잇는다. 도엽마다 상자와 겹치는 창 하나만 `readWindow`로 읽는다.
+  - **줄이기**: 축척이 0.25 m의 n배이면 원본 n × n 픽셀을 평균한다(0.5 m이면 2 × 2). 출력 픽셀 왼쪽 위 모서리가 떨어지는 원본 픽셀에서 시작한다. 두 도엽 원점은 0.25 m 격자로 0.03 m 어긋나지만 그림에서는 보이지 않는다.
+  - **외곽선**: 바깥 고리와 구멍 고리를 Bresenham 선으로 그리고, 점마다 두께 2 px(0.5 m/px에서 1 m) 정사각형을 찍는다. 그리는 순서는 판정 없음 → 색 뽑음 → 표본 부족 → 보안 처리 의심이라, 겹치면 빠진 건물이 위에 보인다.
+  - **판정**: `roof-colors.json`의 `colors`는 색 뽑음, `excluded.suspectedMasking`·`insufficientSamples`는 사유 그대로다. 두 목록 어디에도 없는 건물(이미지 밖 179동, 대상 아님)은 «판정 없음»으로 그린다. 다시 재지 않는다.
+  - **건수**: 경계 상자 중심이 상자 안(반열린)인 건물을 센다. 그리는 것은 상자와 겹치는 건물 전부다.
+  - **견본**: 윗줄은 `meta.paletteSeed` 8색(밝기 오름차순), 아랫줄은 `swatchBuildings` 10동의 `colors[].rgb`를 Task 4 견본 표 순서로 64 px 칸에 칠한다. 10동 색은 표의 hex와 모두 같다(일회성 확인).
+- **구역 상자**
+  - **chinatown**: E 166,050~166,600, N 541,650~542,100 (550 × 450 m). 브리핑의 E 166,150~166,550 / N 541,700~542,100으로는 인천역(대략 E 166,120, N 541,965)이 잘려서 서쪽으로 100 m, 동쪽으로 50 m, 남쪽으로 50 m 넓혔다. 왼쪽에 인천역과 철길, 가운데에 차이나타운 거리, 오른쪽에 자유공원 숲이 든다.
+  - **inner-harbor**: E 165,800~166,300, N 541,350~541,900 (500 × 550 m). `excluded.suspectedMasking` 330동의 EPSG:5186 중심을 200 m 칸으로 모아 보니 내항 쪽 무리는 E 165,926~166,134, N 541,357~541,876에 있었다. 이 무리 전부와 동쪽 해안도로 건너 육지 건물(인천역 남서쪽, E 166,030 이상)을 한 장에 넣었다. 상자 남쪽(E 165,800~166,500, N 540,950~541,350)에 남은 보안 처리 의심 10동과 항동7가 부두(E 164,900~165,600, N 539,700~540,500)는 1.5 km 넘게 떨어져 한 장에 넣으면 3~4 MB를 넘어 넣지 않았다.
+- **실행**:
+
+```
+$ node scripts/roof-overlay.mjs --area chinatown
+✔ docs/perf/screens/v4/overlay-chinatown.png: 1100 × 900 px, 0.5 m/px, 2.36 MiB (2,477,942 B)
+  상자 E 166050~166600, N 541650~542100
+  중심이 상자 안인 건물 768동: 판정 없음(이미지 밖·대상 아님) 0, 색 뽑음 766, 표본 부족 0, 보안 처리 의심 2
+$ node scripts/roof-overlay.mjs --area inner-harbor
+✔ docs/perf/screens/v4/overlay-inner-harbor.png: 1000 × 1100 px, 0.5 m/px, 1.48 MiB (1,550,688 B)
+  상자 E 165800~166300, N 541350~541900
+  중심이 상자 안인 건물 232동: 판정 없음(이미지 밖·대상 아님) 0, 색 뽑음 206, 표본 부족 0, 보안 처리 의심 26
+$ node scripts/roof-overlay.mjs --swatches
+✔ docs/perf/screens/v4/swatches.png: 728 × 152 px, 2.8 KiB (2,849 B) (윗줄 팔레트 출발값 8색, 아랫줄 견본 건물 10동)
+```
+
+  - 한 장에 약 0.9초(`buildings.json` 읽기 포함). 필터 0만 쓰므로 사진이 많은 차이나타운이 더 크다. 0.25 m로 그리면 픽셀이 네 배라 차이나타운이 9 MB 안팎이 될 것으로 보고(재지 않음) 기본값을 0.5 m로 정했다.
+- **눈으로 본 것** (내 확인이다. 사람 확인은 Checkpoint 1에서 한다)
+  - **정합**: 두 그림 모두 외곽선이 지붕 위에 앉는다. 0.25 m로 다시 잘라 본 그림(scratchpad)에서도 저층 건물은 1 m 안쪽에서 맞는다. 고층 건물은 지붕이 외곽선보다 한쪽(대체로 북동쪽)으로 몇 m 밀려 있다(기울어짐, `tasks/plan.md` 위험 표의 경우). 도엽 이음(N ≈ 541,800)에서 길과 지붕이 끊기지 않는다.
+  - **차이나타운**: 거의 모두 노랑(색 뽑음)이다. 자홍 2동은 Task 4 표의 송월동3가 15-2(0000166395804417295400000000, 9.8 m²)와 15-22(0000166405684417124600000000, 72.1 m²)다. 0.25 m로 보면 하나는 큰 지붕 위에 겹친 작은 안쪽 외곽선, 하나는 어두운 고른 지붕 위 외곽선이라 경계가 사진에 없다. 자유공원 숲 속 작은 정자·탑 외곽선 몇 개도 노랑으로 뽑혔다. 나무에 가린 것은 숲 색이 들어갔을 수 있다.
+  - **내항**: 뭉갠 수면과 부두 위 외곽선 26동이 모두 자홍이고, 해안도로 동쪽 육지 건물 206동은 모두 노랑이다. 경계가 해안선과 거의 같다. 해안 둑 풀밭 위 작은 노랑 하나(E 166,102, N 541,530)는 뭉개지지 않은 둑 위에 있고, 바로 옆 자홍 원형 하나는 뭉갠 수면 가장자리에 있다. 이 상자 안에서 육지인데 자홍인 건물, 뭉갠 곳인데 노랑인 건물은 찾지 못했다.
+  - **판정 없음**: 두 상자 모두 0동이다.
+  - **Task 4에서 남긴 의문**: 문턱값 아래 육지 건물 8동 중 이 상자 안은 송월동3가 2동뿐이다. 새어 나갔을 수 있는 원창동 442·396-2 4동은 원창동(N 약 544,000)이라 두 그림 밖이다. 필요하면 `overlay.areas`에 상자를 더해 같은 명령으로 그린다.
+  - 0.25 m 이음 확인 그림에서 큰 회색 지붕 두 동(E 약 166,230, N 약 541,790)은 외곽선이 없다. 건물 데이터에 없는 건물이라 색을 받지 않는다.
+- **Task 6에 넘길 것**: `tasks/plan.md`는 `experiments.roofColor`를 변형의 `data-window`에 넣는다고 한다. 이번에 더한 `overlay`(상자와 견본 id)는 확인 그림 전용이라, Task 6은 필요한 필드만 골라 넣어야 한다.
+- **테스트**
+  - `tests/png.test.mjs`(새, 9개): 테스트 안에서 PNG를 직접 푼다. 조각을 나누고, 표 기반 CRC32를 따로 구현해 모든 조각의 CRC를 대조하고, IDAT를 `inflateSync`로 풀어 줄마다 필터 바이트 0을 떼고 픽셀을 비교한다. 서명 8바이트, IHDR → IDAT → IEND 순서와 파일 끝, IHDR 값(8비트, 색 형식 2, 압축·필터·비월 0), 크기 1 × 1 ~ 301 × 7 다섯 가지의 픽셀 일치, 크기 거부 6가지, 픽셀 길이 거부, `writePng` 파일 바이트.
+  - `tests/roof-overlay.test.mjs`(새, 29개): 인자(기본 축척, `=` 형식, 0.25 m 정수배 아닌 축척 5가지, 빈 값·모르는 인자), 지역 설정(두 상자가 이미지 안, 견본 10동), `overlayArea`, `judgementIndex`와 그리는 순서, 출력 크기와 픽셀 좌표, `composeOrtho`(겹친 여백에서 도엽 경계 상자로 도엽 고르기, 이미지 밖 색, 경계 상자 밖이지만 이미지 안, 2 × 2 평균(가로·세로), 도엽마다 창 하나), `drawRing`(둘레 픽셀 수, 열린 고리 닫기, 대각선 끝점과 빈틈, 두께 2·3, 그림 밖 자르기), 상자 고르기·세기(반열린), 그리는 순서, 견본 줄과 배치, `hexToRgb`.
+  - `tests/theme.test.mjs`(+3개): 판정 색 네 이름이 서로 다른 `#rrggbb`, 바탕 색 두 개, `scripts/roof-overlay.mjs`·`scripts/lib/png.mjs`에 색 리터럴이 없다(`src/` 밖이라 기존 검사가 보지 않는 파일).
+  - 테스트가 잡는지: 도엽 고르기를 «첫 도엽»으로, 두께 오프셋을 0으로, 세기를 닫힌 구간으로, 고리 닫기를 빼기를 하나씩 넣으면 각각 1개가 실패했다. 평균을 한 줄만 하는 변형은 처음에 잡지 못해서, 평균 테스트 무늬를 행마다 다르게 바꿔 잡게 했다.
+- **RED → GREEN**: `tests/png.test.mjs`를 먼저 써서 모듈이 없어 실패(`ERR_MODULE_NOT_FOUND`)하는 것을 봤고, 구현 뒤 처음 실행에서 9개 모두 통과했다. 테마 테스트 3개는 `THEME.diagnostics`가 없어 실패하는 것을 본 뒤 값을 더했다. `tests/roof-overlay.test.mjs`도 모듈이 없어 실패하는 것을 본 뒤 구현했고, 지역 설정에 `overlay`를 더하자 `tests/roof-colors.test.mjs`의 설정 비교 1개가 실패해 고쳤다. 그 뒤 원본 블록 평균을 함수 하나로 모으고 픽셀마다 도엽 목록을 거르던 것을 루프 밖으로 뺐다(그림 바이트는 그대로).
+- **확인**: `tests/png.test.mjs` 9개, `tests/roof-overlay.test.mjs` 29개, `tests/theme.test.mjs` 15개 통과. 전체 1044개 통과(실패 0, 건너뜀 0). 바꾸기 전에는 1003개였다. 새 파일 네 개(`scripts/lib/png.mjs`, `scripts/roof-overlay.mjs`, `tests/png.test.mjs`, `tests/roof-overlay.test.mjs`)와 고친 `src/theme.js`, `tests/theme.test.mjs`, `tests/roof-colors.test.mjs`는 `findComments`로 따로 봤고 주석은 0개였다.

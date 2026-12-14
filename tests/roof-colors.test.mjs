@@ -41,7 +41,9 @@ describe('상수', () => {
 
   test('인천 지역 설정의 실험 도엽은 차이나타운 두 장이고, 원본 폴더와 촬영연도를 함께 둔다', async () => {
     const { experiments } = await loadRegion('incheon');
-    assert.deepEqual(experiments.roofColor, { sheets: ['37611005', '37611015'], orthoDir: 'maps/raw/manual/ngii-ortho', captureYear: 2025 });
+    const { overlay, ...source } = experiments.roofColor;
+    assert.ok(overlay);
+    assert.deepEqual(source, { sheets: ['37611005', '37611015'], orthoDir: 'maps/raw/manual/ngii-ortho', captureYear: 2025 });
   });
 
   test('정사영상 TIFF 이름은 «(B060)정사영상_연도_도엽.tif»다', () => {
