@@ -329,9 +329,9 @@ Chrome 창을 띄우므로 **돌리기 전에 승인을 받는다.**
 추가 인터뷰로 생겼다(`docs/intent/coloring.md` «추가 인터뷰», `SPEC-coloring.md` «5. 추가»). Task 10의 사람 선택은 이 단계의 비교까지 본 뒤에 받는다.
 
 ### Task 11: 바닥 색 정제 단계 `groundcolors`
-- [ ] 분류 함수(초록 지수 + 색상 범위, 흙, 포장)와 건물 자리 빼기, 다수결 필터가 단위 테스트를 통과한다
-- [ ] 실제 실행으로 분류 격자 파일과 manifest 기록이 생긴다. 분류 비율이 process-log에 있다
-- [ ] 차이나타운 확인 그림(분류 색)이 `docs/perf/screens/v4/`에 있다
+- [x] 분류 함수(초록 지수 + 색상 범위, 흙, 포장)와 건물 자리 빼기, 다수결 필터가 단위 테스트를 통과한다
+- [x] 실제 실행으로 분류 격자 파일과 manifest 기록이 생긴다. 분류 비율이 process-log에 있다
+- [x] 차이나타운 확인 그림(분류 색)이 `docs/perf/screens/v4/`에 있다
 - 파일: `scripts/process/ground-colors.mjs`, `scripts/process.mjs`, `tests/ground-colors.test.mjs`, `maps/processed/incheon/ground-colors.*`, `maps/manifest.json`
 
 ### Task 12: 변형에 바닥 색 층

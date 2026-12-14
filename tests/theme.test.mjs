@@ -163,13 +163,21 @@ describe('원형 버튼 아이콘 대비 (WCAG 비글자 3:1)', () => {
 });
 
 describe('지붕 색 확인 그림 (diagnostics)', () => {
-  const SCRIPT_FILES = ['scripts/roof-overlay.mjs', 'scripts/lib/png.mjs'].map((f) => fileURLToPath(new URL(`../${f}`, import.meta.url)));
+  const SCRIPT_FILES = ['scripts/roof-overlay.mjs', 'scripts/ground-overlay.mjs', 'scripts/process/ground-colors.mjs', 'scripts/lib/png.mjs'].map((f) => fileURLToPath(new URL(`../${f}`, import.meta.url)));
 
   test('판정 색은 색 뽑음, 보안 처리 의심, 표본 부족, 판정 없음 네 이름이고 서로 다른 #rrggbb다', () => {
     const judgement = THEME.diagnostics.roofJudgement;
     assert.deepEqual(Object.keys(judgement).sort(), ['extracted', 'insufficientSamples', 'suspectedMasking', 'unjudged']);
     for (const [name, value] of Object.entries(judgement)) assert.match(value, /^#[0-9a-f]{6}$/, name);
     assert.equal(new Set(Object.values(judgement)).size, 4);
+  });
+
+  test('바닥 분류 색은 포장, 녹지, 숲, 흙 순서의 서로 다른 #rrggbb이고 외곽선 색도 #rrggbb다', () => {
+    const ground = THEME.diagnostics.groundClass;
+    assert.deepEqual(Object.keys(ground), ['paved', 'green', 'tree', 'bare']);
+    for (const [name, value] of Object.entries(ground)) assert.match(value, /^#[0-9a-f]{6}$/, name);
+    assert.equal(new Set(Object.values(ground)).size, 4);
+    assert.match(THEME.diagnostics.groundOutline, /^#[0-9a-f]{6}$/);
   });
 
   test('그림 바탕 색(이미지 밖, 견본 바탕)도 #rrggbb다', () => {

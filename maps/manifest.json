@@ -1090,7 +1090,63 @@
           "processedAt": "2026-12-14T21:45:55+09:00"
         }
       }
+    },
+    {
+      "id": "groundColors",
+      "source": "국토교통부 국토지리정보원_정사영상 (공공데이터포털 15059919, 이용허락범위 제한 없음)",
+      "method": "manual-download (지붕 색과 같은 정사영상에서 칸 평균색으로 분류)",
+      "crs": "EPSG:5186 (좌표 태그 없음, 도엽 번호로 원점 계산)",
+      "rawFiles": [
+        "maps/raw/manual/ngii-ortho/(B060)정사영상_2025_37611005.tif",
+        "maps/raw/manual/ngii-ortho/(B060)정사영상_2025_37611015.tif"
+      ],
+      "files": [
+        {
+          "file": "maps/raw/manual/ngii-ortho/(B060)정사영상_2025_37611005.tif",
+          "bytes": 321420082
+        },
+        {
+          "file": "maps/raw/manual/ngii-ortho/(B060)정사영상_2025_37611015.tif",
+          "bytes": 321420082
+        }
+      ],
+      "regions": {
+        "incheon": {
+          "sheets": [
+            "37611005",
+            "37611015"
+          ],
+          "captureYear": 2025,
+          "cell_m": 2,
+          "origin": {
+            "e": 164606,
+            "n": 544580
+          },
+          "size": {
+            "width": 1118,
+            "height": 2780
+          },
+          "counts": {
+            "cells": 3108040,
+            "noData": 18048,
+            "classes": {
+              "paved": 2623688,
+              "green": 307192,
+              "tree": 133189,
+              "bare": 25923
+            }
+          },
+          "shares": {
+            "paved": 0.8491,
+            "green": 0.0994,
+            "tree": 0.0431,
+            "bare": 0.0084
+          },
+          "output": "maps/processed/incheon/ground-colors.json",
+          "processedAt": "2026-12-14T23:18:38+09:00"
+        }
+      }
     }
   ],
-  "updatedAt": "2026-12-14T21:45:55+09:00"
+  "updatedAt": "2026-12-14T23:18:38+09:00"
 }

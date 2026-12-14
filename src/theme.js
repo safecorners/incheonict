@@ -95,6 +95,13 @@ export const THEME_A = {
     },
     outsideImage: '#202326',
     swatchBackground: WHITE,
+    groundClass: {
+      paved: '#b8b4ac',
+      green: '#8fd65c',
+      tree: '#1f7a3a',
+      bare: '#e0a95c',
+    },
+    groundOutline: '#ff2bd6',
   },
 };
 

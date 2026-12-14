@@ -208,7 +208,7 @@ function serializeDocument(doc) {
   return `{"meta":${JSON.stringify(doc.meta)},\n"excluded":${JSON.stringify(doc.excluded)},\n"colors":[\n${colorLines}\n]}\n`;
 }
 
-function roofColorConfig(region) {
+export function roofColorConfig(region) {
   const config = region.experiments?.roofColor;
   if (!config?.sheets?.length || !config.orthoDir || !config.captureYear) {
     throw new Error(`regions/${region.id}.json에 experiments.roofColor(sheets, orthoDir, captureYear)가 없습니다`);
@@ -216,7 +216,7 @@ function roofColorConfig(region) {
   return config;
 }
 
-function findOrthoFiles(root, { sheets, orthoDir, captureYear }) {
+export function findOrthoFiles(root, { sheets, orthoDir, captureYear }) {
   const dir = join(root, orthoDir);
   const files = sheets.map((sheet) => ({ sheet, name: orthoTiffName(sheet, captureYear), path: join(dir, orthoTiffName(sheet, captureYear)) }));
   const missing = files.filter((f) => !existsSync(f.path));
@@ -225,7 +225,7 @@ function findOrthoFiles(root, { sheets, orthoDir, captureYear }) {
   return files;
 }
 
-function openSheets(files) {
+export function openSheets(files) {
   const opened = [];
   try {
     for (const file of files) {
@@ -276,7 +276,7 @@ function summaryLines(doc, summary, elapsed_s, bytes) {
   ];
 }
 
-async function rawFileRecords(root, files) {
+export async function rawFileRecords(root, files) {
   return Promise.all(files.map(async (f) => ({ file: f.path.slice(root.length + 1), bytes: (await stat(f.path)).size })));
 }
 
