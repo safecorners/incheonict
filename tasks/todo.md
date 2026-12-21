@@ -67,11 +67,11 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `createSunShadow.update()`가 `sunPosition`을 인자로 받고, 해 방향이 바뀌면 다시 맞춘다. `fitSunShadow`의 `normalBias_m`은 고도가 낮을수록 커진다: `1 텍셀 / max(0.45, sin(고도))`.
 
 **수용 기준:**
-- [ ] 시점이 같고 해 방향만 달라도 다시 맞춘다. 같은 방향이면 다시 맞추지 않는다.
-- [ ] 고도 90°에서 1 텍셀, 33°에서 약 1.83 텍셀, 27° 아래에서 2.22 텍셀로 멈춘다.
+- [x] 시점이 같고 해 방향만 달라도 다시 맞춘다. 같은 방향이면 다시 맞추지 않는다.
+- [x] 고도 90°에서 1 텍셀, 33°에서 약 1.83 텍셀, 27° 아래에서 2.22 텍셀로 멈춘다.
 
 **검증:**
-- [ ] `node --test tests/shadow.test.mjs tests/sun-shadow.test.mjs`
+- [x] `node --test tests/shadow.test.mjs tests/sun-shadow.test.mjs`
 
 **의존:** Task 1
 

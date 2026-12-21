@@ -3,7 +3,6 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fitSunShadow, SHADOW_MAP_SIZE } from '../src/techniques/shadow.js';
-import { THEME } from '../src/theme.js';
 
 const { createSunShadow } = await import('../src/render/sun-shadow.js');
 const { DirectionalLight } = await import('three');
@@ -16,7 +15,8 @@ function setup() {
   const shadow = createSunShadow({ renderer, sun, casters, ground: { center: [100, -200], width_m: 30000, depth_m: 20000 } });
   return { renderer, sun, casterCalls, shadow };
 }
-const view = (over = {}) => ({ target: [500, 0, -800], viewDistance_m: 6000, fov_deg: 35, aspect: 1.6, ...over });
+const SUN = [0.56, 0.54, 0.63];
+const view = (over = {}) => ({ target: [500, 0, -800], viewDistance_m: 6000, fov_deg: 35, aspect: 1.6, sunPosition: SUN, ...over });
 
 describe('createSunShadow (해 그림자 켜고 끄기)', () => {
   test('처음에는 꺼져 있다: 해가 그림자를 드리우지 않고 그림자 받는 판도 숨는다', () => {
@@ -45,7 +45,7 @@ describe('createSunShadow (해 그림자 켜고 끄기)', () => {
     assert.equal(shadow.update(view()), true);
     assert.equal(shadow.update(view({ viewDistance_m: 6100 })), false);
     assert.equal(camera.projectionUpdates, 1);
-    const fit = fitSunShadow({ ...view(), sunPosition: THEME.lights.sunPosition });
+    const fit = fitSunShadow(view());
     assert.deepEqual([camera.left, camera.right, camera.top, camera.bottom, camera.near, camera.far], [-fit.halfSize_m, fit.halfSize_m, fit.halfSize_m, -fit.halfSize_m, fit.near, fit.far]);
     assert.equal(sun.shadow.normalBias, fit.normalBias_m);
   });
@@ -60,13 +60,21 @@ describe('createSunShadow (해 그림자 켜고 끄기)', () => {
     assert.equal(sun.shadow.camera.projectionUpdates, 2);
   });
 
-  test('해를 옮겨 맞춰도 빛 방향은 테마의 해 방향 그대로다', () => {
+  test('시점이 그대로여도 해 방향이 바뀌면 다시 맞춘다', () => {
+    const { sun, shadow } = setup();
+    shadow.setEnabled(true);
+    shadow.update(view());
+    assert.equal(shadow.update(view({ sunPosition: [-0.5, 0.6, 0.62] })), true);
+    assert.ok(sun.position.x < sun.target.position.x, '서쪽 해로 옮겨 간다');
+    assert.equal(shadow.update(view({ sunPosition: [-0.5, 0.6, 0.62] })), false);
+  });
+
+  test('해를 옮겨 맞춰도 빛 방향은 받은 해 방향 그대로다', () => {
     const { sun, shadow } = setup();
     shadow.setEnabled(true);
     shadow.update(view({ target: [9000, 0, 4000] }));
     const d = [sun.position.x - sun.target.position.x, sun.position.y - sun.target.position.y, sun.position.z - sun.target.position.z];
-    const sunDir = THEME.lights.sunPosition;
-    d.forEach((v, i) => assert.ok(Math.abs(v / Math.hypot(...d) - sunDir[i] / Math.hypot(...sunDir)) < 1e-9));
+    d.forEach((v, i) => assert.ok(Math.abs(v / Math.hypot(...d) - SUN[i] / Math.hypot(...SUN)) < 1e-9));
     assert.ok(sun.target.matrixWorldUpdates > 0);
   });
 });

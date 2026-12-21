@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { toLocal, setOrigin } from './geo/project.js';
+import { DEFAULT_SUN_TIME, solarPosition, sunDirection } from './geo/sun.js';
 import { createBaseLayers } from './layers/base.js';
 import { wireSegments } from './layers/base-data.js';
 import { cameraOffset, fitDistance, VIEW_FLAG, ISO_TURN_MS, isoTurnForKey } from './camera-fit.js';
@@ -150,7 +151,8 @@ runtimeTechniques.dpr = applyPixelRatio;
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(THEME.scene.lights.sky, THEME.scene.lights.ground, THEME.lights.hemisphereIntensity));
 const sun = new THREE.DirectionalLight(THEME.scene.lights.sun, THEME.lights.sunIntensity);
-sun.position.set(...THEME.lights.sunPosition);
+const sunPosition = sunDirection(solarPosition(DEFAULT_SUN_TIME));
+sun.position.set(...sunPosition);
 scene.add(sun);
 
 const boundary = await readData('data-boundary');
@@ -323,7 +325,7 @@ function createFinish() {
     update() {
       const viewDistance_m = views.distance_m();
       const focus = views.controls.target;
-      sunShadow.update({ target: [focus.x, 0, focus.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect });
+      sunShadow.update({ target: [focus.x, 0, focus.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect, sunPosition });
       ao.update(viewDistance_m);
     },
   };

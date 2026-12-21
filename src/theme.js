@@ -79,7 +79,6 @@ export const THEME_A = {
   lights: {
     hemisphereIntensity: 1.2,
     sunIntensity: 1.6,
-    sunPosition: [-3000, 6000, 2000],
   },
 };
 

@@ -6,7 +6,8 @@ import { THEME } from '../theme.js';
 const SHADOW_RECEIVER_ORDER = -42;
 const ignoreRaycast = () => {};
 
-const sameFit = (a, b) => b !== null && a.halfSize_m === b.halfSize_m && a.target[0] === b.target[0] && a.target[2] === b.target[2];
+const sameVector = (a, b) => a.every((v, i) => v === b[i]);
+const sameFit = (a, b) => b !== null && a.halfSize_m === b.halfSize_m && sameVector(a.target, b.target) && sameVector(a.sunDirection, b.sunDirection);
 
 function createShadowReceiver({ center: [x, z], width_m, depth_m }) {
   const receiver = new THREE.Mesh(
@@ -55,7 +56,7 @@ export function createSunShadow({ renderer, sun, casters, ground }) {
     },
     update(view) {
       if (!enabled) return false;
-      const fit = fitSunShadow({ ...view, sunPosition: THEME.lights.sunPosition });
+      const fit = fitSunShadow(view);
       if (sameFit(fit, fitted)) return false;
       fitted = fit;
       aimSun(fit);

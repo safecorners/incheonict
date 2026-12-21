@@ -50,4 +50,30 @@ describe('fitSunShadow (그림자 카메라를 보이는 땅에 맞춤)', () => 
     const far = fitSunShadow(view({ viewDistance_m: 8000 }));
     assert.ok(Math.abs(near.normalBias_m / ((2 * near.halfSize_m) / SHADOW_MAP_SIZE) - far.normalBias_m / ((2 * far.halfSize_m) / SHADOW_MAP_SIZE)) < 1e-9);
   });
+
+  describe('낮은 해의 노멀 바이어스 (1 / max(0.45, sin(고도)))', () => {
+    const texels = (elevation_deg) => {
+      const h = (elevation_deg * Math.PI) / 180;
+      const fit = fitSunShadow(view({ sunPosition: [Math.cos(h), Math.sin(h), 0] }));
+      return fit.normalBias_m / ((2 * fit.halfSize_m) / SHADOW_MAP_SIZE);
+    };
+    const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
+
+    test('머리 위의 해는 한 칸이고, 해가 낮을수록 커진다', () => {
+      near(texels(90), 1);
+      near(texels(33), 1 / Math.sin((33 * Math.PI) / 180));
+      assert.ok(texels(33) > texels(45) && texels(45) > texels(60));
+    });
+
+    test('sin(고도)가 0.45보다 작아지면 더 커지지 않는다 (그림자가 건물에서 떨어져 보이지 않게)', () => {
+      near(texels(20), 1 / 0.45);
+      near(texels(5), 1 / 0.45);
+    });
+  });
+
+  test('맞춤에 해 방향(단위 벡터)이 들어 있고, 해까지의 거리는 맞춤을 바꾸지 않는다', () => {
+    const fit = fitSunShadow(view());
+    assert.ok(Math.abs(Math.hypot(...fit.sunDirection) - 1) < 1e-12);
+    assert.deepEqual(fitSunShadow(view({ sunPosition: SUN.map((v) => v * 2) })), fit);
+  });
 });
