@@ -120,6 +120,14 @@ describe('createRedThread (붉은 실)', () => {
     assert.ok(Math.abs(x / z - 0.75) < 1e-9);
   });
 
+  test('두 끝이 한 점에 겹쳐도 방향과 크기가 유한하다', () => {
+    const thread = tied();
+    thread.show({ from: [300, 0, 400], to: [[300, 400]] });
+    const [line] = shown(thread).filter((o) => o.name === 'red-thread');
+    const { x, y, z } = line.quaternion.turnedTo;
+    assert.deepEqual([x, y, z, line.scale.y], [0, 0, 0, 0]);
+  });
+
   test('매듭은 건물 하나와 대상 수만큼 있고, 대상이 줄면 남는 실과 매듭을 숨긴다', () => {
     const thread = tied();
     assert.equal(shown(thread).filter((o) => o.name === 'red-knot').length, 3);

@@ -58,7 +58,7 @@ function placeLine(line, from, to, radius_m) {
   const span = to.map((v, i) => v - from[i]);
   const length_m = Math.hypot(...span);
   line.position.set(...from.map((v, i) => v + span[i] / 2));
-  line.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...span.map((v) => v / length_m)));
+  line.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...span.map((v) => v / (length_m || 1))));
   line.scale.set(radius_m, length_m, radius_m);
 }
 
