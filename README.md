@@ -29,7 +29,9 @@ V3(2026-12-14)에서 지도가 화면의 주인공이 되도록 패널을 접었
 - **원형 버튼** (왼쪽부터 레이어, 기법, 전체 화면): 레이어·기법 버튼은 버튼 줄 아래에 패널을 연다. 한 번에 하나만 열리고, 다시 누르거나 ✕나 `Esc`로 닫는다. 닫으면 포커스가 버튼으로 돌아온다. 아이콘은 인라인 SVG로 직접 그렸다. 레이어 목록은 도로 → 건물 → 소화전·급수탑 → 소방서·안전센터 → 어린이보호구역 순이다([`src/layers/order.js`](src/layers/order.js)의 `LAYER_ORDER`).
 - **전체 화면**: 브라우저 전체 화면에 들어가며 제목, 패널, 정보 카드를 숨겨 지도만 남긴다. 버튼 줄은 흐리게, 출처 줄은 그대로 남는다. 전체 화면을 지원하지 않거나 거부하는 브라우저(iPhone Safari)에서는 글자만 숨긴다([`src/ui/fullscreen.js`](src/ui/fullscreen.js)).
 - **정보 카드**는 제목 아래에, **출처**는 누르면 위로 펼쳐진다. 폭 600 px 미만에서는 패널과 카드가 화면 폭에 맞춰 열리고, 패널을 열면 카드가 숨는다.
-- **소화전 크기**: 소화전 점 9,414개가 첫 화면을 파랗게 덮어서, 소화전만 화면 반지름을 카메라 거리 1,500 m 이하 2.5 px에서 첫 화면 거리 1 px까지 로그 거리로 줄인다([`src/layers/facility-data.js`](src/layers/facility-data.js)의 `hydrantMarkerPx`). 소방서와 어린이보호구역 크기는 그대로다. 전후 비교: [`cp3-hydrant-fit-before.png`](docs/perf/screens/v3/cp3-hydrant-fit-before.png) → [`cp3-hydrant-fit.png`](docs/perf/screens/v3/cp3-hydrant-fit.png).
+- **주제** (레이어 패널 맨 위): 모형(기본) / 소방 / 어린이. 쉬는 화면의 유채색은 소방서 빨간 핀뿐이다. 소화전은 1.2 km 안에서만 흰 핀으로 보이고, «소방»에서는 거리와 무관하게 머리가 파랗다. 어린이보호구역은 작은 표지만 두고, 표지를 고르거나 «어린이»로 바꾸면 300 m 원을 그린다. 원천에 구역 경계가 없어 카드에 «위치 기준 300 m 예시 원 · 실제 지정 경계 자료 없음»을 늘 적는다([`src/layers/layer-mode.js`](src/layers/layer-mode.js)).
+- **라벨**: 움직이는 동안 사라지고 멈추면 돌아온다. 모형 주제에서는 큰 길 이름 10개까지만 놓고, 700 m 안으로 다가가거나 다른 주제에서는 늘린다([`src/layers/label-data.js`](src/layers/label-data.js)의 `labelPlan`).
+- **소화전 크기**: 멀리서도 보이는 «소방» 주제에서는 화면 반지름을 카메라 거리 1,500 m 이하 2.5 px에서 인천 전체 거리 1 px까지 로그 거리로 줄인다([`src/layers/facility-data.js`](src/layers/facility-data.js)의 `hydrantMarkerPx`).
 - `#perf`로 열면 두 패널을 펼친 채 잰다. 그래서 V2 측정 결과와 같은 조건이다. V3는 성능을 다시 재지 않았다.
 
 ## How

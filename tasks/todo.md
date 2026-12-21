@@ -178,12 +178,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 레이어 패널 맨 위에 라디오 세 개를 둔다. 바꾸면 각 레이어와 라벨에 보기를 알린다. 기존 체크박스는 그대로다.
 
 **수용 기준:**
-- [ ] 기본은 «모형»이다. 옵션을 주지 않은 패널의 HTML은 전과 같다.
-- [ ] 라디오를 바꾸면 `onChange`가 한 번 불리고, 체크박스 상태는 바뀌지 않는다.
-- [ ] 키보드로 고를 수 있다(`input type="radio"`, `fieldset`/`legend`).
+- [x] 기본은 «모형»이다. 옵션을 주지 않은 패널의 HTML은 전과 같다.
+- [x] 라디오를 바꾸면 `onChange`가 한 번 불리고, 체크박스 상태는 바뀌지 않는다.
+- [x] 키보드로 고를 수 있다(`input type="radio"`, `fieldset`/`legend`).
 
 **검증:**
-- [ ] `node --test tests/layer-panel.test.mjs`
+- [x] `node --test tests/layer-panel.test.mjs`
 
 **의존:** Task 6, Task 7, Task 8
 

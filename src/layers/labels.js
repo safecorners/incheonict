@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { DEFAULT_LAYER_MODE } from './layer-mode.js';
 import { LABEL_FADE_MS, labelPlan, declutter, estimateLabelWidth } from './label-data.js';
 
 const STYLE = {
@@ -45,7 +46,7 @@ export function createLabelLayer(root, candidates, { isShown }) {
   let lastKey = '';
   let shown = new Set();
   let placedRects = [];
-  let mode = 'model';
+  let mode = DEFAULT_LAYER_MODE;
   let movingSince_ms = null;
 
   function fadedOutWhileMoving(moving, now_ms) {

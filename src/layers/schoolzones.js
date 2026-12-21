@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { createMarkers } from './markers.js';
 import { pinParts } from './pins.js';
 import { schoolzoneCard, schoolzoneSignRadius } from './facility-data.js';
+import { CHILDREN } from './layer-mode.js';
 import { THEME } from '../theme.js';
 
 const COLORS = THEME.scene.facilities;
 const POOL_ORDER = -41;
 const POOL_SIDES = 96;
-const CHILDREN = 'children';
 
 const ignoreRaycast = () => {};
 

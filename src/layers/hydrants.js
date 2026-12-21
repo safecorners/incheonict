@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { createMarkers } from './markers.js';
 import { pinParts } from './pins.js';
 import { hydrantCard, QUIET_HYDRANT_DISTANCE_M } from './facility-data.js';
+import { FIRE, MODEL } from './layer-mode.js';
 import { THEME } from '../theme.js';
 
 const COLORS = THEME.scene.facilities;
-const FIRE = 'fire';
 
 export function createHydrantLayer({ hydrants }) {
   const group = new THREE.Group();
@@ -16,7 +16,7 @@ export function createHydrantLayer({ hydrants }) {
   const markers = createMarkers({ name: 'hydrant-pins', coords: hydrants.map((h) => h.coord), parts: pinParts('ball', paper) });
   const [head] = markers.meshes;
   group.add(markers.object3d);
-  let mode = null;
+  let mode = MODEL;
   let distance_m = 0;
 
   function applyVisibility() {

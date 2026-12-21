@@ -12,6 +12,7 @@ import { createStationLayer } from './layers/stations.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
 import { facilityMarkerRadii, markerRadius } from './layers/facility-data.js';
 import { sortLayers } from './layers/order.js';
+import { DEFAULT_LAYER_MODE, LAYER_MODES } from './layers/layer-mode.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
@@ -407,10 +408,18 @@ function select(hitInfo, pin) {
   showSelection(hitInfo);
 }
 
+let layerMode = DEFAULT_LAYER_MODE;
+function setLayerMode(mode) {
+  layerMode = mode;
+  for (const layer of layers) layer.setMode?.(mode);
+  labels.setMode(mode);
+}
+
 layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   onToggle: (layer, on) => {
     if (!on && selected?.layer === layer) select(null, true);
   },
+  mode: { options: LAYER_MODES, value: DEFAULT_LAYER_MODE, onChange: setLayerMode },
   view: views.modes.length > 1 ? { options: VIEW_FLAG.choices, value: views.mode, onChange: (mode) => views.setMode(mode), onTurn: turnView } : null,
 });
 menu.addCloseButton('layers');
@@ -567,6 +576,7 @@ window.__incheonMap = {
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   markerPx: markerScreenPx,
+  layerMode: { current: () => layerMode, set: setLayerMode },
   view: {
     modes: views.modes,
     mode: () => views.mode,

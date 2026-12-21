@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { installFakeDocument, FakeElement } from './fixtures/fake-dom.mjs';
 import { VIEW_FLAG } from '../src/camera-fit.js';
+import { DEFAULT_LAYER_MODE, LAYER_MODES } from '../src/layers/layer-mode.js';
 
 installFakeDocument();
 const { createLayerPanel } = await import('../src/ui/panel.js');
@@ -109,5 +110,47 @@ describe('레이어 패널의 «보기» 라디오와 회전 버튼', () => {
     const panel = createLayerPanel(root, [roads(), buildings()]);
     panel.showView('iso');
     assert.equal(root.outerHTML, BASE_PANEL);
+  });
+});
+
+const MODE_GROUP = '<fieldset class="layer-mode"><legend>주제</legend>'
+  + '<label><input type="radio" name="layer-mode" value="model" checked data-mode="model"><span class="name">모형</span></label>'
+  + '<label><input type="radio" name="layer-mode" value="fire" data-mode="fire"><span class="name">소방</span></label>'
+  + '<label><input type="radio" name="layer-mode" value="children" data-mode="children"><span class="name">어린이</span></label>'
+  + '</fieldset>';
+const modeOption = (overrides = {}) => ({ options: LAYER_MODES, value: DEFAULT_LAYER_MODE, onChange: () => {}, ...overrides });
+
+describe('레이어 패널의 «모형 / 소방 / 어린이» 보기', () => {
+  test('제목 바로 아래, 레이어 목록 위에 있고 기본은 모형이다', () => {
+    const root = panelWith([roads(), buildings()], { mode: modeOption() });
+    assert.equal(DEFAULT_LAYER_MODE, 'model');
+    assert.deepEqual(root.children.map((c) => c.tagName), ['H2', 'FIELDSET', 'UL']);
+    assert.equal(root.children[1].outerHTML, MODE_GROUP);
+  });
+
+  test('나머지 DOM은 그대로다 (레이어 체크박스가 모두 남는다)', () => {
+    const html = panelWith([roads(), buildings()], { mode: modeOption() }).outerHTML;
+    assert.equal(html.replace(MODE_GROUP, ''), BASE_PANEL);
+  });
+
+  test('바꾸면 onChange를 한 번 부르고, 체크박스 상태는 바뀌지 않는다', () => {
+    const calls = [];
+    const root = panelWith([roads(), buildings()], { mode: modeOption({ onChange: (mode) => calls.push(mode) }) });
+    const checks = () => byTag(root, 'input').filter((n) => n.type === 'checkbox').map((n) => n.checked);
+    const before = checks();
+    radioFor(root, 'fire').click();
+    radioFor(root, 'children').click();
+    radioFor(root, 'model').click();
+    assert.deepEqual(calls, ['fire', 'children', 'model']);
+    assert.deepEqual(checks(), before);
+  });
+
+  test('«보기» 라디오와 섞이지 않는다 (서로 다른 이름의 묶음)', () => {
+    const calls = [];
+    const root = panelWith([buildings()], { mode: modeOption({ onChange: (mode) => calls.push(mode) }), view: viewOption({ onChange: (view) => calls.push(view) }) });
+    radioFor(root, 'fire').click();
+    radioFor(root, 'iso').click();
+    assert.deepEqual(radios(root).filter((r) => r.checked).map((r) => r.value), ['fire', 'iso']);
+    assert.deepEqual(calls, ['fire', 'iso']);
   });
 });

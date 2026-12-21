@@ -1,5 +1,6 @@
 const fmt = (n) => n.toLocaleString('ko-KR');
 
+const MODE_LEGEND = '주제';
 const VIEW_LEGEND = '보기';
 const ISO_VIEW = 'iso';
 const TURN_BUTTONS = [
@@ -19,48 +20,69 @@ function turnButton({ turn, text, name, key }, onTurn) {
   return button;
 }
 
-function viewGroup({ options, value, onChange, onTurn }) {
+function radioGroup({ name, legend: title, className, dataKey, options, value, onChange }) {
   const group = document.createElement('fieldset');
-  group.className = 'view-mode';
+  group.className = className;
   const legend = document.createElement('legend');
-  legend.textContent = VIEW_LEGEND;
+  legend.textContent = title;
   group.append(legend);
-  const turns = document.createElement('div');
-  turns.className = 'turn';
-  turns.append(...TURN_BUTTONS.map((b) => turnButton(b, onTurn)));
-  const radios = [];
-  const show = (mode) => {
-    for (const radio of radios) radio.checked = radio.value === mode;
-    turns.hidden = mode !== ISO_VIEW;
-  };
-  for (const option of options) {
+  const radios = options.map((option) => {
     const label = document.createElement('label');
     const radio = document.createElement('input');
     radio.type = 'radio';
-    radio.name = 'view';
+    radio.name = name;
     radio.value = option.value;
     radio.checked = option.value === value;
-    radio.dataset.view = option.value;
+    radio.dataset[dataKey] = option.value;
     radio.addEventListener('change', () => {
-      if (!radio.checked) return;
-      turns.hidden = option.value !== ISO_VIEW;
-      onChange(option.value);
+      if (radio.checked) onChange(option.value);
     });
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = option.label;
-    label.append(radio, name);
+    const text = document.createElement('span');
+    text.className = 'name';
+    text.textContent = option.label;
+    label.append(radio, text);
     group.append(label);
-    radios.push(radio);
-  }
-  turns.hidden = value !== ISO_VIEW;
-  group.append(turns);
+    return radio;
+  });
+  const show = (chosen) => {
+    for (const radio of radios) radio.checked = radio.value === chosen;
+  };
   return { group, show };
+}
+
+const modeGroup = ({ options, value, onChange }) => radioGroup({ name: 'layer-mode', legend: MODE_LEGEND, className: 'layer-mode', dataKey: 'mode', options, value, onChange });
+
+function viewGroup({ options, value, onChange, onTurn }) {
+  const turns = document.createElement('div');
+  turns.className = 'turn';
+  turns.append(...TURN_BUTTONS.map((b) => turnButton(b, onTurn)));
+  const showTurnsFor = (mode) => { turns.hidden = mode !== ISO_VIEW; };
+  const { group, show } = radioGroup({
+    name: 'view',
+    legend: VIEW_LEGEND,
+    className: 'view-mode',
+    dataKey: 'view',
+    options,
+    value,
+    onChange(mode) {
+      showTurnsFor(mode);
+      onChange(mode);
+    },
+  });
+  showTurnsFor(value);
+  group.append(turns);
+  return {
+    group,
+    show(mode) {
+      show(mode);
+      showTurnsFor(mode);
+    },
+  };
 }
 
 const ignoreView = () => {};
 
-export function createLayerPanel(root, layers, { onToggle = () => {}, view = null } = {}) {
+export function createLayerPanel(root, layers, { onToggle = () => {}, mode = null, view = null } = {}) {
   root.replaceChildren();
   const heading = document.createElement('h2');
   heading.textContent = '레이어';
@@ -92,7 +114,7 @@ export function createLayerPanel(root, layers, { onToggle = () => {}, view = nul
     li.append(label);
     list.append(li);
   }
-  root.append(heading, list);
+  root.append(heading, ...(mode ? [modeGroup(mode).group] : []), list);
   if (!view) return { showView: ignoreView };
   const { group, show } = viewGroup(view);
   root.append(group);

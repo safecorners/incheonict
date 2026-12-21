@@ -1,5 +1,6 @@
 import { toLocal } from '../geo/project.js';
 import { roadTier } from './base-data.js';
+import { FIRE, MODEL } from './layer-mode.js';
 
 export const MID_ROAD_MAX_DISTANCE_M = 9000;
 export const MINOR_ROAD_MAX_DISTANCE_M = 3500;
@@ -82,8 +83,8 @@ const isStation = (candidate) => candidate.kind === 'station';
 
 export function labelPlan(mode, distance_m) {
   const near = distance_m <= NEAR_LABEL_DISTANCE_M;
-  if (mode === 'model' && !near) return { max: QUIET_LABEL_LIMIT, allows: (c) => !isStation(c) && c.tier === 'major' };
-  const namesStations = mode === 'fire' || near;
+  if (mode === MODEL && !near) return { max: QUIET_LABEL_LIMIT, allows: (c) => !isStation(c) && c.tier === 'major' };
+  const namesStations = mode === FIRE || near;
   return { max: labelBudget(distance_m), allows: (c) => (isStation(c) ? namesStations : labelVisibleAt(c, distance_m)) };
 }
 
