@@ -1,6 +1,6 @@
 # Spec Delta: 채색 실험 — V4
 
-Status: approved (2026-12-14) — 열린 질문 네 개는 따로 답이 없어 권장안으로 진행한다(아래 «Open Questions»)
+Status: implemented (기각 결정으로 종료, 2026-12-21 — 흰 모형 유지)
 원 스펙: [SPEC.md](SPEC.md) (V3까지 합친 현재 시스템) · 의도: [docs/intent/coloring.md](docs/intent/coloring.md) · 출처 점검: [docs/process-log.md](docs/process-log.md) «채색 실험 준비: 지붕 색 출처 점검»
 
 > 이 문서는 SPEC.md에서 바뀌는 것만 적는다. 여기 없는 내용은 SPEC.md를 그대로 따른다. V4가 끝나면 결과를 SPEC.md에 합치고 이 파일을 지운다(V2·V3와 같은 방식).
