@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet, createBuildingsWriter, addressDistrict, correctedHeightLines } from '../scripts/process/buildings.mjs';
+import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet, createBuildingsWriter, addressDistrict, correctedHeightLines, approvalYear } from '../scripts/process/buildings.mjs';
 import { aoiFromBoundary } from '../src/geo/aoi.js';
 import { openDbf } from '../scripts/lib/dbf.mjs';
 import { ROOT } from '../scripts/lib/common.mjs';
@@ -16,7 +16,7 @@ const square = (x = X, y = Y, s = 10) => [[x, y], [x, y + s], [x + s, y + s], [x
 const WINDOW = [126.64, 37.36, 126.81, 37.50];
 const VALUES = {
   A1: '2820010300101230000000000001', A2: '2820010300101230001', A4: '인천광역시 남동구 구월동', A5: '123-1', A6: '1',
-  A9: '제2종근린생활시설', A12: 98.5, A16: 12.3, A22: '20261206', A23: '28200', A24: '남동타워', A25: '101동', A26: 4,
+  A9: '제2종근린생활시설', A12: 98.5, A13: '1985-07-02', A16: 12.3, A22: '20261206', A23: '28200', A24: '남동타워', A25: '101동', A26: 4,
 };
 const rec = (rings = [square()], index = 7) => ({ index, rings });
 const build = (values = {}, rings) => buildBuilding(rec(rings), { ...VALUES, ...values }, { window: WINDOW });
@@ -34,6 +34,15 @@ describe('buildBuilding', () => {
     assert.equal(building.area_m2, 98.5);
     assert.equal(building.pnu, VALUES.A2);
     assert.equal(building.srcIndex, 7);
+  });
+
+  test('사용승인일자(A13)는 연도만 남기고, 쓸 수 없으면 year를 두지 않고 사유를 준다', () => {
+    const known = build();
+    assert.equal(known.building.year, 1985);
+    assert.equal(known.yearStatus, 'known');
+    const unknown = build({ A13: '0984-03-17' });
+    assert.equal('year' in unknown.building, false);
+    assert.equal(unknown.yearStatus, 'outOfRange');
   });
 
   test('안팎 판정은 결과에 쓰는 반올림한 좌표로 한다', () => {
@@ -180,6 +189,27 @@ describe('addressDistrict (주소의 시군구 이름)', () => {
   });
 });
 
+describe('approvalYear (사용승인일자 → 연도)', () => {
+  const at = (text) => approvalYear(text, '20261206');
+
+  test('YYYY-MM-DD면 연도를 준다', () => {
+    assert.deepEqual(at('1985-07-02'), { year: 1985, status: 'known' });
+    assert.deepEqual(at('1881-11-07'), { year: 1881, status: 'known' });
+    assert.deepEqual(at('2026-12-06'), { year: 2026, status: 'known' });
+  });
+
+  test('빈 값, 형식이 다른 값, 달력에 없는 날은 모름이다', () => {
+    for (const text of ['', undefined]) assert.deepEqual(at(text), { status: 'empty' });
+    for (const text of ['1985', '19850702', '1985-7-2', '1985/07/02']) assert.deepEqual(at(text), { status: 'badFormat' }, text);
+    for (const text of ['1985-02-30', '1985-13-01', '1985-00-10', '1985-01-00']) assert.deepEqual(at(text), { status: 'badDate' }, text);
+  });
+
+  test('1800년까지와 데이터 기준일 뒤는 모름이다', () => {
+    for (const text of ['0084-10-26', '1086-08-25', '1800-01-01', '3975-01-01', '2026-12-07']) assert.deepEqual(at(text), { status: 'outOfRange' }, text);
+    assert.equal(at('1801-01-01').year, 1801);
+  });
+});
+
 describe('fillHeight', () => {
   test('A16 > 0이면 그대로, 아니면 층수 × 3 m, 그것도 없으면 3 m', () => {
     assert.deepEqual(fillHeight(30.65, 4), { height_m: 30.65, heightSource: 'height' });
@@ -286,6 +316,20 @@ describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync
     assert.equal(nonhyeon.height_m, 3);
   });
 
+  test('사용승인연도가 있는 건물이 140,745동 이상이고 모두 1801년부터 기준연도까지다', () => {
+    const referenceYear = Number(data.meta.referenceDate.slice(0, 4));
+    const years = data.buildings.filter((b) => 'year' in b).map((b) => b.year);
+    assert.ok(years.length >= 140745, String(years.length));
+    for (const year of years) assert.ok(Number.isInteger(year) && year > 1800 && year <= referenceYear, String(year));
+  });
+
+  test('manifest 인천 기록에 연도를 아는 건수와 모르는 사유별 건수가 있고 합이 전체와 같다', () => {
+    const { approvalYear: byStatus } = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings').regions.incheon.counts;
+    assert.equal(byStatus.known, data.buildings.filter((b) => b.year).length);
+    assert.equal(Object.values(byStatus).reduce((a, n) => a + n, 0), data.buildings.length);
+    assert.ok(byStatus.empty > 0 && byStatus.outOfRange > 0);
+  });
+
   test('manifest 인천 기록의 heightSource 분포가 정제 결과와 같고 시군구가 여럿이다', () => {
     const entry = JSON.parse(readFileSync(join(ROOT, 'maps', 'manifest.json'), 'utf8')).sources.find((s) => s.id === 'buildings').regions.incheon;
     const dist = {};
@@ -300,13 +344,14 @@ describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync
     try {
       for (let k = 0; k < 5; k++) {
         const b = data.buildings[k * step];
-        const { values: v } = await dbf.read(b.srcIndex, ['A1', 'A2', 'A4', 'A5', 'A9', 'A16', 'A26']);
+        const { values: v } = await dbf.read(b.srcIndex, ['A1', 'A2', 'A4', 'A5', 'A9', 'A13', 'A16', 'A26']);
         assert.equal(b.id, v.A1);
         assert.equal(b.pnu, v.A2);
         assert.equal(b.use ?? '', v.A9);
         if (v.A4) assert.ok(b.address.startsWith(v.A4) && b.address.endsWith(v.A5), b.address);
         if (v.A16 > 0) assert.equal(b.rawHeight_m ?? b.height_m, v.A16);
         if (v.A26 > 0) assert.equal(b.floors, v.A26);
+        if (b.year) assert.ok(v.A13.startsWith(`${b.year}-`), v.A13);
       }
     } finally {
       await dbf.close();

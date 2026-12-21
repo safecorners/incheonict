@@ -14,8 +14,9 @@ export const SHP_BASE = 'AL_D010_28_20261209';
 export const FLOOR_HEIGHT_M = 3;
 export const DEFAULT_HEIGHT_M = 3;
 export const MAX_FLOOR_HEIGHT_M = 30;
+export const FIRST_APPROVAL_YEAR = 1801;
 export const MIN_SHAPE_AREA_M2 = 1;
-const FIELDS = ['A1', 'A2', 'A4', 'A5', 'A6', 'A9', 'A12', 'A16', 'A22', 'A23', 'A24', 'A25', 'A26'];
+const FIELDS = ['A1', 'A2', 'A4', 'A5', 'A6', 'A9', 'A12', 'A13', 'A16', 'A22', 'A23', 'A24', 'A25', 'A26'];
 const EXTS = ['shp', 'shx', 'dbf', 'prj'];
 
 export function checkShpSet(dir, base) {
@@ -28,6 +29,20 @@ export function fillHeight(height, floors) {
   if (height > 0) return { height_m: height, heightSource: 'height' };
   if (floors > 0) return { height_m: floors * FLOOR_HEIGHT_M, heightSource: 'floors' };
   return { height_m: DEFAULT_HEIGHT_M, heightSource: 'default' };
+}
+
+const isCalendarDate = (iso) => {
+  const day = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(iso);
+};
+
+export function approvalYear(text, referenceDate) {
+  if (!text) return { status: 'empty' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return { status: 'badFormat' };
+  if (!isCalendarDate(text)) return { status: 'badDate' };
+  const year = Number(text.slice(0, 4));
+  if (year < FIRST_APPROVAL_YEAR || text.replaceAll('-', '') > referenceDate) return { status: 'outOfRange' };
+  return { year, status: 'known' };
 }
 
 export function tmFilterBbox([w, s, e, n], margin_m = 100, params = EPSG5186) {
@@ -50,6 +65,8 @@ export function buildingName(name, dong) {
   if (name.includes(dong)) return name;
   return `${name} ${dong}`;
 }
+
+const YEAR_UNKNOWN_REASONS = { empty: '빈 값', badFormat: '형식 다름', badDate: '달력에 없는 날', outOfRange: `${FIRST_APPROVAL_YEAR}년 전이거나 기준일 뒤` };
 
 const rawFloorHeight = (b) => b.rawHeight_m / b.floors;
 
@@ -98,6 +115,8 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   if (rest.length) b.parts = rest;
   Object.assign(b, fillHeight(v.A16, v.A26));
   if (v.A26 > 0) b.floors = v.A26;
+  const approval = approvalYear(v.A13, v.A22);
+  if (approval.year) b.year = approval.year;
   if (v.A9) b.use = v.A9;
   if (v.A4) b.address = [v.A4, v.A6 === '2' ? '산' : '', v.A5].filter(Boolean).join(' ');
   const name = buildingName(v.A24, v.A25);
@@ -106,7 +125,7 @@ export function buildBuilding(rec, v, { window, deleted = false, params = EPSG51
   b.area_m2 = areaFromShape ? round2(shapeArea) : v.A12;
   b.pnu = v.A2;
   b.srcIndex = rec.index;
-  return { building: b, areaFromShape, sigungu: v.A23, referenceDate: v.A22 };
+  return { building: b, areaFromShape, yearStatus: approval.status, sigungu: v.A23, referenceDate: v.A22 };
 }
 
 const FLUSH_BYTES = 1 << 20;
@@ -178,7 +197,7 @@ export async function processBuildings({ dir, region }) {
   const dbf = await openDbf(join(SHP_DIR, `${SHP_BASE}.dbf`));
   const writer = await createBuildingsWriter(outPath).catch(async (err) => { await dbf.close(); throw err; });
   const ids = createIdAssigner();
-  const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, bySigungu: {}, byAddressDistrict: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
+  const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, approvalYear: {}, bySigungu: {}, byAddressDistrict: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
   const refDates = new Set();
   const corrected = [];
   const started = Date.now();
@@ -198,6 +217,7 @@ export async function processBuildings({ dir, region }) {
       const district = addressDistrict(r.building.address);
       stats.byAddressDistrict[district] = (stats.byAddressDistrict[district] ?? 0) + 1;
       if (r.building.heightSource === 'corrected') corrected.push(r.building);
+      stats.approvalYear[r.yearStatus] = (stats.approvalYear[r.yearStatus] ?? 0) + 1;
       if (r.areaFromShape) stats.areaFromShape++;
       if (r.building.holes) stats.withHoles++;
       if (r.building.parts) stats.multiPart++;
@@ -217,6 +237,7 @@ export async function processBuildings({ dir, region }) {
   const meta = {
     source: 'buildings', sourceName: entry.source, referenceDate, crs: 'EPSG:4326 (원본 EPSG:5186에서 변환)', generatedAt: nowKst(), count: stats.kept,
     heightRule: `층당 ${MAX_FLOOR_HEIGHT_M} m를 넘으면 지상층수 × ${FLOOR_HEIGHT_M} m로 고치고 원값은 rawHeight_m에 둠. A16 > 0이면 그대로, 아니면 지상층수 × ${FLOOR_HEIGHT_M} m, 그것도 없으면 ${DEFAULT_HEIGHT_M} m`,
+    yearRule: `A13(사용승인일자)의 연도. ${FIRST_APPROVAL_YEAR}년 전, 데이터 기준일 뒤, 달력에 없는 날은 모름`,
     coverageNote: region.buildingsCoverageNote,
   };
   const bytes = await writer.finish(meta);
@@ -231,6 +252,7 @@ export async function processBuildings({ dir, region }) {
     `높이 출처: ${['height', 'floors', 'default', 'corrected'].map(pct).join(', ')}`,
     `층당 ${MAX_FLOOR_HEIGHT_M} m를 넘어 표시 높이를 고친 건물 ${corrected.length}동 (사람 확인 필요):`,
     ...correctedHeightLines(corrected).map((line) => `  ${line}`),
+    `사용승인연도(A13): 앎 ${stats.approvalYear.known ?? 0}동. 모름 — ${Object.entries(YEAR_UNKNOWN_REASONS).map(([status, reason]) => `${reason} ${stats.approvalYear[status] ?? 0}`).join(', ')}`,
     `시군구별(A23): ${Object.entries(stats.bySigungu).sort().map(([k, c]) => `${k} ${c}`).join(', ')}`,
     `주소의 구별: ${Object.entries(stats.byAddressDistrict).sort().map(([k, c]) => `${k} ${c}`).join(', ')}`,
     `면적을 외곽선으로 계산 ${stats.areaFromShape}건, 구멍 있음 ${stats.withHoles}건, 여러 부분 ${stats.multiPart}건, id 접미사 ${stats.idSuffixed}건`,

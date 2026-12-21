@@ -1,4 +1,4 @@
-import { decodeInts, openRing, TEXT_SEP } from '../geo/codec.js';
+import { decodeInts, decodeYear, openRing, TEXT_SEP } from '../geo/codec.js';
 import { fromLocal, toLocal } from '../geo/project.js';
 
 const isJsonBlock = (p) => p.format === 'json';
@@ -44,7 +44,7 @@ function geometryFromJson(p) {
     }
     buildingPoly[i + 1] = polyRing.length - 1;
   });
-  return withPolygons({ count, xz: Float64Array.from(xz), heights: Float32Array.from(p.buildings, (b) => b.height_m), floors: Uint16Array.from(p.buildings, (b) => b.floors ?? 0), buildingPoly, polyRing, ringVert });
+  return withPolygons({ count, xz: Float64Array.from(xz), heights: Float32Array.from(p.buildings, (b) => b.height_m), floors: Uint16Array.from(p.buildings, (b) => b.floors ?? 0), years: Uint16Array.from(p.buildings, (b) => b.year ?? 0), buildingPoly, polyRing, ringVert });
 }
 
 function withPolygons(g) {
@@ -99,13 +99,14 @@ export function decodeBuildingGeometry(p) {
   const heights = new Float32Array(count);
   for (let i = 0; i < count; i++) heights[i] = height[i] / 100;
 
-  return withPolygons({ count, xz, heights, floors: Uint16Array.from(decodeInts(p.floors)), buildingPoly, polyRing, ringVert });
+  return withPolygons({ count, xz, heights, floors: Uint16Array.from(decodeInts(p.floors)), years: Uint16Array.from(decodeInts(p.year), decodeYear), buildingPoly, polyRing, ringVert });
 }
 
 function attributesOfRecord(b) {
   const a = { height_m: b.height_m, heightSource: b.heightSource };
   if (b.rawHeight_m) a.rawHeight_m = b.rawHeight_m;
   if (b.floors) a.floors = b.floors;
+  if (b.year) a.year = b.year;
   if (b.use) a.use = b.use;
   if (b.address) a.address = b.address;
   if (b.name) a.name = b.name;
@@ -126,6 +127,7 @@ export function decodeBuildingAttributes(p) {
   const height = decodeInts(p.height_cm);
   const floors = decodeInts(p.floors);
   const area = decodeInts(p.area_cm2);
+  const years = decodeInts(p.year);
   const heightSource = decodeDict(p.heightSource);
   const rawHeights = decodeRawHeights(p.rawHeight_cm);
   const use = decodeDict(p.use);
@@ -139,6 +141,7 @@ export function decodeBuildingAttributes(p) {
     const a = { height_m: height[i] / 100, heightSource: heightSource(i) };
     if (rawHeights.has(i)) a.rawHeight_m = rawHeights.get(i);
     if (floors[i]) a.floors = floors[i];
+    if (years[i]) a.year = decodeYear(years[i]);
     const u = use(i);
     if (u) a.use = u;
     const prefix = addrPrefix(i);

@@ -89,6 +89,27 @@ describe('건물 인코딩 왕복', () => {
     assert.equal(d.heights[1], 3);
   });
 
+  test('사용승인연도가 카드 속성과 렌더링용 배열로 왕복하고, 모르면 속성이 없다', () => {
+    const years = [1985, undefined, 1990, 1989, 1801, 2026, 2055];
+    const block = JSON.parse(JSON.stringify(encodeBuildings(years.map((year, i) => B({ id: `y${i}`, year })))));
+    const d = decodeBuildings(block);
+    assert.deepEqual([...d.years], [1985, 0, 1990, 1989, 1801, 2026, 2055]);
+    assert.deepEqual(years.map((_, i) => d.attributes(i).year), years);
+    assert.equal('year' in d.attributes(1), false);
+  });
+
+  test('1926~2052년과 모름은 건물마다 1바이트다', () => {
+    const years = Array.from({ length: 127 }, (_, i) => 1926 + i);
+    const { year } = encodeBuildings([...years, undefined].map((y, i) => B({ id: `y${i}`, year: y })));
+    assert.equal(Buffer.from(year, 'base64').length, 128);
+  });
+
+  test('JSON 변형 블록도 연도를 카드 속성과 렌더링용 배열로 준다', () => {
+    const block = { format: 'json', origin: [ORIGIN.lon, ORIGIN.lat], count: 2, buildings: [B({ year: 1985 }), B()] };
+    assert.deepEqual([...decodeBuildingGeometry(block).years], [1985, 0]);
+    assert.deepEqual([0, 1].map((i) => decodeBuildingAttributes(block)(i).year), [1985, undefined]);
+  });
+
   test('JSON 변형 블록도 고친 높이의 원값을 준다', () => {
     const b = B({ height_m: 3, heightSource: 'corrected', rawHeight_m: 317.455, floors: 1 });
     const block = { format: 'json', origin: [ORIGIN.lon, ORIGIN.lat], count: 2, buildings: [b, B()] };
@@ -156,6 +177,8 @@ describe('실데이터 왕복', { skip: !existsSync(join(PROCESSED, 'buildings.j
       assert.equal(a.name, b.name);
       assert.equal(a.address, b.address);
       assert.equal(a.floors, b.floors);
+      assert.equal(a.year, b.year);
+      assert.equal(d.years[i], b.year ?? 0);
       assert.equal(a.pnu, b.pnu);
       assert.equal(a.heightSource, b.heightSource);
       assert.equal(a.height_m, r2(b.height_m));

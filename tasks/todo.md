@@ -434,8 +434,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 원본 DBF의 `A13`을 읽어 연도로 정제하고 건물 조각 블록에 싣는다.
 
 **수용 기준:**
-- [ ] 연도가 있는 건물이 140,745동 이상이고, 잘못된 날짜는 «모름»이다. 사유별 건수가 process-log에 있다.
-- [ ] 코덱 왕복이 맞고 HTML 증가가 0.4 MiB 이하다.
+- [x] 연도가 있는 건물이 140,745동 이상이고, 잘못된 날짜는 «모름»이다. 사유별 건수가 process-log에 있다.
+- [x] 코덱 왕복이 맞고 HTML 증가가 0.4 MiB 이하다.
 
 **검증:** `node --test tests/buildings.test.mjs tests/codec.test.mjs tests/worker-decode.test.mjs`
 

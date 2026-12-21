@@ -82,6 +82,15 @@ function coordWriter(origin, quantum_m = QUANTUM_M) {
 
 const r2 = (v) => Math.round(v * 100);
 const correctedHeightPairs = (buildings) => buildings.flatMap((b, i) => (b.rawHeight_m === undefined ? [] : [i, r2(b.rawHeight_m)]));
+const YEAR_PIVOT = 1990;
+const encodeYear = (year) => {
+  if (!year) return 0;
+  return year < YEAR_PIVOT ? year - YEAR_PIVOT : year - YEAR_PIVOT + 1;
+};
+export const decodeYear = (value) => {
+  if (value === 0) return 0;
+  return value < 0 ? YEAR_PIVOT + value : YEAR_PIVOT + value - 1;
+};
 const SPACE_BEFORE_LAST_WORD = / (?=[^ ]+$)/;
 
 export function encodeBuildings(buildings, origin = getOrigin()) {
@@ -121,6 +130,7 @@ export function encodeBuildings(buildings, origin = getOrigin()) {
     height_cm: encodeInts(buildings.map((b) => r2(b.height_m))),
     rawHeight_cm: encodeInts(correctedHeightPairs(buildings)),
     floors: encodeInts(buildings.map((b) => b.floors ?? 0)),
+    year: encodeInts(buildings.map((b) => encodeYear(b.year))),
     area_cm2: encodeInts(buildings.map((b) => r2(b.area_m2))),
     heightSource: encodeDict(buildings.map((b) => b.heightSource)),
     use: encodeDict(buildings.map((b) => b.use)),
