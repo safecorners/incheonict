@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { THEME, themeCss } from '../src/theme.js';
-import { nearestPaletteIndex } from '../src/color/oklab.js';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const THEME_FILE = join(SRC, 'theme.js');
@@ -111,14 +110,14 @@ describe('패널 글자 대비 (WCAG AA 4.5:1)', () => {
     }
   });
 
-  test('«건물 색» 라디오의 제목(legend)과 이름은 글래스 위에서 4.5:1 이상이다 (index.html의 실제 색)', () => {
+  test('라디오 묶음의 제목(legend)과 이름은 글래스 위에서 4.5:1 이상이다 (index.html의 실제 색)', () => {
     const html = readFileSync(join(SRC, 'index.html'), 'utf8');
     const colorVar = (selector) => {
       const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const body = html.match(new RegExp(`(?:^|[\\s}])${escaped}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? '';
       return body.match(/(?:^|;)\s*color:\s*var\(--([a-z-]+)\)/)?.[1] ?? 'ink';
     };
-    const radioText = [colorVar('#layers legend'), colorVar('#layers .roof-color .name')];
+    const radioText = [colorVar('#layers legend'), colorVar('#layers .view-mode .name')];
     assert.deepEqual(radioText, ['ink-muted', 'ink']);
     for (const backdrop of AREA_COLORS().flatMap(BACKDROP_FILTER_VARIANTS)) {
       for (const layer of ['top', 'bottom']) {
@@ -188,25 +187,5 @@ describe('지붕 색 확인 그림 (diagnostics)', () => {
   test('확인 그림 스크립트에는 색 리터럴이 없다 (테마를 읽는다)', () => {
     const lines = SCRIPT_FILES.flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, i) => (COLOR_LITERAL.test(line) ? [`${file}:${i + 1}: ${line.trim().slice(0, 80)}`] : [])));
     assert.deepEqual(lines, []);
-  });
-});
-
-describe('건물 색 (roofColor: 2안 팔레트와 벽 톤)', () => {
-  const look = THEME.roofColor;
-
-  test('팔레트는 서로 다른 #rrggbb 8색이다', () => {
-    assert.equal(look.palette.length, 8);
-    for (const value of look.palette) assert.match(value, /^#[0-9a-f]{6}$/);
-    assert.equal(new Set(look.palette).size, 8);
-  });
-
-  test('벽 톤은 밝기를 흰색 쪽으로 35 % 올리고 채도를 절반으로 줄인다 (SPEC 출발값)', () => {
-    assert.equal(look.wallLighten, 0.35);
-    assert.equal(look.wallChroma, 0.5);
-  });
-
-  test('팔레트에 붉은 기와 계열이 있다 (차이나타운 견본 #b96c60이 붉은 색으로 붙는다)', () => {
-    const [r, g, b] = hexRgb(look.palette[nearestPaletteIndex(hexRgb('#b96c60'), look.palette.map(hexRgb))]);
-    assert.ok(r > g + 40 && r > b + 40, `${r},${g},${b}`);
   });
 });

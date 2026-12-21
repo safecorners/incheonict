@@ -6,7 +6,6 @@ import { buildWithDeadline } from '../techniques/naive.js';
 import { createWireStage } from './wire-stage.js';
 import { farChunks } from '../techniques/lod.js';
 import { THEME } from '../theme.js';
-import { ROOF_ATTRIBUTES, ROOF_ROW_BYTES, DEFAULT_ROOF_MODE, createRoofColoring, roofAttributesFrom } from './roof-color.js';
 
 const COLORS = THEME.scene.buildings;
 
@@ -17,15 +16,7 @@ const fullBuilt = (total) => ({ built: total, total, cutoff: null });
 const buildingTotal = (chunks) => chunks.reduce((s, c) => s + c.count, 0);
 
 export const wireUploadBytes = (c) => c.positions.byteLength + c.wire.byteLength;
-const faceUploadBytes = (c) => c.colors.byteLength + c.indices.byteLength + (c.roofVertexRows?.byteLength ?? 0);
-
-function setRoofAttributes(geometry, roofVertexRows) {
-  if (!roofVertexRows) return;
-  for (const [name, attribute] of roofAttributesFrom(THREE, roofVertexRows)) geometry.setAttribute(name, attribute);
-}
-
-const ROOF_ATTRIBUTE_NAMES = ROOF_ATTRIBUTES.map((a) => a.name);
-const hasRoofColor = (geometry) => Boolean(geometry.getAttribute(ROOF_ATTRIBUTE_NAMES[0]));
+const faceUploadBytes = (c) => c.colors.byteLength + c.indices.byteLength;
 
 function applyBox(geometry, box) {
   if (!box) {
@@ -37,7 +28,7 @@ function applyBox(geometry, box) {
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
 }
 
-function createFaceMeshes(materialFor) {
+function createFaceMeshes(material) {
   const made = new Set();
   let shadows = false;
   const applyShadows = (mesh) => {
@@ -46,7 +37,7 @@ function createFaceMeshes(materialFor) {
   };
   return {
     make(geometry) {
-      const mesh = new THREE.Mesh(geometry, materialFor(geometry));
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.raycast = ignoreRaycast;
       applyShadows(mesh);
       made.add(mesh);
@@ -60,11 +51,10 @@ function createFaceMeshes(materialFor) {
   };
 }
 
-function meshFrom({ colors, indices, roofVertexRows }, faces, position, box) {
+function meshFrom({ colors, indices }, faces, position, box) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', position);
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
-  setRoofAttributes(geometry, roofVertexRows);
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   applyBox(geometry, box);
   return faces.make(geometry);
@@ -103,7 +93,6 @@ function buildingMesh(c, i, faces) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(c.positions.subarray(3 * first, 3 * (first + count)), 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(c.colors.subarray(3 * first, 3 * (first + count)), 3, true));
-  setRoofAttributes(geometry, c.roofVertexRows?.subarray(ROOF_ROW_BYTES * first, ROOF_ROW_BYTES * (first + count)));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   return faces.make(geometry);
 }
@@ -126,18 +115,17 @@ function naiveBody(chunks, faces, { onShown, now }) {
 }
 
 const BODIES = { chunk: chunkBody, merge: mergedBody, naive: naiveBody };
-const SHARED_WITH_FULL = ['position', 'color', ...ROOF_ATTRIBUTE_NAMES];
+const SHARED_WITH_FULL = ['position', 'color'];
 
 function simplifiedGeometry(shape, c, full) {
   const geometry = new THREE.BufferGeometry();
   if (shape === 'roof') {
-    for (const name of SHARED_WITH_FULL) if (full.getAttribute(name)) geometry.setAttribute(name, full.getAttribute(name));
+    for (const name of SHARED_WITH_FULL) geometry.setAttribute(name, full.getAttribute(name));
     geometry.setIndex(new THREE.BufferAttribute(roofOnlyIndices(c.indices), 1));
   } else {
     const box = boxArrays(c);
     geometry.setAttribute('position', new THREE.BufferAttribute(box.positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(box.colors, 3, true));
-    setRoofAttributes(geometry, box.roofVertexRows);
     geometry.setIndex(new THREE.BufferAttribute(box.indices, 1));
   }
   applyBox(geometry, c.box);
@@ -221,11 +209,8 @@ function createChunkPicking(chunks) {
 
 const faceMaterial = () => new THREE.MeshLambertMaterial({ color: COLORS.face, vertexColors: true, flatShading: true });
 
-export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, roofMode = DEFAULT_ROOF_MODE, now = () => performance.now() }) {
+export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, now = () => performance.now() }) {
   const material = faceMaterial();
-  const roofColoring = createRoofColoring(THEME.roofColor, roofMode);
-  const roofMaterial = roofColoring.patch(faceMaterial());
-  const materialFor = (geometry) => (hasRoofColor(geometry) ? roofMaterial : material);
   const wireMaterial = new THREE.LineBasicMaterial({ color: COLORS.wire });
   const facesSharePositions = meshMode === 'chunk';
   const positionAttributes = new Array(chunkCount).fill(null);
@@ -245,7 +230,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.select }));
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
 
-  const faces = createFaceMeshes(materialFor);
+  const faces = createFaceMeshes(material);
   const lod = createChunkLod(faces);
   const wires = createWireStage({
     attach(k, c) {
@@ -302,8 +287,6 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     setLodShape: (shape) => lod.setShape(shape),
     updateLod: (eye) => lod.update(eye),
     setShadows: (on) => faces.setShadows(on),
-    setRoofMode: (mode) => roofColoring.setMode(mode),
-    roofMode: () => roofColoring.mode,
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);

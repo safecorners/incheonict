@@ -54,28 +54,7 @@ const TEXT = {
   },
 };
 
-const ORTHO_MANIFEST_ID = 'roofColors';
-
-function orthoCredit(manifestEntry, region) {
-  const captureYear = manifestEntry?.captureYear;
-  if (!captureYear) throw new Error(`manifest의 ${ORTHO_MANIFEST_ID} 항목에 ${region.id} 지역 촬영연도가 없습니다 (node scripts/process.mjs --region ${region.id} roofcolors 먼저 실행)`);
-  return {
-    id: 'ortho',
-    data: '정사영상',
-    source: `국토지리정보원 (${captureYear} 촬영, 25 cm), 공공데이터포털 15059919 (이용허락범위 제한 없음)`,
-    included: true,
-    referenceDate: null,
-    captureYear,
-    mark: '국토지리정보원',
-  };
-}
-
-const beforeSatellite = (sources, extra) => {
-  const at = sources.findIndex((s) => s.id === 'satellite');
-  return [...sources.slice(0, at), extra, ...sources.slice(at)];
-};
-
-export function buildCredits(manifest, region, { ortho = false } = {}) {
+export function buildCredits(manifest, region) {
   const byId = new Map((manifest.sources ?? []).map((s) => [s.id, regionView(s, region.id)]));
   const notes = Object.fromEntries(SOURCE_ORDER.map((id) => [id, region.creditNotes?.[id] ?? TEXT[id].note]));
   const missing = SOURCE_ORDER.filter((id) => !byId.has(id));
@@ -99,7 +78,5 @@ export function buildCredits(manifest, region, { ortho = false } = {}) {
   for (const s of sources) {
     if (s.included && !s.referenceDate) throw new Error(`manifest의 ${s.id} 항목에 ${region.id} 지역 기준일이 없습니다 (정제를 먼저 실행)`);
   }
-  if (!ortho) return { sources };
-  const orthoEntry = (manifest.sources ?? []).find((s) => s.id === ORTHO_MANIFEST_ID);
-  return { sources: beforeSatellite(sources, orthoCredit(orthoEntry && regionView(orthoEntry, region.id), region)) };
+  return { sources };
 }

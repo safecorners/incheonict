@@ -106,55 +106,12 @@ describe('prepareData + manifest', () => {
   });
 });
 
-const ORTHO_LINE = '정사영상: 국토지리정보원 (2025 촬영, 25 cm), 공공데이터포털 15059919 (이용허락범위 제한 없음)';
-const creditLines = (credits) => credits.sources.map((s) => `${s.data}: ${s.source}`);
-
-describe('정사영상 출처 (roof-color 변형만)', () => {
-  test('ortho를 켜면 출처 목록에 정사영상 줄이 위성 앞에 들어간다', () => {
-    const credits = buildCredits(manifest, INCHEON, { ortho: true });
-    assert.ok(creditLines(credits).includes(ORTHO_LINE));
-    assert.deepEqual(credits.sources.map((s) => s.id), [...SOURCE_ORDER.filter((id) => id !== 'satellite'), 'ortho', 'satellite']);
-    const ortho = credits.sources.find((s) => s.id === 'ortho');
-    assert.equal(ortho.included, true);
-    assert.equal(ortho.captureYear, entry('roofColors').captureYear);
-    assert.equal(ortho.mark, '국토지리정보원');
-  });
-
-  test('기본은 정사영상 줄이 없고 지금과 같다', () => {
-    const credits = buildCredits(manifest, INCHEON);
-    assert.equal(creditLines(credits).some((line) => line.includes('정사영상') || line.includes('국토지리정보원')), false);
-    assert.deepEqual(buildCredits(manifest, INCHEON, { ortho: false }), credits);
-  });
-
-  test('manifest에 그 지역 지붕 색 기록(촬영연도)이 없으면 실패한다', () => {
-    const broken = { sources: manifest.sources.filter((s) => s.id !== 'roofColors') };
-    assert.throws(() => buildCredits(broken, INCHEON, { ortho: true }), /roofColors/);
-    assert.doesNotThrow(() => buildCredits(broken, INCHEON));
-  });
-
-  test('prepareData: roof-color 변형의 data-credits에만 정사영상 줄이 있다', () => {
-    const d = () => ({
-      window: { aoiBbox: [0, 0, 1, 1], bbox: [0, 0, 1, 1], origin: { lon: 0.5, lat: 0.5 } }, boundary: {}, water: {},
-      roads: { meta: {}, roads: [] }, nodes: { nodes: {} }, hydrants: { meta: {}, hydrants: [] },
-      schoolzones: { meta: {}, zones: [] }, stations: { meta: {}, stations: [] }, buildings: { meta: {}, buildings: [] },
-      manifest, roofColors: { colors: [] }, groundColors: { meta: { crs: 'EPSG:5186', cell_m: 2, origin: { e: 0, n: 0 }, width: 0, height: 0, classes: [], noData: 255 }, data: '' },
-    });
-    const creditsOf = (variant) => prepareData(d(), { region: INCHEON, variant }).blocks.find(([id]) => id === 'data-credits')[1];
-    assert.ok(creditLines(creditsOf('roof-color')).includes(ORTHO_LINE));
-    for (const variant of [null, 'codec-json']) assert.equal(creditLines(creditsOf(variant)).includes(ORTHO_LINE), false, variant);
-  });
-});
-
 import { creditDateText } from '../src/ui/credits.js';
 
 describe('creditDateText (패널 날짜 문구)', () => {
   test('실은 소스는 기준일과 수집일, 뺀 소스는 싣지 않음과 확인일', () => {
     assert.equal(creditDateText({ included: true, referenceDate: '2026-12-06', fetchedAt: '2026-12-12' }), '기준 2026-12-06 · 수집 2026-12-12');
     assert.equal(creditDateText({ included: false, referenceDate: null, decidedAt: '2026-12-12' }), '싣지 않음 · 확인 2026-12-12');
-  });
-
-  test('촬영연도만 있는 소스(정사영상)는 촬영연도를 적는다', () => {
-    assert.equal(creditDateText({ included: true, referenceDate: null, captureYear: 2025 }), '촬영 2025');
   });
 
   test('기준일과 수집일이 같으면 한 번만 적는다', () => {
@@ -190,13 +147,6 @@ describe('creditSummaryText (출처 접힌 줄)', () => {
   test('필수 저작권 표기 세 개가 빠지지 않는다', () => {
     const text = creditSummaryText(sources);
     for (const mark of ['© OpenStreetMap', 'ⓒ 브이월드', '공공데이터포털']) assert.ok(text.includes(mark), mark);
-  });
-
-  test('정사영상 출처가 있으면 접힌 줄에 «국토지리정보원»을 더하고, 기준 기간은 그대로다', () => {
-    const withOrtho = buildCredits(manifest, INCHEON, { ortho: true }).sources;
-    assert.equal(creditSummaryText(withOrtho), `© OpenStreetMap · ⓒ 브이월드 · 공공데이터포털 · 국토지리정보원 · 기준 ${creditDateSpan(sources)}`);
-    assert.equal(creditDateSpan(withOrtho), creditDateSpan(sources));
-    assert.equal(creditSummaryText(sources).includes('국토지리정보원'), false);
   });
 
   test('기준일이 없으면 기준 부분만 뺀다', () => {

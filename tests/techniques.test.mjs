@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import { TECHNIQUES } from '../src/techniques/registry.js';
 import { defaultState, parseFlags, toFlags, panelRows, reloadHref } from '../src/techniques/flags.js';
-import { ROOF_FLAG } from '../src/layers/roof-color.js';
 import { VIEW_FLAG } from '../src/camera-fit.js';
 
 const SAMPLE = [
@@ -273,74 +272,30 @@ describe('줄임 플래그를 받지 않는 선택형 (shorthand: false)', () =>
   });
 });
 
-describe('?roof= (건물 색 처음 값, roof-color 변형만)', () => {
-  const VARIANT_FLAGS = [...TECHNIQUES, ROOF_FLAG];
-
-  test('세 값을 읽는다', () => {
-    for (const mode of ['white', 'photo', 'palette']) {
-      assert.deepEqual(parseFlags(`?roof=${mode}`, VARIANT_FLAGS), { state: { ...defaultState(VARIANT_FLAGS), roof: mode }, unknown: [] });
-    }
-  });
-
-  test('없으면 photo이고 경고가 없다', () => {
-    assert.deepEqual(parseFlags('', VARIANT_FLAGS), { state: defaultState(VARIANT_FLAGS), unknown: [] });
-    assert.equal(defaultState(VARIANT_FLAGS).roof, 'photo');
-  });
-
-  test('모르는 값은 photo로 두고 «모르는 플래그» 목록에 남긴다', () => {
-    const { state, unknown } = parseFlags('?roof=pink&roof=Palette&roof=', VARIANT_FLAGS);
-    assert.equal(state.roof, 'photo');
-    assert.deepEqual(unknown, ['roof=pink', 'roof=Palette', 'roof=']);
-  });
-
-  test('값 이름만으로는 고르지 않는다: ?palette는 모르는 플래그, ?roof는 지금처럼 단순화 형상 roof다', () => {
-    assert.deepEqual(parseFlags('?palette', VARIANT_FLAGS).unknown, ['palette']);
-    const { state, unknown } = parseFlags('?roof', VARIANT_FLAGS);
-    assert.deepEqual([state.roof, state.lodShape, unknown], ['photo', 'roof', []]);
-  });
-
-  test('새로고침 기법을 바꿔 다시 열 때 지금 건물 색을 이름=값으로 남긴다 (photo는 생략)', () => {
-    const state = { ...defaultState(VARIANT_FLAGS), roof: 'palette', worker: false };
-    assert.equal(reloadHref('http://localhost:8765/variants/incheon-map-roof-color.html', state, VARIANT_FLAGS), 'http://localhost:8765/variants/incheon-map-roof-color.html?worker=off&roof=palette');
-    assert.equal(toFlags(defaultState(VARIANT_FLAGS), VARIANT_FLAGS), '');
-  });
-
-  test('기본 빌드는 roof를 모른다: 다른 모르는 플래그처럼 무시하고 목록에 남긴다', () => {
-    const { state, unknown } = parseFlags('?roof=palette', TECHNIQUES);
-    assert.deepEqual([state, unknown], [defaultState(TECHNIQUES), ['roof=palette']]);
-    assert.equal('roof' in state, false);
-  });
-});
-
-describe('?view= (처음 보기, roof-color 변형만)', () => {
-  const VARIANT_FLAGS = [...TECHNIQUES, ROOF_FLAG, VIEW_FLAG];
+describe('?view= (처음 보기 플래그)', () => {
+  const VIEW_FLAGS = [...TECHNIQUES, VIEW_FLAG];
 
   test('iso와 perspective를 읽고, 없으면 perspective이며 경고가 없다', () => {
-    assert.equal(parseFlags('?view=iso', VARIANT_FLAGS).state.view, 'iso');
-    assert.deepEqual(parseFlags('?view=perspective', VARIANT_FLAGS).unknown, []);
-    assert.deepEqual(parseFlags('', VARIANT_FLAGS), { state: defaultState(VARIANT_FLAGS), unknown: [] });
-    assert.equal(defaultState(VARIANT_FLAGS).view, 'perspective');
+    assert.equal(parseFlags('?view=iso', VIEW_FLAGS).state.view, 'iso');
+    assert.deepEqual(parseFlags('?view=perspective', VIEW_FLAGS).unknown, []);
+    assert.deepEqual(parseFlags('', VIEW_FLAGS), { state: defaultState(VIEW_FLAGS), unknown: [] });
+    assert.equal(defaultState(VIEW_FLAGS).view, 'perspective');
   });
 
   test('모르는 값은 perspective로 두고 «모르는 플래그» 목록에 남긴다', () => {
-    const { state, unknown } = parseFlags('?view=top&view=ISO&view=', VARIANT_FLAGS);
+    const { state, unknown } = parseFlags('?view=top&view=ISO&view=', VIEW_FLAGS);
     assert.equal(state.view, 'perspective');
     assert.deepEqual(unknown, ['view=top', 'view=ISO', 'view=']);
   });
 
   test('값 이름만으로는 고르지 않는다: ?iso는 모르는 플래그다', () => {
-    const { state, unknown } = parseFlags('?iso', VARIANT_FLAGS);
+    const { state, unknown } = parseFlags('?iso', VIEW_FLAGS);
     assert.deepEqual([state.view, unknown], ['perspective', ['iso']]);
   });
 
-  test('?roof=와 함께 쓴다', () => {
-    const { state, unknown } = parseFlags('?roof=palette&view=iso', VARIANT_FLAGS);
-    assert.deepEqual([state.roof, state.view, unknown], ['palette', 'iso', []]);
-  });
-
   test('새로고침 기법을 바꿔 다시 열 때 지금 보기를 이름=값으로 남긴다 (perspective는 생략)', () => {
-    const state = { ...defaultState(VARIANT_FLAGS), view: 'iso', worker: false };
-    assert.equal(reloadHref('http://localhost:8765/variants/incheon-map-roof-color.html', state, VARIANT_FLAGS), 'http://localhost:8765/variants/incheon-map-roof-color.html?worker=off&view=iso');
+    const state = { ...defaultState(VIEW_FLAGS), view: 'iso', worker: false };
+    assert.equal(reloadHref('http://localhost:8765/incheon-map.html', state, VIEW_FLAGS), 'http://localhost:8765/incheon-map.html?worker=off&view=iso');
   });
 
   test('기본 빌드는 view를 모른다: 다른 모르는 플래그처럼 무시하고 목록에 남긴다', () => {

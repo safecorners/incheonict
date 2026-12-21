@@ -246,26 +246,11 @@ describe('boxArrays (lod 후보 2: 건물 bbox 상자)', () => {
   });
 });
 
-describe('buildingVertexStarts (건물마다 첫 정점, 지붕 색 줄 펴기)', () => {
+describe('buildingVertexStarts (건물마다 첫 정점)', () => {
   test('건물 i의 정점은 starts[i]..starts[i+1]이고 끝은 전체 정점 수다 (바닥·지붕 2개씩)', () => {
     const d = decoded([{ polys: [[square(0, 0, 10)]], h: 5 }, { polys: [[square(20, 0, 10)], [square(40, 0, 5)]], h: 8 }]);
     const g = buildExtrusion(d, fan);
     assert.deepEqual([...buildingVertexStarts(d)], [0, 8, 24]);
     assert.equal(buildingVertexStarts(d)[2], g.positions.length / 3);
-  });
-});
-
-describe('boxArrays: 지붕 색 줄', () => {
-  const g = { count: 2, bounds: Float32Array.from([0, 0, 10, 20, 30, 5, 34, 7]), heights: Float32Array.from([12, 3]) };
-
-  test('roofRows가 없으면 지금과 같은 세 배열만 준다', () => {
-    assert.deepEqual(Object.keys(boxArrays(g)), ['positions', 'colors', 'indices']);
-  });
-
-  test('roofRows가 있으면 상자 정점 8개마다 그 건물 줄을 편다', () => {
-    const roofRows = Uint8Array.from({ length: 16 }, (_, k) => k + 1);
-    const box = boxArrays({ ...g, roofRows });
-    assert.equal(box.roofVertexRows.length, 2 * 8 * 8);
-    for (let v = 0; v < 16; v++) assert.deepEqual([...box.roofVertexRows.subarray(8 * v, 8 * v + 8)], [...roofRows.subarray(v < 8 ? 0 : 8, v < 8 ? 8 : 16)], `정점 ${v}`);
   });
 });

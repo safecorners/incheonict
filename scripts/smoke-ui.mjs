@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { runMain } from './lib/common.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, smokeRoute, compareShotPlan, topViewCamera, roofModeProblems, compareViewProblems, groundColorProblems, COMPARE_VIEWS, COMPARE_VIEW_SETUP, MENU_STEPS, NEAR_VIEW_M, TOP_LEVEL, TOP_VIEW } from './lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, MENU_STEPS, NEAR_VIEW_M, TOP_LEVEL } from './lib/smoke-ui.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -71,52 +71,6 @@ const SOURCE_EXPRESSION = `JSON.stringify(Object.fromEntries(['source-list', 'so
   return [id === 'source-list' ? 'list' : 'toggle', el.hidden || r.height === 0 ? null : { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }];
 })))`;
 
-const BUILD_EXPRESSION = `document.querySelector('meta[name="build"]')?.content ?? 'null'`;
-
-const ACTIVE_CAMERA = 'const m = window.__incheonMap; const camera = m.view?.camera() ?? m.camera; const controls = m.view?.controls() ?? m.controls;';
-
-const CAMERA_EXPRESSION = `(() => { ${ACTIVE_CAMERA} return JSON.stringify({ position: camera.position.toArray(), target: controls.target.toArray() }); })()`;
-
-const setCameraExpression = ({ position, target }) => `(() => {
-  const m = window.__incheonMap;
-  m.camera.position.set(...${JSON.stringify(position)});
-  m.controls.target.set(...${JSON.stringify(target)});
-  m.controls.update();
-})()`;
-
-const SETTLE_FRAMES = 6;
-const MODE_SETTLE_MS = 400;
-const VIEW_SETTLE_MS = 1500;
-
-const ROOF_SAMPLE_EXPRESSION = `(async () => {
-  for (let i = 0; i < ${SETTLE_FRAMES}; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  ${ACTIVE_CAMERA}
-  const info = m.renderer.info.render;
-  return JSON.stringify({
-    mode: m.buildings.roofMode(),
-    checked: document.querySelector('input[name="roof"]:checked')?.value ?? null,
-    calls: info.calls,
-    triangles: info.triangles,
-    position: camera.position.toArray(),
-    target: controls.target.toArray(),
-    viewMode: m.view?.mode() ?? 'perspective',
-    projection: camera.isOrthographicCamera ? 'orthographic' : 'perspective',
-    bearing: m.view?.bearing() ?? null,
-    distance_m: m.view?.distance_m() ?? camera.position.distanceTo(controls.target),
-    ground: m.groundColor?.shown() ?? null,
-  });
-})()`;
-
-const MENU_GAP_EXPRESSION = `(() => {
-  const a = document.getElementById('menu-layers').getBoundingClientRect();
-  const b = document.getElementById('menu-techniques').getBoundingClientRect();
-  return [(a.right + b.left) / 2, (a.top + a.bottom) / 2];
-})()`;
-
-const roofLabelSelector = (mode) => `label:has(> input[data-roof="${mode}"])`;
-const viewLabelSelector = (mode) => `label:has(> input[data-view="${mode}"])`;
-const VIEW_MODE_EXPRESSION = "window.__incheonMap.view?.mode() ?? 'perspective'";
-
 function chromeArgs(userDataDir, [w, h]) {
   return [
     `--user-data-dir=${userDataDir}`,
@@ -144,13 +98,6 @@ function createPage(cdp) {
     },
     async click(id) {
       await this.clickAt(await this.centerOf(`#${id}`));
-    },
-    async clickSelector(selector) {
-      await this.clickAt(await this.centerOf(selector));
-    },
-    async moveTo([x, y]) {
-      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-      await sleep(50);
     },
     async clickAt([x, y]) {
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
@@ -284,67 +231,6 @@ async function runDefaultSteps(page, cdp, viewport, shots, problems) {
   console.log(`${nearPxFound.length ? '✖' : '✓'} 가까운 화면 마커: ${describePx(nearPx)}`);
 }
 
-async function chooseInLayerPanel(page, selector, step) {
-  const { open } = await page.json(MENU_EXPRESSION);
-  if (!open.includes('layers')) await page.click('menu-layers');
-  await page.clickSelector(selector);
-  await page.click('menu-layers');
-  await page.moveTo(await page.evaluate(MENU_GAP_EXPRESSION));
-  const after = await page.json(BOXES_EXPRESSION);
-  return ['panels', 'info'].filter((id) => after[id]).map((id) => `${step}: 찍기 전에 ${id}가 지도를 가립니다`);
-}
-
-const selectRoofMode = (page, mode) => chooseInLayerPanel(page, roofLabelSelector(mode), `건물 색 ${mode}`);
-
-async function selectViewMode(page, mode) {
-  if ((await page.evaluate(VIEW_MODE_EXPRESSION)) === mode) return [];
-  return chooseInLayerPanel(page, viewLabelSelector(mode), `보기 ${mode}`);
-}
-
-async function prepareCompareView(page, view, cameras) {
-  const setup = COMPARE_VIEW_SETUP[view];
-  const problems = await selectViewMode(page, 'perspective');
-  await page.evaluate(setCameraExpression(cameras[setup.camera]));
-  await sleep(VIEW_SETTLE_MS);
-  if (setup.mode !== 'perspective') {
-    problems.push(...(await selectViewMode(page, setup.mode)));
-    await sleep(VIEW_SETTLE_MS);
-  }
-  return problems;
-}
-
-const describeView = (s) => `${s.projection === 'orthographic' ? '직교' : '원근'}, 방위 ${Math.round(s.bearing ?? NaN)}°, 거리 ${Math.round(s.distance_m)} m`;
-const describeSamples = (samples) => samples.map((s) => `${s.requested} ${s.calls}/${s.triangles.toLocaleString('en-US')}`).join(' · ');
-
-async function runRoofCompare(page, dir, problems) {
-  if (dir) await mkdir(dir, { recursive: true });
-  const oblique = await page.json(CAMERA_EXPRESSION);
-  const cameras = { oblique, top: topViewCamera(oblique, TOP_VIEW) };
-  const plan = compareShotPlan();
-  for (const view of COMPARE_VIEWS) {
-    problems.push(...(await prepareCompareView(page, view, cameras)));
-    const before = await page.json(CAMERA_EXPRESSION);
-    const samples = [];
-    for (const { mode, name } of plan.filter((p) => p.view === view)) {
-      problems.push(...(await selectRoofMode(page, mode)));
-      await sleep(MODE_SETTLE_MS);
-      samples.push({ requested: mode, ...(await page.json(ROOF_SAMPLE_EXPRESSION)) });
-      await page.shot(dir, name);
-    }
-    const found = [...roofModeProblems(view, samples, before), ...compareViewProblems(view, samples), ...groundColorProblems(view, samples)];
-    problems.push(...found);
-    console.log(`${found.length ? '✖' : '✓'} 건물 색 ${view} (${describeView(samples[0])}): draw call/삼각형 ${describeSamples(samples)}, 바닥 색 ${samples.map((s) => (s.ground ? '켬' : '끔')).join('/')}`);
-  }
-  if (dir) console.log(`✓ 비교 스크린샷 ${plan.length}장 (${dir}): ${plan.map((p) => `${p.name}.png`).join(', ')}`);
-}
-
-async function runRoofVariantSteps(page, compareDir, problems) {
-  await checkMenuSteps(page, null, problems);
-  await checkSourceToggle(page, null, problems);
-  await page.click('source-toggle');
-  await runRoofCompare(page, compareDir, problems);
-}
-
 async function main(args) {
   const o = parseSmokeArgs(args);
   const label = o.viewport.join('x');
@@ -366,13 +252,10 @@ async function main(args) {
     await waitForReady(page, o.timeout_s, errors);
     await sleep(500);
 
-    const route = smokeRoute(await page.json(BUILD_EXPRESSION));
-    const shots = route === 'default' && o.shots ? join(o.shots, label) : null;
+    const shots = o.shots ? join(o.shots, label) : null;
     if (shots) await mkdir(shots, { recursive: true });
-    if (route === 'roof-compare') console.log('✓ 빌드: roof-color 변형 → 건물 색 비교 경로');
     await checkFirstScreen(page, shots, problems);
-    if (route === 'roof-compare') await runRoofVariantSteps(page, o.shots, problems);
-    else await runDefaultSteps(page, cdp, o.viewport, shots, problems);
+    await runDefaultSteps(page, cdp, o.viewport, shots, problems);
 
     problems.push(...errors.map((e) => `콘솔 에러: ${e}`));
     console.log(`${errors.length ? '✖' : '✓'} 콘솔 에러 ${errors.length}건`);

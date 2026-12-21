@@ -81,16 +81,6 @@ export const THEME_A = {
     sunIntensity: 1.6,
     sunPosition: [-3000, 6000, 2000],
   },
-  roofColor: {
-    palette: ['#c56e5e', '#b29b81', '#63b897', '#4a9c84', '#4495cd', '#c3cfc5', '#828e82', '#495d59'],
-    wallLighten: 0.35,
-    wallChroma: 0.5,
-  },
-  groundColor: {
-    green: '#b5d69a',
-    tree: '#8fbf7f',
-    bare: '#eadbb8',
-  },
   diagnostics: {
     roofJudgement: {
       extracted: '#ffe100',

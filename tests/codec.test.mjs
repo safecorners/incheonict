@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { encodeInts, decodeInts, encodeBuildings, encodeRoads, encodePoints, encodeRoof, decodeRoof, QUANTUM_M } from '../src/geo/codec.js';
+import { encodeInts, decodeInts, encodeBuildings, encodeRoads, encodePoints, QUANTUM_M } from '../src/geo/codec.js';
 import { decodeBuildings, decodeRoads, decodePoints, decodeFacilityBlock, decodeBuildingGeometry, decodeBuildingAttributes } from '../src/data/decode.js';
 import { toLocal, setOrigin } from '../src/geo/project.js';
 import { ROOT } from '../scripts/lib/common.mjs';
@@ -94,50 +94,6 @@ describe('건물 인코딩 왕복', () => {
 
   test('양자화 단위는 0.1 m다', () => {
     assert.equal(QUANTUM_M, 0.1);
-  });
-});
-
-describe('지붕 색 열 (roof-color 변형)', () => {
-  const colors = [[1, 2, 3], null, [255, 0, 10], null, null, [128, 64, 32]];
-
-  test('색 있는 건물 순번 차분과 RGB 바이트로 넣고, 건물마다 [r, g, b, 색 있음] 4바이트로 푼다', () => {
-    const roof = JSON.parse(JSON.stringify(encodeRoof(colors)));
-    assert.deepEqual(Object.keys(roof), ['v', 'at', 'rgb']);
-    assert.deepEqual([...decodeInts(roof.at)], [0, 2, 3]);
-    assert.deepEqual([...Buffer.from(roof.rgb, 'base64')], [1, 2, 3, 255, 0, 10, 128, 64, 32]);
-    assert.deepEqual([...decodeRoof(roof, colors.length)], [1, 2, 3, 1, 0, 0, 0, 0, 255, 0, 10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 128, 64, 32, 1]);
-  });
-
-  test('색이 하나도 없으면 빈 열이고, 모두 «색 없음»으로 푼다', () => {
-    const roof = encodeRoof([null, null]);
-    assert.deepEqual([roof.at, roof.rgb], ['', '']);
-    assert.deepEqual([...decodeRoof(roof, 2)], [0, 0, 0, 0, 0, 0, 0, 0]);
-  });
-
-  test('0~255 정수가 아닌 채널은 거부한다', () => {
-    assert.throws(() => encodeRoof([[256, 0, 0]]), /0~255/);
-    assert.throws(() => encodeRoof([[1.5, 0, 0]]), /0~255/);
-    assert.throws(() => encodeRoof([[1, 2]]), /0~255/);
-  });
-
-  test('건물 수를 넘는 순번은 거부한다', () => {
-    assert.throws(() => decodeRoof(encodeRoof([null, [1, 2, 3]]), 1), /건물 수/);
-  });
-
-  test('조각에 roof가 있으면 형상 디코딩이 roof를 돌려주고, 없으면 지금과 같은 키만 준다', () => {
-    const input = [B(), B({ id: 'y' }), B({ id: 'z' })];
-    const plain = JSON.parse(JSON.stringify(encodeBuildings(input)));
-    const withRoof = { ...plain, roof: JSON.parse(JSON.stringify(encodeRoof([null, [9, 8, 7], null]))) };
-    const a = decodeBuildingGeometry(plain);
-    const b = decodeBuildingGeometry(withRoof);
-    assert.deepEqual(Object.keys(a), ['count', 'xz', 'heights', 'buildingPoly', 'polyRing', 'ringVert', 'polygons']);
-    assert.deepEqual(Object.keys(b), [...Object.keys(a), 'roof']);
-    assert.deepEqual([...b.roof], [0, 0, 0, 0, 9, 8, 7, 1, 0, 0, 0, 0]);
-    for (const key of ['xz', 'heights', 'buildingPoly', 'ringVert']) assert.deepEqual([...b[key]], [...a[key]], key);
-  });
-
-  test('건물 열 인코딩은 roof를 만들지 않는다 (색은 변형 빌드가 따로 붙인다)', () => {
-    assert.equal('roof' in encodeBuildings([B(), B({ id: 'y' })]), false);
   });
 });
 

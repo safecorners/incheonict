@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { toLocal, setOrigin } from './geo/project.js';
 import { createBaseLayers } from './layers/base.js';
 import { wireSegments } from './layers/base-data.js';
-import { cameraOffset, fitDistance, viewCamera, VIEW_FLAG, ISO_TURN_MS, isoTurnForKey } from './camera-fit.js';
+import { cameraOffset, fitDistance, VIEW_FLAG, ISO_TURN_MS, isoTurnForKey } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
@@ -26,9 +26,7 @@ import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
 import { connectMenu, labelObstacleIds } from './ui/menu.js';
 import { createFullscreenToggle, documentFullscreenApi } from './ui/fullscreen.js';
-import { techniquesFromBuild, variantLink, experimentFlags } from './techniques/codec.js';
-import { ROOF_FLAG } from './layers/roof-color.js';
-import { createGroundColorLayer, decodeGroundColorBlock } from './layers/ground-color.js';
+import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
 import { createCameraViews } from './render/camera-views.js';
@@ -45,8 +43,7 @@ function readBuildMeta() {
   }
 }
 const buildMeta = readBuildMeta();
-const flagTechniques = [...TECHNIQUES, ...experimentFlags(buildMeta)];
-const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, flagTechniques, techniquesFromBuild(buildMeta));
+const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, TECHNIQUES, techniquesFromBuild(buildMeta));
 function linkForTechnique(row) {
   if (row.id !== 'codec') return null;
   const link = variantLink(buildMeta, window.location.protocol);
@@ -75,7 +72,7 @@ createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES
   onChange(id, value) {
     const technique = TECHNIQUES.find((t) => t.id === id);
     if (technique.apply === 'reload') {
-      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, flagTechniques));
+      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, TECHNIQUES));
       return;
     }
     techniques[id] = value;
@@ -131,8 +128,6 @@ const uploadQueue = techniques.stream ? createUploadQueue({ budgetBytes: UPLOAD_
 
 const windowData = await readData('data-window');
 setOrigin(windowData.origin);
-const roofColorExperiment = windowData.experiments?.roofColor ?? null;
-const groundColorBlockId = windowData.experiments?.groundColor?.block ?? null;
 const credits = await readData('data-credits');
 
 const container = document.getElementById('map');
@@ -170,8 +165,7 @@ for (const poly of boundary.geometry.type === 'Polygon' ? [boundary.geometry.coo
 }
 const dist_m = fitDistance(target, aoiPoints, { fov_deg: camera.fov, aspect: camera.aspect, tilt_deg: TILT_DEG, margin: 0.9 });
 const fitOffset = cameraOffset(dist_m, TILT_DEG);
-const fittedCamera = { target, position: target.map((v, i) => v + fitOffset[i]) };
-const startCamera = roofColorExperiment?.view ? viewCamera(roofColorExperiment.view, windowData.origin) : fittedCamera;
+const startCamera = { target, position: target.map((v, i) => v + fitOffset[i]) };
 camera.position.set(...startCamera.position);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -187,11 +181,7 @@ const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const views = createCameraViews({
   camera,
   controls,
-  iso: roofColorExperiment && {
-    createControls: (orthographic) => new OrbitControls(orthographic, renderer.domElement),
-    fitDistance_m: dist_m,
-    turnDuration_ms: reducedMotion ? 0 : ISO_TURN_MS,
-  },
+  iso: null,
   onModeChange(mode, active) {
     techniques.view = mode;
     finish?.ao.setCamera(active);
@@ -280,7 +270,7 @@ const buildingIndex = await readData('data-buildings-index');
 const chunkIds = buildingIndex.chunks.map(({ id }) => id);
 const attributeDecoders = new Array(chunkIds.length).fill(null);
 const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(JSON.parse(document.getElementById(chunkIds[k]).textContent)));
-const buildingLayer = createBuildingLayer({ mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count, chunkCount: chunkIds.length, roofMode: techniques.roof });
+const buildingLayer = createBuildingLayer({ mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count, chunkCount: chunkIds.length });
 scene.add(buildingLayer.object3d);
 
 const markStage3 = markAfterRenderOnce('stage-3');
@@ -309,14 +299,6 @@ base.group.add(base.roads);
 scene.add(base.group);
 for (const layer of facilityLayers) scene.add(layer.object3d);
 await buildingLayer.fill(preparedChunks, { queue: uploadQueue, onFirstFace: markAfterRenderOnce('stage-4') });
-
-async function addGroundColorLayer(blockId) {
-  const { meta, classes } = await decodeGroundColorBlock(await readData(blockId));
-  const layer = createGroundColorLayer({ meta, classes, roofMode: buildingLayer.roofMode(), anisotropy: renderer.capabilities.getMaxAnisotropy() });
-  base.group.add(layer.object3d);
-  return layer;
-}
-const groundColor = groundColorBlockId ? await addGroundColorLayer(groundColorBlockId) : null;
 
 const layers = sortLayers([
   { id: 'roads', label: '도로', color: THEME.scene.map.road.major, object3d: base.roads, count: base.counts.roads },
@@ -398,16 +380,10 @@ function select(hitInfo, pin) {
   showSelection(hitInfo);
 }
 
-function chooseRoofMode(mode) {
-  techniques.roof = mode;
-  buildingLayer.setRoofMode(mode);
-  groundColor?.setRoofMode(mode);
-}
 layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   onToggle: (layer, on) => {
     if (!on && selected?.layer === layer) select(null, true);
   },
-  roofColor: roofColorExperiment && { options: ROOF_FLAG.choices, value: buildingLayer.roofMode(), onChange: chooseRoofMode },
   view: views.modes.length > 1 ? { options: VIEW_FLAG.choices, value: views.mode, onChange: (mode) => views.setMode(mode), onTurn: turnView } : null,
 });
 menu.addCloseButton('layers');
@@ -560,9 +536,8 @@ window.__incheonMap = {
   scene, camera, controls, renderer, counts: base.counts,
   layers: Object.fromEntries(layers.map((l) => [l.id, { count: l.count, visible: () => l.object3d.visible, object3d: l.object3d }])),
   card: { current: () => card.current(), pinned: () => card.isPinned() },
-  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn, roofMode: () => buildingLayer.roofMode() },
+  buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
-  groundColor: groundColor && { object3d: groundColor.object3d, shown: () => groundColor.shown() },
   markerPx: markerScreenPx,
   view: {
     modes: views.modes,

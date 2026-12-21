@@ -205,7 +205,7 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(ruleBody('.card .close') ?? '', /border-radius:\s*50%/);
   });
 
-  test('«건물 색» 라디오 묶음(#layers fieldset)은 테두리 없이 건물 항목 아래로 들여 쓰고, 제목(legend)은 패널 제목과 같은 작은 글씨다', () => {
+  test('라디오 묶음(#layers fieldset)은 테두리 없이 놓고, 제목(legend)은 패널 제목과 같은 작은 글씨다', () => {
     const fieldset = ruleBody('#layers fieldset') ?? '';
     assert.match(fieldset, /border:\s*0/);
     assert.match(fieldset, /margin:[^;]*\d+px/);

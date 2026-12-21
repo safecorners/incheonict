@@ -3,10 +3,9 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { prepareChunk } from '../src/data/building-chunk.js';
-import { encodeBuildings, encodeRoof } from '../src/geo/codec.js';
+import { encodeBuildings } from '../src/geo/codec.js';
 import { createUploadQueue } from '../src/loader/upload-queue.js';
-import { pickableChunks, boxArrays } from '../src/layers/building-mesh.js';
-import { ROOF_ATTRIBUTES, ROOF_MODES } from '../src/layers/roof-color.js';
+import { pickableChunks } from '../src/layers/building-mesh.js';
 
 const { createBuildingLayer } = await import('../src/layers/buildings.js');
 const { releasedByDispose, Vector3 } = await import('three');
@@ -286,116 +285,5 @@ describe('createBuildingLayer 그림자 (shadow)', () => {
     layer.setShadows(true);
     await layer.fill(chunks);
     assert.deepEqual(shadowFlags(named(layer.object3d, 'buildings-chunk-')), [['buildings-chunk-0', true, true], ['buildings-chunk-1', true, true]]);
-  });
-});
-
-
-describe('createBuildingLayer: 건물 색 (roof-color 변형)', () => {
-  const ROOF_NAMES = ROOF_ATTRIBUTES.map((a) => a.name);
-  const coloredChunk = () => prepareChunk({ ...encodeBuildings([building(126.7001, 37.4001, 12), building(126.7004, 37.4001, 20)], ORIGIN), roof: encodeRoof([[185, 108, 96], null]) }, fan, { wire: true });
-  const mixedChunks = () => [coloredChunk(), chunkOf(building(126.7101, 37.4001, 30))];
-  const roofAttributesOf = (mesh) => ROOF_NAMES.map((name) => mesh.geometry.getAttribute(name));
-  const isRoofMaterial = (material) => typeof material.onBeforeCompile === 'function';
-  const drawState = (layer) => descendants(layer.object3d).filter((o) => o.geometry).map((o) => [o.name, o.material, o.geometry.index, ...Object.values(o.geometry.attributes)]);
-
-  async function filled(mesh, chunks = mixedChunks(), options = {}) {
-    const layer = createBuildingLayer({ mesh, attributesOf, count: 3, chunkCount: chunks.length, ...options });
-    await layer.fill(chunks);
-    return { layer, chunks };
-  }
-
-  test('chunk: 색 있는 조각만 건물 색 재질과 지붕 색 속성 셋(버퍼 하나)을 받고, 나머지 조각은 지금 재질 그대로다', async () => {
-    const { layer, chunks } = await filled('chunk');
-    const [colored, plain] = named(layer.object3d, 'buildings-chunk-');
-    const attributes = roofAttributesOf(colored);
-    assert.ok(attributes.every(Boolean));
-    assert.equal(new Set(attributes.map((a) => a.data)).size, 1);
-    assert.equal(attributes[0].data.array, chunks[0].roofVertexRows);
-    assert.ok(isRoofMaterial(colored.material));
-    assert.deepEqual(roofAttributesOf(plain), [undefined, undefined, undefined]);
-    assert.ok(!isRoofMaterial(plain.material));
-  });
-
-  test('건물 색 재질은 지금 재질과 같은 값(색, 정점 색, 면 음영)을 쓴다', async () => {
-    const { layer } = await filled('chunk');
-    const [colored, plain] = named(layer.object3d, 'buildings-chunk-');
-    for (const key of ['color', 'vertexColors', 'flatShading']) assert.equal(colored.material[key], plain.material[key], key);
-  });
-
-  test('모드를 바꿔도 메시·재질·지오메트리·인덱스·속성이 그대로다 (uniform 값만 바뀐다)', async () => {
-    const { layer } = await filled('chunk');
-    assert.equal(layer.roofMode(), 'photo');
-    const before = drawState(layer);
-    const [colored] = named(layer.object3d, 'buildings-chunk-');
-    for (const mode of ['white', 'palette', 'photo']) {
-      layer.setRoofMode(mode);
-      assert.equal(layer.roofMode(), mode);
-      assert.deepEqual(drawState(layer), before);
-    }
-    const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <color_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
-    colored.material.onBeforeCompile(shader);
-    layer.setRoofMode('palette');
-    assert.equal(shader.uniforms.roofColorMode.value, ROOF_MODES.palette);
-  });
-
-  test('처음 모드를 넘길 수 있다 (?roof= 값)', async () => {
-    const { layer } = await filled('chunk', mixedChunks(), { roofMode: 'white' });
-    assert.equal(layer.roofMode(), 'white');
-  });
-
-  test('색 없는 데이터(기본 빌드)에서는 건물 색 재질을 쓰는 메시가 없다', async () => {
-    const { layer } = await filled('chunk', twoChunks());
-    const meshes = descendants(layer.object3d).filter((o) => o.name.startsWith('buildings-chunk-'));
-    assert.equal(meshes.length, 2);
-    assert.ok(meshes.every((m) => !isRoofMaterial(m.material) && roofAttributesOf(m).every((a) => a === undefined)));
-  });
-
-  test('셰이더 미리 컴파일: 채우기가 끝나면 건물 색 재질을 쓰는 메시가 레이어(장면) 안에 있다', async () => {
-    const { layer } = await filled('chunk');
-    assert.ok(descendants(layer.object3d).some((o) => o.material && isRoofMaterial(o.material)));
-  });
-
-  test('merge: 합친 메시가 지붕 색 속성과 건물 색 재질을 받는다', async () => {
-    const { layer, chunks } = await filled('merge');
-    const [merged] = named(layer.object3d, 'buildings-merged');
-    assert.ok(isRoofMaterial(merged.material));
-    assert.equal(roofAttributesOf(merged)[0].data.array.length, (chunks[0].positions.length + chunks[1].positions.length) / 3 * 8);
-  });
-
-  test('naive: 건물 메시마다 자기 정점의 지붕 색 줄을 받는다', async () => {
-    const chunks = mixedChunks();
-    const { layer } = await filled('naive', chunks);
-    const meshes = descendants(layer.object3d).filter((o) => o.geometry?.getAttribute('color'));
-    assert.equal(meshes.length, 3);
-    const [first, second, third] = meshes;
-    assert.ok(isRoofMaterial(first.material) && isRoofMaterial(second.material));
-    assert.ok(!isRoofMaterial(third.material));
-    const vertexCount = first.geometry.getAttribute('position').array.length / 3;
-    assert.deepEqual([...roofAttributesOf(first)[0].data.array], [...chunks[0].roofVertexRows.subarray(0, vertexCount * 8)]);
-    assert.ok(roofAttributesOf(second)[0].data.array.every((b) => b === 0));
-  });
-
-  test('lod roof: 원래 조각의 지붕 색 속성을 함께 쓰고, 형상을 바꿀 때 그 속성은 놓지 않는다', async () => {
-    const { layer } = await filled('chunk');
-    layer.setLod(500);
-    layer.setLodShape('roof');
-    layer.updateLod({ x: 1e6, y: 1e5, z: 1e6 });
-    const [full] = named(layer.object3d, 'buildings-chunk-');
-    const [simple] = named(layer.object3d, 'buildings-lod-');
-    assert.deepEqual(roofAttributesOf(simple), roofAttributesOf(full));
-    assert.ok(isRoofMaterial(simple.material));
-    layer.setLodShape('box');
-    for (const a of roofAttributesOf(full)) assert.ok(!releasedByDispose.includes(a));
-  });
-
-  test('lod box: 상자 정점 8개마다 그 건물의 지붕 색 줄을 받는다', async () => {
-    const { layer, chunks } = await filled('chunk');
-    layer.setLod(500);
-    layer.updateLod({ x: 1e6, y: 1e5, z: 1e6 });
-    const [box, plainBox] = named(layer.object3d, 'buildings-lod-');
-    assert.ok(isRoofMaterial(box.material));
-    assert.deepEqual([...roofAttributesOf(box)[0].data.array], [...boxArrays(chunks[0]).roofVertexRows]);
-    assert.ok(!isRoofMaterial(plainBox.material));
-    assert.equal(plainBox.geometry.getAttribute('roofPhoto'), undefined);
   });
 });

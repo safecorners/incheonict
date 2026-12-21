@@ -130,38 +130,6 @@ export function encodeBuildings(buildings, origin = getOrigin()) {
   };
 }
 
-const isByte = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
-const ROOF_BYTES_PER_BUILDING = 4;
-
-export function encodeRoof(colors) {
-  const at = [];
-  const rgb = [];
-  let prev = 0;
-  colors.forEach((c, i) => {
-    if (c == null) return;
-    if (!Array.isArray(c) || c.length !== 3 || !c.every(isByte)) throw new Error(`지붕 색은 0~255 정수 세 개여야 합니다: ${JSON.stringify(c)}`);
-    at.push(i - prev);
-    prev = i;
-    rgb.push(...c);
-  });
-  return { v: 1, at: encodeInts(at), rgb: bytesToBase64(Uint8Array.from(rgb)) };
-}
-
-export function decodeRoof(roof, count) {
-  const steps = decodeInts(roof.at);
-  const rgb = base64ToBytes(roof.rgb);
-  if (rgb.length !== steps.length * 3) throw new Error(`지붕 색 바이트 수(${rgb.length})가 색 있는 건물 수(${steps.length})의 3배가 아닙니다`);
-  const out = new Uint8Array(count * ROOF_BYTES_PER_BUILDING);
-  let i = 0;
-  steps.forEach((step, k) => {
-    i += step;
-    if (i < 0 || i >= count) throw new Error(`지붕 색 순번 ${i}가 건물 수(${count}) 밖입니다`);
-    out.set(rgb.subarray(3 * k, 3 * k + 3), ROOF_BYTES_PER_BUILDING * i);
-    out[ROOF_BYTES_PER_BUILDING * i + 3] = 1;
-  });
-  return out;
-}
-
 export function encodeRoads(roads, nodes, origin = getOrigin()) {
   const head = [];
   const refs = [];

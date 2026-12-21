@@ -1,6 +1,5 @@
 export function creditDateText(s) {
   if (!s.included) return s.decidedAt ? `싣지 않음 · 확인 ${s.decidedAt}` : '싣지 않음';
-  if (s.captureYear && !s.referenceDate) return `촬영 ${s.captureYear}`;
   if (!s.fetchedAt || s.fetchedAt === s.referenceDate) return `기준 ${s.referenceDate}`;
   return `기준 ${s.referenceDate} · 수집 ${s.fetchedAt}`;
 }
@@ -20,7 +19,7 @@ const el = (tag, className, text) => {
 
 export function creditSummaryText(sources) {
   const span = creditDateSpan(sources);
-  const marks = ['© OpenStreetMap', 'ⓒ 브이월드', '공공데이터포털', ...sources.filter((s) => s.included && s.mark).map((s) => s.mark)];
+  const marks = ['© OpenStreetMap', 'ⓒ 브이월드', '공공데이터포털'];
   return `${marks.join(' · ')}${span ? ` · 기준 ${span}` : ''}`;
 }
 
