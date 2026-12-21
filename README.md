@@ -1,6 +1,6 @@
 # 인천 내륙 3D 지도 — three.js 성능 탐험
 
-건물 214,581동이 든 인천 내륙(강화·옹진·영종 제외) 3D 지도를 **HTML 파일 하나**로 만들고, 그 파일이 열리며 모눈종이 위 와이어에서 완성된 지도로 쌓여 가는 과정이 **실제 로딩 그 자체**가 되게 했다. 기법 11개를 패널에서 켜고 끄며 같은 측정 틀로 쟀다.
+건물 214,581동이 든 인천 내륙(강화·옹진·영종 제외) 3D 지도를 **HTML 파일 하나**로 만들고, 그 파일이 열리며 모눈종이 위 와이어에서 완성된 지도로 쌓여 가는 과정이 **실제 로딩 그 자체**가 되게 했다. 기법 11개를 패널에서 켜고 끄며 같은 측정 틀로 쟀다. V5에서 더한 12번째 기법 `develop`은 아직 재지 않았다.
 
 - 지도: **https://safecorners.github.io/incheonict/** (JSON 빌드 변형: [`variants/incheon-map-codec-json.html`](https://safecorners.github.io/incheonict/variants/incheon-map-codec-json.html), 98 MiB)
 - 스펙: [SPEC.md](SPEC.md) · 계획: [tasks/plan.md](tasks/plan.md), [tasks/todo.md](tasks/todo.md) · 전 과정 기록: [docs/process-log.md](docs/process-log.md)
@@ -32,6 +32,7 @@ V3(2026-12-14)에서 지도가 화면의 주인공이 되도록 패널을 접었
 - **주제** (레이어 패널 맨 위): 모형(기본) / 소방 / 어린이. 쉬는 화면의 유채색은 소방서 빨간 핀뿐이다. 소화전은 1.2 km 안에서만 흰 핀으로 보이고, «소방»에서는 거리와 무관하게 머리가 파랗다. 어린이보호구역은 작은 표지만 두고, 표지를 고르거나 «어린이»로 바꾸면 300 m 원을 그린다. 원천에 구역 경계가 없어 카드에 «위치 기준 300 m 예시 원 · 실제 지정 경계 자료 없음»을 늘 적는다([`src/layers/layer-mode.js`](src/layers/layer-mode.js)).
 - **라벨**: 움직이는 동안 사라지고 멈추면 돌아온다. 모형 주제에서는 큰 길 이름 10개까지만 놓고, 700 m 안으로 다가가거나 다른 주제에서는 늘린다([`src/layers/label-data.js`](src/layers/label-data.js)의 `labelPlan`).
 - **보기와 장면** (레이어 패널 아래): 원근(기본)과 아이소메트릭(직교 35.26°)을 고른다. 아이소메트릭에서는 `Q`/`E`나 버튼으로 90°씩 돈다. 장면은 구월동(기본) · 제물포 · 남동공단 · 송도 · 인천 전체이고, 가까운 네 곳은 남서쪽에서 내려다본다([`src/camera-fit.js`](src/camera-fit.js)의 `SCENES`).
+- **현상**: 움직일 때는 가벼운 모형으로 그리고, 멈춘 지 150 ms가 지나면 해와 하늘 방향을 조금씩 바꾼 64장을 쌓아 그림자 가장자리와 골목의 하늘빛을 완성한다. 완성되면 그리기를 멈추고, 카메라를 건드리면 그 프레임에 모형으로 돌아온다. 화면으로는 아직 확인하지 않았다(단계 3 게이트).
 - **소화전 크기**: 멀리서도 보이는 «소방» 주제에서는 화면 반지름을 카메라 거리 1,500 m 이하 2.5 px에서 인천 전체 거리 1 px까지 로그 거리로 줄인다([`src/layers/facility-data.js`](src/layers/facility-data.js)의 `hydrantMarkerPx`).
 - `#perf`로 열면 두 패널을 펼친 채, 인천 전체 장면에서 잰다. 그래서 V2 측정 결과와 시점이 같다. V3와 V5는 성능을 다시 재지 않았다. 아래 결과 표는 V2의 것이다.
 
@@ -50,13 +51,14 @@ V3(2026-12-14)에서 지도가 화면의 주인공이 되도록 패널을 접었
 | `codec` 압축 코덱 | [`src/geo/codec.js`](src/geo/codec.js), [`src/data/decode.js`](src/data/decode.js), [`src/techniques/codec.js`](src/techniques/codec.js) | 로컬 0.1 m 양자화 + 차분 varint + 사전(V1). 시설은 범용 점 코덱. 끈 결과는 빌드 변형(`--variant codec-json`)이라 별도 HTML로 Pages에 함께 올렸다 |
 | `shadow` 그림자 | [`src/render/sun-shadow.js`](src/render/sun-shadow.js), [`src/techniques/shadow.js`](src/techniques/shadow.js) | 방향광 하나, 4096² 그림자 지도. 해 방향은 인천의 10월 20일 10:00 태양 위치([`src/geo/sun.js`](src/geo/sun.js), 고도 32.3°, 방위 138.7°)다. 그림자 카메라를 보이는 땅에 맞추고 격자에 붙여 회전해도 떨리지 않게 했다. 그림자 지도는 맞춤·LOD·보이는 레이어가 바뀔 때만 다시 그린다. 바닥 그림자는 조도를 곱하는 판이라 그늘의 밝기가 하늘빛 비율에서 나온다([`src/techniques/exposure.js`](src/techniques/exposure.js)) |
 | `ao` AO 해상도 | [`src/render/ao.js`](src/render/ao.js), [`src/techniques/ao.js`](src/techniques/ao.js) | three 0.187.0 addons의 `GTAOPass`. 건물에 법선 속성이 없어 법선 패스도 `flatShading`으로 그린다. 슬라이더(25~100 %)는 GTAO 버퍼만 줄인다. 움직이는 동안은 미리 만들어 둔 픽셀 비율 1.5, GTAO 50 % 합성기로 바꿔 그린다 |
+| `develop` 현상 | [`src/render/develop.js`](src/render/develop.js), [`src/techniques/develop.js`](src/techniques/develop.js) | 멈춘 화면에서 프레임마다 표본 한 장을 HalfFloat 타깃에 쌓는다(픽셀 위치, 반지름 0.5° 해, 고도 15° 위의 하늘). 한 프레임이 멈추지 않도록 64장을 나눠 그리고, 8장부터 보여 준다. 그림자가 켜져 있어야 동작한다. 아직 재지 않았다 |
 | `dpr` 픽셀 비율 | [`src/techniques/dpr.js`](src/techniques/dpr.js) | 1 / 1.5 / 2. 실제 비율은 `min(고른 값, 화면 devicePixelRatio)`다 |
 | `glass` 글래스 패널 | [`src/index.html`](src/index.html), [`src/theme.js`](src/theme.js) | 모든 패널에 `backdrop-filter: blur(18px) saturate(1.6)`. 미지원이면 불투명 바탕. 글자 대비는 지도에서 가장 어두운 면 색 위에서 WCAG AA 4.5:1을 테스트로 지킨다 |
 
 그 밖의 구조:
 
 - **단계 로딩**: [`src/loader/bootstrap.js`](src/loader/bootstrap.js)가 단계 0을 HTML/CSS로 그리고, 블록 도착을 앱에 알린다. 로딩 %는 받은 바이트와 처리한 바이트로 계산한다. 단계마다 `performance.mark('stage-N')`을 남긴다.
-- **측정 틀**: [`src/perf.js`](src/perf.js)(`#perf`, `#perf:near`)가 첫 바퀴 2초 + 10초 자동 회전을, `#perf:iso`가 아이소메트릭 90° 회전 24회를 재고, [`scripts/measure.mjs`](scripts/measure.mjs)가 Chrome을 임시 프로필로 띄워 CDP로 조건(vsync, 네트워크 스로틀)을 걸고 결과에 기기·브라우저·빌드 커밋을 붙인다.
+- **측정 틀**: [`src/perf.js`](src/perf.js)(`#perf`, `#perf:near`)가 첫 바퀴 2초 + 10초 자동 회전을, `#perf:iso`가 아이소메트릭 90° 회전 24회를, `#perf:still`이 멈춘 화면의 현상을 재고, [`scripts/measure.mjs`](scripts/measure.mjs)가 Chrome을 임시 프로필로 띄워 CDP로 조건(vsync, 네트워크 스로틀)을 걸고 결과에 기기·브라우저·빌드 커밋을 붙인다.
 - **테마**: 색·재질·빛·후처리·글래스 값은 [`src/theme.js`](src/theme.js) 한 곳에 있다(A안: 화이트톤 + 그림자·AO). 다른 파일에 색 리터럴이 있으면 테스트가 실패한다.
 
 ## 결과 표
@@ -189,6 +191,7 @@ URL 쿼리(새로고침 기법은 패널이 이 플래그를 바꿔 다시 연�
 | `?roof` | 단순화 형상을 지붕면으로 (기본 `box`) |
 | `?shadow=off` | 그림자 끔 |
 | `?ao=<25~100>`, `?ao=off` | AO 해상도(%) |
+| `?develop=off` | 멈춘 화면의 현상 끔 |
 | `?dpr=1`, `?dpr=1.5` | 픽셀 비율 (기본 2) |
 | `?glass=off` | 글래스 끔(불투명 카드) |
 | `?view=iso` | 아이소메트릭으로 연다 (기본 `perspective`) |
@@ -196,6 +199,7 @@ URL 쿼리(새로고침 기법은 패널이 이 플래그를 바꿔 다시 연�
 | `#perf` | 첫 화면에서 첫 바퀴 2초 + 10초 자동 회전을 재고 측정 카드에 결과를 띄운다 |
 | `#perf:near` | 카메라를 목표점에서 2 km로 당긴 뒤 같은 측정 |
 | `#perf:iso` | 아이소메트릭으로 바꿔 450 ms마다 90°씩, 한 바퀴로 데운 뒤 24회 도는 동안을 잰다 |
+| `#perf:still` | 멈춘 화면을 한 번 데운 뒤 5회 다시 현상시켜 표본당 ms, 완성까지 걸린 시간, 완성 뒤 렌더 횟수를 잰다 |
 
 플래그는 `?worker=off&ao=50#perf`처럼 섞어 쓴다. `codec`은 플래그가 아니라 빌드 변형이다.
 
@@ -270,5 +274,5 @@ node scripts/perf-table.mjs
 
 ## 누가 무엇을 했나
 
-- **Claude Opus 5.5** (Claude Code): 데이터 수집·정제 코드, 지도 앱, 기법 11개, 빌드·검증·측정·배포 도구, 테스트, 측정 실행과 해석, 이 README와 [process-log](docs/process-log.md)를 포함한 모든 문서를 썼다. 커밋마다 `Co-Authored-By: Claude Opus 5.5`가 있다. 코드 리뷰 네 번(Phase 2, 2차, R3, R4)은 맥락 없이 새로 띄운 리뷰 에이전트가 읽기만 하며 했다.
+- **Claude Opus 5.5** (Claude Code): 데이터 수집·정제 코드, 지도 앱, 기법 12개, 빌드·검증·측정·배포 도구, 테스트, 측정 실행과 해석, 이 README와 [process-log](docs/process-log.md)를 포함한 모든 문서를 썼다. 커밋마다 `Co-Authored-By: Claude Opus 5.5`가 있다. 코드 리뷰 네 번(Phase 2, 2차, R3, R4)은 맥락 없이 새로 띄운 리뷰 에이전트가 읽기만 하며 했다.
 - **사람**: 스펙의 결정(범위, 완성 톤, 회전 하한, 기본값, V3 화면 배치와 소화전 a안 판정), 브이월드 SHP 다운로드와 인증키 발급, 측정·배포 승인, 체크포인트 검토를 했다.
