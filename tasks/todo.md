@@ -254,12 +254,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 장면 다섯 개(구월동 · 제물포 · 남동공단 · 송도 · 인천 전체)를 `camera-fit.js`에 두고, 패널 «보기» 아래에서 고른다. `?scene=`으로도 열 수 있다.
 
 **수용 기준:**
-- [ ] 기본은 구월동이다. `#perf`로 열면 `?scene=`을 직접 적지 않는 한 인천 전체다.
-- [ ] 장면을 바꾸면 원근·아이소메트릭 모두 그 자리로 간다.
-- [ ] 가까운 장면 네 곳의 초점에서 450 m 안에 건물이 있다(정제 데이터로 확인).
+- [x] 기본은 구월동이다. `#perf`로 열면 `?scene=`을 직접 적지 않는 한 인천 전체다.
+- [x] 장면을 바꾸면 원근·아이소메트릭 모두 그 자리로 간다.
+- [x] 가까운 장면 네 곳의 초점에서 450 m 안에 건물이 있다(정제 데이터로 확인).
 
 **검증:**
-- [ ] `node --test tests/scenes.test.mjs tests/camera-views.test.mjs tests/layer-panel.test.mjs`
+- [x] `node --test tests/scenes.test.mjs tests/camera-views.test.mjs tests/layer-panel.test.mjs`
 
 **의존:** Task 12
 

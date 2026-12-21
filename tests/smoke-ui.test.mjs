@@ -7,10 +7,10 @@ import { LAYER_ORDER } from '../src/layers/order.js';
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
 
 describe('parseSmokeArgs', () => {
-  test('기본은 데스크톱 1440×813, 인천 빌드 결과다', () => {
+  test('기본은 데스크톱 1440×813, 인천 빌드 결과를 «인천 전체» 장면으로 연다 (핀 크기를 맞춤 거리에서 잰다)', () => {
     const o = parseSmokeArgs([]);
     assert.deepEqual(o.viewport, [1440, 813]);
-    assert.match(o.url, /^file:\/\/.*dist\/incheon-map\.html$/);
+    assert.match(o.url, /^file:\/\/.*dist\/incheon-map\.html\?scene=incheon$/);
   });
 
   test('--viewport 375x812와 --url을 받는다', () => {

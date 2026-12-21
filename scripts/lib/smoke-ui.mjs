@@ -13,7 +13,7 @@ export const MENU_STEPS = [
 ];
 
 export function parseSmokeArgs(args) {
-  const o = { viewport: DEFAULT_VIEWPORT, url: pathToFileURL(join(ROOT, 'dist', 'incheon-map.html')).href, chrome: undefined, timeout_s: 120 };
+  const o = { viewport: DEFAULT_VIEWPORT, url: `${pathToFileURL(join(ROOT, 'dist', 'incheon-map.html')).href}?scene=incheon`, chrome: undefined, timeout_s: 120 };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const value = () => {

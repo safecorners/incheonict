@@ -56,7 +56,7 @@ function setup({ iso = true } = {}) {
 
 const offsetOf = (views) => minus(xyz(views.camera.position), xyz(views.controls.target));
 
-describe('createCameraViews (기본 빌드: 아이소메트릭 없음)', () => {
+describe('createCameraViews (원근만)', () => {
   test('원근 카메라와 컨트롤을 그대로 쓰고, 거리는 카메라에서 대상까지다', () => {
     const { camera, controls, views } = setup({ iso: false });
     assert.equal(views.mode, 'perspective');
@@ -87,7 +87,7 @@ describe('createCameraViews (기본 빌드: 아이소메트릭 없음)', () => {
   });
 });
 
-describe('createCameraViews (roof-color 변형: 아이소메트릭)', () => {
+describe('createCameraViews (아이소메트릭)', () => {
   test('바꾸기 전에는 직교 카메라와 컨트롤을 만들지 않는다', () => {
     const before = OrthographicCamera.created;
     const { views, made } = setup();
@@ -245,5 +245,43 @@ describe('createCameraViews (roof-color 변형: 아이소메트릭)', () => {
     views.setMode('iso');
     assert.equal(views.camera, iso);
     assert.equal(made.length, 1);
+  });
+});
+
+describe('createCameraViews.goTo (장면으로 옮기기)', () => {
+  const PLACE = { target: [4000, 0, 3900], position: [4000, 0, 3900].map((v, i) => v + orbitOffset(900, 50, 225)[i]) };
+  const offsetFrom = (place) => minus(place.position, place.target);
+
+  test('원근이면 카메라와 대상을 그 자리에 놓고 컨트롤을 갱신한다', () => {
+    const { camera, controls, views } = setup();
+    views.goTo(PLACE);
+    assert.deepEqual(xyz(camera.position), PLACE.position);
+    assert.deepEqual(xyz(controls.target), PLACE.target);
+    assert.equal(controls.updates.length, 1);
+    assert.ok(close(views.distance_m(), 900));
+  });
+
+  test('아이소메트릭이면 같은 대상을 같은 크기로 보고, 돌던 것은 멈춘다', () => {
+    const { views, changes } = setup();
+    views.setMode('iso');
+    views.turn('ccw', 0);
+    views.goTo(PLACE);
+    views.update(0.016, ISO_TURN_MS / 2);
+    assert.equal(views.mode, 'iso');
+    assert.deepEqual(xyz(views.controls.target), PLACE.target);
+    assert.ok(close(views.distance_m(), 900));
+    assert.equal(views.bearing(), 225);
+    assert.equal(changes.length, 1);
+  });
+
+  test('아이소메트릭에서 옮긴 뒤 원근으로 돌아오면 그 장면의 원근 자리다', () => {
+    const { camera, controls, views } = setup();
+    views.setMode('iso');
+    views.goTo(PLACE);
+    assert.equal(controls.enabled, false);
+    views.setMode('perspective');
+    assert.ok(near(xyz(camera.position), PLACE.position));
+    assert.deepEqual(xyz(controls.target), PLACE.target);
+    assert.ok(near(offsetOf(views), offsetFrom(PLACE)));
   });
 });

@@ -2,6 +2,7 @@ const fmt = (n) => n.toLocaleString('ko-KR');
 
 const MODE_LEGEND = '주제';
 const VIEW_LEGEND = '보기';
+const SCENE_LEGEND = '장면';
 const ISO_VIEW = 'iso';
 const TURN_BUTTONS = [
   { turn: 'ccw', text: '⟲ 90°', name: '시계 반대 방향으로 90° 돌리기', key: 'Q' },
@@ -80,9 +81,11 @@ function viewGroup({ options, value, onChange, onTurn }) {
   };
 }
 
-const ignoreView = () => {};
+const sceneGroup = ({ options, value, onChange }) => radioGroup({ name: 'scene', legend: SCENE_LEGEND, className: 'scene-choice', dataKey: 'scene', options, value, onChange });
 
-export function createLayerPanel(root, layers, { onToggle = () => {}, mode = null, view = null } = {}) {
+const showNothing = () => {};
+
+export function createLayerPanel(root, layers, { onToggle = () => {}, mode = null, view = null, scene = null } = {}) {
   root.replaceChildren();
   const heading = document.createElement('h2');
   heading.textContent = '레이어';
@@ -114,9 +117,9 @@ export function createLayerPanel(root, layers, { onToggle = () => {}, mode = nul
     li.append(label);
     list.append(li);
   }
-  root.append(heading, ...(mode ? [modeGroup(mode).group] : []), list);
-  if (!view) return { showView: ignoreView };
-  const { group, show } = viewGroup(view);
-  root.append(group);
-  return { showView: show };
+  const views = view && viewGroup(view);
+  const scenes = scene && sceneGroup(scene);
+  const groups = [mode && modeGroup(mode), views, scenes].map((made) => made?.group);
+  root.append(...[heading, groups[0], list, groups[1], groups[2]].filter(Boolean));
+  return { showView: views?.show ?? showNothing, showScene: scenes?.show ?? showNothing };
 }

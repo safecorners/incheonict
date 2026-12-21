@@ -58,6 +58,44 @@ export const VIEW_FLAG = Object.freeze({
   default: 'perspective',
 });
 
+const SCENE_TILT_DEG = 50;
+const SCENE_BEARING_DEG = 225;
+const nearScene = (value, label, center, distance_m) => Object.freeze({
+  value, label, camera: Object.freeze({ center: Object.freeze(center), distance_m, tilt_deg: SCENE_TILT_DEG, bearing_deg: SCENE_BEARING_DEG }),
+});
+
+export const SCENES = Object.freeze([
+  nearScene('guwol', '구월동', [126.7065, 37.449], 900),
+  nearScene('jemulpo', '제물포', [126.6225, 37.4738], 800),
+  nearScene('namdong', '남동공단', [126.693, 37.401], 1300),
+  nearScene('songdo', '송도', [126.646, 37.3935], 1900),
+  Object.freeze({ value: 'incheon', label: '인천 전체', camera: null }),
+]);
+export const FIT_SCENE = 'incheon';
+
+export const SCENE_FLAG = Object.freeze({
+  id: 'scene',
+  label: '장면',
+  apply: 'runtime',
+  shorthand: false,
+  choices: Object.freeze(SCENES.map(({ value, label }) => Object.freeze({ value, label }))),
+  default: 'guwol',
+});
+
+export function sceneCamera(value, fitCamera, origin) {
+  const { camera } = SCENES.find((scene) => scene.value === value);
+  return camera ? viewCamera(camera, origin) : fitCamera;
+}
+
+const SAME_SCENE_TOLERANCE = 0.05;
+const separation = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+
+export function isAtScene(scene, { target, distance_m }) {
+  const scene_m = separation(scene.position, scene.target);
+  const tolerance_m = scene_m * SAME_SCENE_TOLERANCE;
+  return separation(scene.target, target) <= tolerance_m && Math.abs(distance_m - scene_m) <= tolerance_m;
+}
+
 export const ISO_ELEVATION_DEG = Math.atan(1 / Math.SQRT2) / RAD;
 const ISO_FIRST_BEARING_DEG = 45;
 const ISO_TURN_DEG = 90;

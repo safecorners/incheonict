@@ -8,11 +8,11 @@ import { defaultState, parseFlags, reloadHref } from '../src/techniques/flags.js
 const HERE = 'https://example.test/map.html';
 const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 
-describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기)', () => {
-  test('기법에 보기를 더한 것이고, 기법 패널에 나오는 목록은 그대로다', () => {
+describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기 + 장면)', () => {
+  test('기법에 보기와 장면을 더한 것이고, 기법 패널에 나오는 목록은 그대로다', () => {
     assert.deepEqual(PAGE_FLAGS.slice(0, TECHNIQUES.length), TECHNIQUES);
-    assert.ok(PAGE_FLAGS.some((f) => f.id === 'view'));
-    assert.ok(!TECHNIQUES.some((t) => t.id === 'view'));
+    assert.deepEqual(PAGE_FLAGS.slice(TECHNIQUES.length).map((f) => f.id), ['view', 'scene']);
+    assert.ok(!TECHNIQUES.some((t) => t.id === 'view' || t.id === 'scene'));
   });
 
   test('기본 빌드에서 ?view=iso를 알아듣고, 없으면 원근이다', () => {
@@ -33,9 +33,10 @@ describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기)', () => {
 });
 
 describe('app.js 연결 (기본 빌드가 아이소메트릭을 켠다)', () => {
-  test('주소를 읽고 다시 쓸 때 PAGE_FLAGS를 쓴다', () => {
-    assert.match(appSource, /parseFlags\(window\.location\.search, PAGE_FLAGS,/);
-    assert.match(appSource, /reloadHref\(window\.location\.href, \{[^}]*\}, PAGE_FLAGS\)/);
+  test('주소를 읽고 다시 쓸 때 측정 여부에 맞춘 같은 플래그 목록을 쓴다', () => {
+    assert.match(appSource, /const pageFlags = pageFlagsFor\(perfRun\);/);
+    assert.match(appSource, /parseFlags\(window\.location\.search, pageFlags,/);
+    assert.match(appSource, /reloadHref\(window\.location\.href, \{[^}]*\}, pageFlags\)/);
   });
 
   test('아이소메트릭 카메라를 만들 재료를 주고, 움직임을 줄이라는 설정이면 회전을 바로 끝낸다', () => {

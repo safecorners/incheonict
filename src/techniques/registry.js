@@ -1,4 +1,4 @@
-import { VIEW_FLAG } from '../camera-fit.js';
+import { FIT_SCENE, SCENE_FLAG, VIEW_FLAG } from '../camera-fit.js';
 
 export const TECHNIQUES = [
   {
@@ -42,4 +42,7 @@ export const TECHNIQUES = [
   { id: 'codec', label: '압축 코덱', apply: 'build', default: true, variant: 'codec-json' },
 ];
 
-export const PAGE_FLAGS = [...TECHNIQUES, VIEW_FLAG];
+export const PAGE_FLAGS = [...TECHNIQUES, VIEW_FLAG, SCENE_FLAG];
+const MEASURING_FLAGS = [...TECHNIQUES, VIEW_FLAG, { ...SCENE_FLAG, default: FIT_SCENE }];
+
+export const pageFlagsFor = (perfRun) => (perfRun ? MEASURING_FLAGS : PAGE_FLAGS);

@@ -5,7 +5,7 @@ import { toLocal, setOrigin } from './geo/project.js';
 import { DEFAULT_SUN_TIME, solarPosition, sunDirection } from './geo/sun.js';
 import { createBaseLayers } from './layers/base.js';
 import { wireSegments } from './layers/base-data.js';
-import { cameraOffset, fitDistance, VIEW_FLAG, ISO_TURN_MS, isoTurnForKey } from './camera-fit.js';
+import { cameraOffset, fitDistance, SCENE_FLAG, VIEW_FLAG, ISO_TURN_MS, isAtScene, isoTurnForKey, sceneCamera } from './camera-fit.js';
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
@@ -23,7 +23,7 @@ import { prepareChunkText } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
 import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch, FIRST_LAP_S } from './perf.js';
-import { PAGE_FLAGS, TECHNIQUES } from './techniques/registry.js';
+import { TECHNIQUES, pageFlagsFor } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
 import { connectMenu, labelObstacleIds } from './ui/menu.js';
@@ -48,7 +48,9 @@ function readBuildMeta() {
   }
 }
 const buildMeta = readBuildMeta();
-const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, PAGE_FLAGS, techniquesFromBuild(buildMeta));
+const perfRun = perfRequest(window.location.hash);
+const pageFlags = pageFlagsFor(perfRun);
+const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, pageFlags, techniquesFromBuild(buildMeta));
 function linkForTechnique(row) {
   if (row.id !== 'codec') return null;
   const link = variantLink(buildMeta, window.location.protocol);
@@ -57,7 +59,6 @@ function linkForTechnique(row) {
 const unknownFlagNotice = unknownFlags.length ? `모르는 플래그를 무시했습니다: ${unknownFlags.join(', ')}` : null;
 if (unknownFlagNotice) console.warn(unknownFlagNotice);
 
-const perfRun = perfRequest(window.location.hash);
 const menu = connectMenu(document, { expandAll: Boolean(perfRun) });
 const fullscreenButton = document.getElementById('menu-fullscreen');
 const fullscreen = createFullscreenToggle(documentFullscreenApi(document), {
@@ -77,7 +78,7 @@ createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES
   onChange(id, value) {
     const technique = TECHNIQUES.find((t) => t.id === id);
     if (technique.apply === 'reload') {
-      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, PAGE_FLAGS));
+      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, pageFlags));
       return;
     }
     techniques[id] = value;
@@ -178,11 +179,12 @@ for (const poly of boundary.geometry.type === 'Polygon' ? [boundary.geometry.coo
 }
 const dist_m = fitDistance(target, aoiPoints, { fov_deg: camera.fov, aspect: camera.aspect, tilt_deg: TILT_DEG, margin: 0.9 });
 const fitOffset = cameraOffset(dist_m, TILT_DEG);
-const startCamera = { target, position: target.map((v, i) => v + fitOffset[i]) };
-camera.position.set(...startCamera.position);
+const fitCamera = { target, position: target.map((v, i) => v + fitOffset[i]) };
+let scenePlace = sceneCamera(techniques.scene, fitCamera);
+camera.position.set(...scenePlace.position);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(...startCamera.target);
+controls.target.set(...scenePlace.target);
 controls.enableDamping = true;
 controls.maxPolarAngle = THREE.MathUtils.degToRad(80);
 controls.minDistance = 150;
@@ -225,8 +227,22 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
-const motionWatch = createMotionWatch();
 const xyz = ({ x, y, z }) => [x, y, z];
+let shownScene = techniques.scene;
+function showScene(scene) {
+  if (scene === shownScene) return;
+  shownScene = scene;
+  layerPanel?.showScene(scene);
+}
+const showSceneWhileThere = () => showScene(isAtScene(scenePlace, { target: xyz(views.controls.target), distance_m: views.distance_m() }) ? techniques.scene : null);
+function goToScene(scene) {
+  techniques.scene = scene;
+  scenePlace = sceneCamera(scene, fitCamera);
+  views.goTo(scenePlace);
+  showScene(scene);
+}
+
+const motionWatch = createMotionWatch();
 const cameraMoved = () => motionWatch.moved({ eye: xyz(views.lodEye()), target: xyz(views.controls.target) }, { fov_deg: camera.fov, viewportH_px: container.clientHeight });
 
 let onReadyFrame = null;
@@ -236,6 +252,7 @@ renderer.setAnimationLoop((now) => {
   views.update(elapsedSinceLastFrame_s, now);
   lastFrame_ms = now;
   const moving = cameraMoved();
+  if (moving) showSceneWhileThere();
   renderer.info.reset();
   onReadyFrame?.before();
   if (!finish) {
@@ -432,6 +449,7 @@ layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   },
   mode: { options: LAYER_MODES, value: DEFAULT_LAYER_MODE, onChange: setLayerMode },
   view: { options: VIEW_FLAG.choices, value: views.mode, onChange: (mode) => views.setMode(mode), onTurn: turnView },
+  scene: { options: SCENE_FLAG.choices, value: shownScene, onChange: goToScene },
 });
 menu.addCloseButton('layers');
 
@@ -602,6 +620,7 @@ window.__incheonMap = {
     bearing: () => views.bearing(),
     distance_m: () => views.distance_m(),
   },
+  sceneChoice: { current: () => shownScene, goTo: goToScene },
   credits,
   techniques,
   loadCpu_ms: () => loadCpu.totals(),

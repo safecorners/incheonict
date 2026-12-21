@@ -153,6 +153,12 @@ export function createCameraViews({ camera, controls, iso = null, onModeChange =
     turn(turn, now_ms) {
       active()?.turn(turn, now_ms);
     },
+    goTo({ target, position }) {
+      camera.position.set(...position);
+      controls.target.set(...target);
+      if (mode === ISO) enterIso();
+      else controls.update();
+    },
     update(elapsed_s, now_ms) {
       const view = active();
       if (view) view.update(now_ms);

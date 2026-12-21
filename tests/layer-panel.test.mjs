@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { installFakeDocument, FakeElement } from './fixtures/fake-dom.mjs';
-import { VIEW_FLAG } from '../src/camera-fit.js';
+import { SCENE_FLAG, VIEW_FLAG } from '../src/camera-fit.js';
 import { DEFAULT_LAYER_MODE, LAYER_MODES } from '../src/layers/layer-mode.js';
 
 installFakeDocument();
@@ -152,5 +152,45 @@ describe('레이어 패널의 «모형 / 소방 / 어린이» 보기', () => {
     radioFor(root, 'iso').click();
     assert.deepEqual(radios(root).filter((r) => r.checked).map((r) => r.value), ['fire', 'iso']);
     assert.deepEqual(calls, ['fire', 'iso']);
+  });
+});
+
+const sceneOption = (overrides = {}) => ({ options: SCENE_FLAG.choices, value: 'guwol', onChange: () => {}, ...overrides });
+const checkedScenes = (root) => radios(root).filter((r) => r.name === 'scene' && r.checked).map((r) => r.value);
+
+describe('레이어 패널의 «장면»', () => {
+  const withScene = (scene = {}) => {
+    const root = new FakeElement('section');
+    const panel = createLayerPanel(root, [roads(), buildings()], { view: viewOption(), scene: sceneOption(scene) });
+    return { root, panel };
+  };
+
+  test('«보기» 바로 아래에 장면 다섯 개가 라디오로 있고, 지금 장면이 골라져 있다', () => {
+    const { root } = withScene();
+    const [view, scene] = root.children.slice(-2);
+    assert.equal(view.className, 'view-mode');
+    assert.equal(scene.className, 'scene-choice');
+    assert.equal(byTag(scene, 'legend')[0].textContent, '장면');
+    assert.deepEqual(byTag(scene, 'span').map((n) => n.textContent), ['구월동', '제물포', '남동공단', '송도', '인천 전체']);
+    assert.deepEqual(checkedScenes(root), ['guwol']);
+  });
+
+  test('고르면 onChange를 그 장면으로 한 번 부른다', () => {
+    const calls = [];
+    const { root } = withScene({ onChange: (id) => calls.push(id) });
+    radios(root).find((r) => r.value === 'songdo').click();
+    assert.deepEqual(calls, ['songdo']);
+  });
+
+  test('그 자리를 떠나면 아무것도 고르지 않은 채로 두어, 같은 장면을 다시 고를 수 있다', () => {
+    const calls = [];
+    const { root, panel } = withScene({ onChange: (id) => calls.push(id) });
+    panel.showScene(null);
+    assert.deepEqual(checkedScenes(root), []);
+    radios(root).find((r) => r.value === 'guwol').click();
+    assert.deepEqual(calls, ['guwol']);
+    panel.showScene('jemulpo');
+    assert.deepEqual(checkedScenes(root), ['jemulpo']);
+    assert.deepEqual(calls, ['guwol']);
   });
 });
