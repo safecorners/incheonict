@@ -1,3 +1,5 @@
+import { VIEW_FLAG } from '../camera-fit.js';
+
 export const TECHNIQUES = [
   {
     id: 'mesh',
@@ -39,3 +41,5 @@ export const TECHNIQUES = [
   { id: 'glass', label: '글래스 패널', apply: 'runtime', default: true },
   { id: 'codec', label: '압축 코덱', apply: 'build', default: true, variant: 'codec-json' },
 ];
+
+export const PAGE_FLAGS = [...TECHNIQUES, VIEW_FLAG];

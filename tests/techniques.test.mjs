@@ -298,7 +298,7 @@ describe('?view= (처음 보기 플래그)', () => {
     assert.equal(reloadHref('http://localhost:8765/incheon-map.html', state, VIEW_FLAGS), 'http://localhost:8765/incheon-map.html?worker=off&view=iso');
   });
 
-  test('기본 빌드는 view를 모른다: 다른 모르는 플래그처럼 무시하고 목록에 남긴다', () => {
+  test('기법 목록만으로는 view를 모른다: 다른 모르는 플래그처럼 무시하고 목록에 남긴다', () => {
     const { state, unknown } = parseFlags('?view=iso', TECHNIQUES);
     assert.deepEqual([state, unknown], [defaultState(TECHNIQUES), ['view=iso']]);
     assert.equal('view' in state, false);

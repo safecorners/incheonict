@@ -1,0 +1,45 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { PAGE_FLAGS, TECHNIQUES } from '../src/techniques/registry.js';
+import { defaultState, parseFlags, reloadHref } from '../src/techniques/flags.js';
+
+const HERE = 'https://example.test/map.html';
+const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+
+describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기)', () => {
+  test('기법에 보기를 더한 것이고, 기법 패널에 나오는 목록은 그대로다', () => {
+    assert.deepEqual(PAGE_FLAGS.slice(0, TECHNIQUES.length), TECHNIQUES);
+    assert.ok(PAGE_FLAGS.some((f) => f.id === 'view'));
+    assert.ok(!TECHNIQUES.some((t) => t.id === 'view'));
+  });
+
+  test('기본 빌드에서 ?view=iso를 알아듣고, 없으면 원근이다', () => {
+    assert.deepEqual(parseFlags('?view=iso', PAGE_FLAGS).unknown, []);
+    assert.equal(parseFlags('?view=iso', PAGE_FLAGS).state.view, 'iso');
+    assert.equal(parseFlags('', PAGE_FLAGS).state.view, 'perspective');
+  });
+
+  test('기법 때문에 다시 열어도 지금 보기가 주소에 남는다', () => {
+    const state = { ...defaultState(PAGE_FLAGS), view: 'iso', worker: false };
+    assert.equal(reloadHref(HERE, state, PAGE_FLAGS), `${HERE}?worker=off&view=iso`);
+  });
+
+  test('id도 값 이름(?chunk 같은 줄임)도 서로 겹치지 않는다', () => {
+    const names = PAGE_FLAGS.flatMap((f) => [f.id, ...(f.choices && f.shorthand !== false ? f.choices.map((c) => c.value) : [])]);
+    assert.equal(new Set(names).size, names.length);
+  });
+});
+
+describe('app.js 연결 (기본 빌드가 아이소메트릭을 켠다)', () => {
+  test('주소를 읽고 다시 쓸 때 PAGE_FLAGS를 쓴다', () => {
+    assert.match(appSource, /parseFlags\(window\.location\.search, PAGE_FLAGS,/);
+    assert.match(appSource, /reloadHref\(window\.location\.href, \{[^}]*\}, PAGE_FLAGS\)/);
+  });
+
+  test('아이소메트릭 카메라를 만들 재료를 주고, 움직임을 줄이라는 설정이면 회전을 바로 끝낸다', () => {
+    assert.doesNotMatch(appSource, /iso: null/);
+    assert.match(appSource, /turnDuration_ms: reducedMotion \? 0 : ISO_TURN_MS/);
+  });
+});

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { TECHNIQUES } from '../../src/techniques/registry.js';
+import { PAGE_FLAGS } from '../../src/techniques/registry.js';
 import { parseBuildArgs } from '../build.mjs';
 import { DEFAULT_CHUNK_M } from './building-chunks.mjs';
 import { parseFlags } from '../../src/techniques/flags.js';
@@ -13,7 +13,7 @@ const CHOICES = { load: ['file', 'network', 'pages'], throttle: ['none', 'fast4g
 
 const flagList = (flags) => flags.split(',').map((s) => s.trim()).filter(Boolean);
 
-export const isNaiveRun = (run) => parseFlags(`?${flagList(run.flags).join('&')}`, TECHNIQUES).state.mesh === 'naive';
+export const isNaiveRun = (run) => parseFlags(`?${flagList(run.flags).join('&')}`, PAGE_FLAGS).state.mesh === 'naive';
 
 const isHttpUrl = (url) => typeof url === 'string' && /^https?:\/\//.test(url);
 const fetchesOverNetwork = (run) => run.load === 'network' || run.load === 'pages';
@@ -29,7 +29,7 @@ function checkRun(run, builds, pages) {
   if (!(typeof run.timeout_s === 'number' && run.timeout_s > 0)) fail(`timeout_s는 양수(초)입니다: ${run.timeout_s}`);
   if (typeof run.screens !== 'boolean') fail(`screens는 true 또는 false입니다: ${run.screens}`);
   if (run.screens && run.repeat !== 1) fail(`스크린샷 실행은 repeat 1이어야 합니다(회차마다 같은 파일을 덮어씁니다): ${run.repeat}`);
-  const { unknown } = parseFlags(`?${flagList(run.flags).join('&')}`, TECHNIQUES);
+  const { unknown } = parseFlags(`?${flagList(run.flags).join('&')}`, PAGE_FLAGS);
   if (unknown.length) fail(`앱이 모르는 플래그 ${unknown.join(', ')}`);
 }
 

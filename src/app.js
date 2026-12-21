@@ -23,7 +23,7 @@ import { prepareChunkText } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
 import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch, FIRST_LAP_S } from './perf.js';
-import { TECHNIQUES } from './techniques/registry.js';
+import { PAGE_FLAGS, TECHNIQUES } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
 import { connectMenu, labelObstacleIds } from './ui/menu.js';
@@ -48,7 +48,7 @@ function readBuildMeta() {
   }
 }
 const buildMeta = readBuildMeta();
-const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, TECHNIQUES, techniquesFromBuild(buildMeta));
+const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, PAGE_FLAGS, techniquesFromBuild(buildMeta));
 function linkForTechnique(row) {
   if (row.id !== 'codec') return null;
   const link = variantLink(buildMeta, window.location.protocol);
@@ -77,7 +77,7 @@ createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES
   onChange(id, value) {
     const technique = TECHNIQUES.find((t) => t.id === id);
     if (technique.apply === 'reload') {
-      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, TECHNIQUES));
+      window.location.assign(reloadHref(window.location.href, { ...techniques, [id]: value }, PAGE_FLAGS));
       return;
     }
     techniques[id] = value;
@@ -194,7 +194,11 @@ const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const views = createCameraViews({
   camera,
   controls,
-  iso: null,
+  iso: {
+    createControls: (isoCamera) => new OrbitControls(isoCamera, renderer.domElement),
+    fitDistance_m: dist_m,
+    turnDuration_ms: reducedMotion ? 0 : ISO_TURN_MS,
+  },
   onModeChange(mode, active) {
     techniques.view = mode;
     finish?.ao.setCamera(active);
@@ -203,15 +207,13 @@ const views = createCameraViews({
 });
 if (techniques.view === 'iso') views.setMode('iso');
 const turnView = (turn) => views.turn(turn, performance.now());
-if (views.modes.length > 1) {
-  window.addEventListener('keydown', (e) => {
-    if (views.mode !== 'iso') return;
-    const turn = isoTurnForKey(e);
-    if (!turn) return;
-    e.preventDefault();
-    turnView(turn);
-  });
-}
+window.addEventListener('keydown', (e) => {
+  if (views.mode !== 'iso') return;
+  const turn = isoTurnForKey(e);
+  if (!turn) return;
+  e.preventDefault();
+  turnView(turn);
+});
 
 function resize() {
   const { clientWidth: w, clientHeight: h } = container;
@@ -429,7 +431,7 @@ layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
     if (!on && selected?.layer === layer) select(null, true);
   },
   mode: { options: LAYER_MODES, value: DEFAULT_LAYER_MODE, onChange: setLayerMode },
-  view: views.modes.length > 1 ? { options: VIEW_FLAG.choices, value: views.mode, onChange: (mode) => views.setMode(mode), onTurn: turnView } : null,
+  view: { options: VIEW_FLAG.choices, value: views.mode, onChange: (mode) => views.setMode(mode), onTurn: turnView },
 });
 menu.addCloseButton('layers');
 

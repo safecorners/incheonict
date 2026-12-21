@@ -280,7 +280,7 @@ describe('isoTurnForKey (Q/E 키)', () => {
   });
 });
 
-describe('VIEW_FLAG (?view=, roof-color 변형만)', () => {
+describe('VIEW_FLAG (?view=)', () => {
   test('원근이 기본이고 값 이름만으로는 고르지 않는다', () => {
     assert.equal(VIEW_FLAG.id, 'view');
     assert.equal(VIEW_FLAG.default, 'perspective');

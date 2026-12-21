@@ -236,12 +236,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 기본 빌드에서 `camera-views.js`의 직교 35.26° 보기, `Q`/`E` 90° 회전, `?view=iso|perspective`를 켠다.
 
 **수용 기준:**
-- [ ] `?view=iso`로 열면 아이소메트릭으로 시작하고, 기본은 원근이다.
-- [ ] 패널의 «보기» 라디오와 90° 버튼이 나온다. `prefers-reduced-motion`이면 회전이 즉시 끝난다.
-- [ ] 기법 때문에 새로고침해도 고른 보기가 주소에 남는다.
+- [x] `?view=iso`로 열면 아이소메트릭으로 시작하고, 기본은 원근이다.
+- [x] 패널의 «보기» 라디오와 90° 버튼이 나온다. `prefers-reduced-motion`이면 회전이 즉시 끝난다.
+- [x] 기법 때문에 새로고침해도 고른 보기가 주소에 남는다.
 
 **검증:**
-- [ ] `node --test tests/page-flags.test.mjs tests/camera-views.test.mjs tests/build.test.mjs`
+- [x] `node --test tests/page-flags.test.mjs tests/camera-views.test.mjs tests/build.test.mjs`
 
 **의존:** 없음
 
