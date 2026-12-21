@@ -193,6 +193,17 @@ describe('createDevelop: 표본 한 장', () => {
     assert.deepEqual([sun.castShadow, sky.castShadow], [true, true]);
   });
 
+  test('하늘 그림자 지도는 1024²이고, 해 그림자 지도의 1/16 넓이다 (표본당 12 ms 예산)', () => {
+    const { untilDeveloping, frame, sun, sky } = setup();
+    untilDeveloping();
+    frame();
+    assert.deepEqual([sky.shadow.mapSize.x, sky.shadow.mapSize.y], [1024, 1024]);
+    assert.equal((sun.shadow.mapSize.x * sun.shadow.mapSize.y) / (sky.shadow.mapSize.x * sky.shadow.mapSize.y), 16);
+    const texel_m = (2 * sky.shadow.camera.right) / 1024;
+    const steepness = 1 / Math.max(0.45, unit([sky.position.x - sky.target.position.x, sky.position.y, sky.position.z - sky.target.position.z])[1]);
+    assert.ok(Math.abs(sky.shadow.normalBias - texel_m * steepness) < 1e-9);
+  });
+
   test('반구광은 하늘빛을 끄고 되비친 빛만 남기며, 하늘빛은 그림자를 드리우는 빛이 맡는다', () => {
     const { untilDeveloping, frame, sky } = setup();
     untilDeveloping();

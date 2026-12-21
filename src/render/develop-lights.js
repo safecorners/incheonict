@@ -4,7 +4,7 @@ import { SKY_LIGHT_PER_HEMISPHERE, WALL_FILL_PER_SKY, skySample, sunSample } fro
 import { fitSunShadow } from '../techniques/shadow.js';
 import { aimShadowLight } from './shadow-light.js';
 
-const SKY_SHADOW_MAP_SIZE = 2048;
+const SKY_SHADOW_MAP_SIZE = 1024;
 
 export function createDevelopLights({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg }) {
   const model = { sky: hemisphere.color.clone(), ground: hemisphere.groundColor.clone() };
