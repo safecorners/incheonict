@@ -110,6 +110,22 @@ describe('createSunDial (하루와 연도 다이얼)', () => {
     assert.match(skyline.getAttribute('style'), /--at: 50%/);
   });
 
+  test('값은 다이얼이 읽어 주므로 보이는 글은 따로 읽어 주지 않는다 (output은 저절로 실시간 영역이 된다)', () => {
+    const outputs = root.descendants().filter((e) => e.tagName === 'OUTPUT');
+    assert.deepEqual(outputs.map((e) => e.getAttribute('aria-live')), ['off', 'off']);
+  });
+
+  test('자라는 동안 같은 해를 프레임마다 받아도 글을 다시 쓰지 않는다', () => {
+    dial.showYear(1985);
+    const note = root.descendants().find((e) => e.className === 'year-note');
+    let written = 0;
+    Object.defineProperty(note, 'textContent', { set() { written++; }, get: () => '' });
+    dial.showYear(1985);
+    assert.equal(written, 0);
+    dial.showYear(1986);
+    assert.equal(written, 1);
+  });
+
   test('밖에서 해를 바꿔도 다이얼과 글이 따라가되 되알리지 않는다', () => {
     dial.showYear(1950);
     assert.equal(ranges()[1].value, '1950');

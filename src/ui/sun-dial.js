@@ -55,6 +55,7 @@ function dialRow({ id, name, valueClass, min, max, step, value, onInput }) {
   label.setAttribute('for', id);
   const shown = el('output', valueClass);
   shown.setAttribute('for', id);
+  shown.setAttribute('aria-live', 'off');
   const head = el('div', 'dial-head');
   head.append(label, shown);
   return { slider, head, shown };
@@ -145,7 +146,10 @@ export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false
     time.slider.setAttribute('aria-valuetext', spokenTime(minutes));
   }
 
+  let described;
   function describeYear(value) {
+    if (value === described) return;
+    described = value;
     const text = value === null ? everyYearNotice(years) : yearNotice(years, value);
     year.shown.textContent = value === null ? '모든 해' : `${value}년까지`;
     year.slider.setAttribute('aria-valuetext', text);
