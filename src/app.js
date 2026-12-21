@@ -11,6 +11,7 @@ import { createStationLayer } from './layers/stations.js';
 import { createNearest, createRedThread } from './layers/red-thread.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
 import { standsUpTo } from './layers/growth.js';
+import { GROWTH_PLAY_MS, createGrowthPlayer, growthStart } from './techniques/growth-play.js';
 import { facilityMarkerRadii, markerRadius } from './layers/facility-data.js';
 import { sortLayers } from './layers/order.js';
 import { DEFAULT_LAYER_MODE, LAYER_MODES } from './layers/layer-mode.js';
@@ -18,7 +19,7 @@ import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
 import { createNotices } from './ui/notices.js';
-import { createSunDial, yearNotice } from './ui/sun-dial.js';
+import { createSunDial, lastYearOf, yearNotice } from './ui/sun-dial.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './data/decode.js';
@@ -266,10 +267,12 @@ const motionWatch = createMotionWatch();
 const poseNow = () => ({ eye: xyz(views.lodEye()), target: xyz(views.controls.target) });
 
 let onReadyFrame = null;
+let growthPlayer = null;
 let lastFrame_ms = null;
 let lastPose = null;
 const cameraTouched = () => views.controls.autoRotate || !samePose(lastPose, poseNow());
 renderer.setAnimationLoop((now) => {
+  const growing = growthPlayer?.update(now) ?? false;
   const elapsedSinceLastFrame_s = lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000;
   if (finish?.develop.frozen && cameraTouched()) redevelop();
   const resting = finish?.develop.frozen ?? false;
@@ -288,10 +291,10 @@ renderer.setAnimationLoop((now) => {
       camera: views.camera,
       view: finish.view(),
       now_ms: now,
-      moving: moving || lightingUp,
+      moving: moving || lightingUp || growing,
       drawModel() {
         finish.update();
-        finish.ao.render({ light: moving });
+        finish.ao.render({ light: moving || growing });
       },
     });
   }
@@ -366,6 +369,9 @@ const { chunks: preparedChunks, preparedIn, timing: chunkTiming } = await prepar
 chunkPreparer?.close();
 loadCpu.add('chunkParse', chunkTiming.parse_ms);
 loadCpu.add('chunkPrepare', chunkTiming.prepare_ms);
+
+const growsOnOpen = techniques.grow === 'auto' && !perfRun && !reducedMotion;
+if (growsOnOpen) buildingLayer.setGrowth(growthStart());
 
 const facilityLayers = [createHydrantLayer(data.hydrants), createStationLayer(data.stations), createSchoolzoneLayer(data.schoolzones)];
 base.group.add(base.roads);
@@ -591,15 +597,65 @@ function growBuildings(growth) {
   redevelop();
 }
 
-createSunDial(document.getElementById('sun'), {
+const lastYear = lastYearOf(buildingLayer.years);
+let shownYear = null;
+function showYear(year) {
+  shownYear = year;
+  notices.set('year', year === null ? null : yearNotice(buildingLayer.years, year));
+}
+
+function standUpTo(year) {
+  growBuildings(year === null ? null : standsUpTo(year));
+  showYear(year);
+}
+
+function stopGrowing() {
+  growthPlayer.stop();
+  sunDial.showPlaying(false);
+}
+
+function rememberInAddress() {
+  try {
+    window.history.replaceState(null, '', reloadHref(window.location.href, techniques, pageFlags));
+  } catch (error) {
+    console.warn('자동 재생 선택을 주소에 남기지 못했습니다', error);
+  }
+}
+
+const sunDial = createSunDial(document.getElementById('sun'), {
   years: buildingLayer.years,
+  autoPlay: techniques.grow === 'auto',
+  skipsMotion: reducedMotion,
+  onPlay(on) {
+    if (on) {
+      growthPlayer.play();
+      return;
+    }
+    stopGrowing();
+    standUpTo(shownYear);
+  },
+  onAutoPlay(on) {
+    techniques.grow = on ? 'auto' : 'manual';
+    rememberInAddress();
+  },
   onMinutes(minutes) {
     sunlight.setMinutes(minutes);
     redevelop();
   },
   onYear(year) {
-    growBuildings(year === null ? null : standsUpTo(year));
-    notices.set('year', year === null ? null : yearNotice(buildingLayer.years, year));
+    stopGrowing();
+    standUpTo(year);
+  },
+});
+growthPlayer = createGrowthPlayer({
+  lastYear,
+  duration_ms: reducedMotion ? 0 : GROWTH_PLAY_MS,
+  onStep({ growth, year, playing }) {
+    const shown = year === lastYear ? null : year;
+    growBuildings(growth);
+    showYear(shown);
+    sunDial.showYear(shown);
+    sunDial.showPlaying(playing);
   },
 });
 menu.addCloseButton('sun');
@@ -642,6 +698,7 @@ document.getElementById('loading').hidden = true;
 await afterNextRender();
 perfMark('ready');
 finish.develop.prepare(views.camera);
+if (growsOnOpen) growthPlayer.play();
 const heapAtReady = performance.memory?.usedJSHeapSize ?? null;
 
 function moveCameraToDistance(distance_m) {

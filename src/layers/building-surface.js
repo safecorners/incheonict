@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { THEME } from '../theme.js';
 import { oklchToLinear } from '../color/oklab.js';
 import { YEAR_BASE } from './surface-code.js';
-import { UNKNOWN_YEAR_PLATE_M } from './growth.js';
+import { unknownHeight } from './growth.js';
 import {
   GROWTH_VERTEX,
   GROWTH_VERTEX_DECLARATIONS,
@@ -106,7 +106,7 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
   function setGrowth(growth) {
     const { year, span_years } = growth ?? EVERYONE_STANDS;
     uniforms.uGrowth.value.set(year - YEAR_BASE, span_years);
-    uniforms.uUnknownHeight.value = growth ? UNKNOWN_YEAR_PLATE_M : UNLIMITED_HEIGHT_M;
+    uniforms.uUnknownHeight.value = growth ? unknownHeight(growth) : UNLIMITED_HEIGHT_M;
   }
   setGrowth(null);
 

@@ -8,11 +8,11 @@ import { defaultState, parseFlags, reloadHref } from '../src/techniques/flags.js
 const HERE = 'https://example.test/map.html';
 const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 
-describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기 + 장면)', () => {
-  test('기법에 보기와 장면을 더한 것이고, 기법 패널에 나오는 목록은 그대로다', () => {
+describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기 + 장면 + 자라는 도시)', () => {
+  test('기법에 보기, 장면, 자라는 도시를 더한 것이고, 기법 패널에 나오는 목록은 그대로다', () => {
     assert.deepEqual(PAGE_FLAGS.slice(0, TECHNIQUES.length), TECHNIQUES);
-    assert.deepEqual(PAGE_FLAGS.slice(TECHNIQUES.length).map((f) => f.id), ['view', 'scene']);
-    assert.ok(!TECHNIQUES.some((t) => t.id === 'view' || t.id === 'scene'));
+    assert.deepEqual(PAGE_FLAGS.slice(TECHNIQUES.length).map((f) => f.id), ['view', 'scene', 'grow']);
+    assert.ok(!TECHNIQUES.some((t) => ['view', 'scene', 'grow'].includes(t.id)));
   });
 
   test('기본 빌드에서 ?view=iso를 알아듣고, 없으면 원근이다', () => {

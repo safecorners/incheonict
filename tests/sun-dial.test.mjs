@@ -2,7 +2,7 @@ import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { FIRST_YEAR, clockText, createSunDial, skylineShape, standingBy, yearNotice } from '../src/ui/sun-dial.js';
+import { FIRST_YEAR, clockText, createSunDial, lastYearOf, skylineShape, standingBy, yearNotice } from '../src/ui/sun-dial.js';
 import { DEFAULT_SUN_MINUTES, SUN_DAY } from '../src/geo/sun.js';
 import { FakeElement, installFakeDocument } from './fixtures/fake-dom.mjs';
 
@@ -20,6 +20,10 @@ describe('다이얼에 적는 글', () => {
     assert.equal(standingBy(YEARS, 1949), 1);
     assert.equal(standingBy(YEARS, 1985), 50);
     assert.equal(standingBy(YEARS, 2026), 100);
+  });
+
+  test('마지막 해는 자료에서 온다', () => {
+    assert.equal(lastYearOf(YEARS), 2026);
   });
 
   test('연도를 고르면 헐린 건물은 자료에 없다는 뜻이 드러나는 말로 적고, 연도 모름을 함께 적는다', () => {
@@ -68,8 +72,8 @@ describe('createSunDial (하루와 연도 다이얼)', () => {
     const [time, year] = ranges();
     assert.deepEqual([time.min, time.max, time.step, time.value], [String(SUN_DAY.from_min), String(SUN_DAY.to_min), '10', String(DEFAULT_SUN_MINUTES)]);
     assert.deepEqual([year.min, year.max, year.step, year.value], [String(FIRST_YEAR), '2026', '1', '2026']);
-    const labels = root.descendants().filter((e) => e.tagName === 'LABEL');
-    assert.deepEqual(labels.map((l) => l.getAttribute('for')), [time.getAttribute('id'), year.getAttribute('id')]);
+    const named = root.descendants().filter((e) => e.tagName === 'LABEL' && e.getAttribute('for'));
+    assert.deepEqual(named.map((l) => l.getAttribute('for')), [time.getAttribute('id'), year.getAttribute('id')]);
   });
 
   test('시각을 움직이면 바로 알리고, 읽어 줄 글과 보이는 글이 함께 바뀐다', () => {
@@ -113,6 +117,45 @@ describe('createSunDial (하루와 연도 다이얼)', () => {
     assert.deepEqual(calls, []);
     dial.showYear(null);
     assert.equal(textOf('year-value'), '모든 해');
+  });
+});
+
+describe('createSunDial: 자라는 도시', () => {
+  function setup(options = {}) {
+    installFakeDocument();
+    const root = new FakeElement('section');
+    const calls = [];
+    const dial = createSunDial(root, { years: YEARS, onMinutes() {}, onYear() {}, onPlay: (on) => calls.push(['play', on]), onAutoPlay: (on) => calls.push(['auto', on]), ...options });
+    const button = root.descendants().find((e) => e.className === 'grow-play');
+    const box = root.descendants().find((e) => e.type === 'checkbox');
+    return { root, calls, dial, button, box };
+  }
+
+  test('재생 단추를 누르면 재생을 알리고, 재생 중이면 멈춤 단추가 된다', () => {
+    const { calls, dial, button } = setup();
+    assert.equal(button.textContent, '자라는 도시 재생');
+    button.click();
+    dial.showPlaying(true);
+    assert.equal(button.textContent, '멈춤');
+    button.click();
+    dial.showPlaying(false);
+    assert.equal(button.textContent, '자라는 도시 재생');
+    assert.deepEqual(calls, [['play', true], ['play', false]]);
+  });
+
+  test('열 때마다 재생할지 고르는 상자는 기본으로 꺼져 있고, 바꾸면 알린다', () => {
+    const { calls, box } = setup();
+    assert.equal(box.checked, false);
+    box.click();
+    box.click();
+    assert.deepEqual(calls, [['auto', true], ['auto', false]]);
+    assert.equal(setup({ autoPlay: true }).box.checked, true);
+  });
+
+  test('움직임을 줄이라는 설정이면 애니메이션을 건너뛴다고 적는다', () => {
+    const skipped = '움직임 줄이기 설정이라 애니메이션을 건너뜁니다';
+    assert.ok(!setup().root.textContent.includes(skipped));
+    assert.ok(setup({ skipsMotion: true }).root.textContent.includes(skipped));
   });
 });
 

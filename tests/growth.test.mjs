@@ -26,6 +26,12 @@ describe('heightShare (셰이더가 세운 높이를 집기와 강조도 그대�
     }
   });
 
+  test('연도를 모르는 건물은 정한 높이까지만 올라가고, 그보다 낮은 건물은 원래 높이다', () => {
+    const rising = { year: 2030, span_years: 6, unknown_m: 5 };
+    assert.equal(20 * heightShare(rising, 0, 20), 5);
+    assert.equal(heightShare(rising, 0, 3), 1);
+  });
+
   test('«1985년까지»는 1985년 건물을 다 세우고 1986년 건물은 하나도 세우지 않는다', () => {
     assert.equal(heightShare(standsUpTo(1985), 1985, 10), 1);
     assert.equal(heightShare(standsUpTo(1985), 1986, 10), 0);

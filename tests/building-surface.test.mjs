@@ -144,6 +144,14 @@ describe('정점 변형 (GLSL을 그대로 계산)', () => {
     assert.equal(roofAt(surface, 0.2, 0), 0.2);
   });
 
+  test('연도 모름 판의 높이는 자라는 도시의 마지막에 함께 올라간다', () => {
+    const surface = createBuildingSurface();
+    surface.setGrowth({ year: 2030, span_years: 6, unknown_m: 5 });
+    assert.equal(roofAt(surface, 30, 0), 5);
+    surface.setGrowth({ year: 2030, span_years: 6 });
+    assert.equal(roofAt(surface, 30, 0), 0.5);
+  });
+
   test('자라기를 거두면 처음과 같다', () => {
     const surface = createBuildingSurface();
     const before = structuredClone({ ...uniformsOf(surface).uGrowth.value });

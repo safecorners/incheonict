@@ -2,6 +2,8 @@ import { DEFAULT_SUN_MINUTES, DEFAULT_SUN_TIME, SUN_DAY } from '../geo/sun.js';
 
 export const FIRST_YEAR = 1900;
 const TIME_STEP_MIN = 10;
+const PLAY_TEXT = '자라는 도시 재생';
+const SKIPPED_TEXT = '움직임 줄이기 설정이라 애니메이션을 건너뜁니다';
 const DATE_TEXT = `${DEFAULT_SUN_TIME.month}월 ${DEFAULT_SUN_TIME.day}일`;
 
 const countText = (n) => n.toLocaleString('ko-KR');
@@ -16,7 +18,7 @@ export function standingBy({ byYear }, year) {
   return total;
 }
 
-const lastYearOf = ({ byYear }) => Math.max(FIRST_YEAR + 1, ...byYear.keys());
+export const lastYearOf = ({ byYear }) => Math.max(FIRST_YEAR + 1, ...byYear.keys());
 
 export const yearNotice = (years, year) => `${year}년까지 지어져 지금도 서 있는 건물 ${countText(standingBy(years, year))}동 · 연도 모름 ${countText(years.unknown)}동(낮은 판)`;
 const everyYearNotice = (years) => `모든 해의 건물 ${countText(standingBy(years, Infinity))}동 · 연도 모름 ${countText(years.unknown)}동`;
@@ -54,7 +56,31 @@ function dialRow({ id, name, valueClass, min, max, step, value, onInput }) {
   return { slider, head, shown };
 }
 
-export function createSunDial(root, { years, onMinutes, onYear }) {
+function growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay }) {
+  const button = el('button', 'grow-play', PLAY_TEXT);
+  button.type = 'button';
+  let playing = false;
+  button.addEventListener('click', () => onPlay(!playing));
+  const box = el('input');
+  Object.assign(box, { type: 'checkbox', checked: autoPlay });
+  box.addEventListener('change', () => onAutoPlay(box.checked));
+  const label = el('label', 'grow-auto');
+  label.append(box, el('span', '', '열 때마다 재생'));
+  const row = el('div', 'grow');
+  row.append(button, label);
+  return {
+    nodes: skipsMotion ? [row, el('p', 'grow-note', SKIPPED_TEXT)] : [row],
+    showPlaying(on) {
+      if (on === playing) return;
+      playing = on;
+      button.textContent = on ? '멈춤' : PLAY_TEXT;
+    },
+  };
+}
+
+const ignore = () => {};
+
+export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false, skipsMotion = false, onPlay = ignore, onAutoPlay = ignore }) {
   const lastYear = lastYearOf(years);
   const chosen = (value) => (value === lastYear ? null : value);
 
@@ -90,11 +116,13 @@ export function createSunDial(root, { years, onMinutes, onYear }) {
     skyline.style.setProperty('--at', `${(((value ?? lastYear) - FIRST_YEAR) / (lastYear - FIRST_YEAR)) * 100}%`);
   }
 
+  const grow = growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay });
   describeTime(DEFAULT_SUN_MINUTES);
   describeYear(null);
-  root.replaceChildren(el('h2', '', '해와 연도'), time.head, time.slider, year.head, skyline, year.slider, note);
+  root.replaceChildren(el('h2', '', '해와 연도'), time.head, time.slider, year.head, skyline, year.slider, note, ...grow.nodes);
 
   return {
+    showPlaying: grow.showPlaying,
     showYear(value) {
       year.slider.value = value ?? lastYear;
       describeYear(value);

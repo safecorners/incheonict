@@ -496,8 +496,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 패널에서 자동 재생 켜기/끄기와 수동 재생 버튼을 고른다. 셰이더가 옥상 정점의 높이만 바꾼다.
 
 **수용 기준:**
-- [ ] 기본은 수동이다. `prefers-reduced-motion`이면 애니메이션을 건너뛴다.
-- [ ] 그림자와 깊이도 같은 높이를 쓴다.
+- [x] 기본은 수동이다. `prefers-reduced-motion`이면 애니메이션을 건너뛴다.
+- [x] 그림자와 깊이도 같은 높이를 쓴다.
 
 **검증:** `node --test tests/sun-dial.test.mjs tests/building-surface.test.mjs`
 

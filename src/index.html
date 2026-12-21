@@ -133,6 +133,13 @@
   #sun input[type="range"]:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 6px; }
   #sun .skyline { height: 44px; margin: 4px 8px 0; background: linear-gradient(90deg, var(--ink-muted) var(--at), var(--slider-fill) var(--at)); }
   #sun .year-note { margin: 4px 0 0; font-size: 12px; color: var(--ink-muted); word-break: keep-all; }
+  #sun .grow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--glass-edge); }
+  #sun .grow-play { min-height: 34px; padding: 4px 12px; border: 1px solid var(--grid-major); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  #sun .grow-play:hover { background: var(--hover-strong); }
+  #sun .grow-play:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #sun .grow-auto { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 12px; cursor: pointer; }
+  #sun .grow-auto input { margin: 0; accent-color: var(--ink); }
+  #sun .grow-note { margin: 6px 0 0; font-size: 12px; color: var(--ink-muted); }
   #info { top: 112px; left: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100vh - 184px); overflow: auto; box-sizing: border-box; }
   #info[hidden] { display: none; }
   #info.pinned { outline: 1.5px solid var(--ink); }
