@@ -1,5 +1,5 @@
 import { decodeBuildingGeometry } from './decode.js';
-import { buildExtrusion, buildingBounds, indexArrayFor, shadeColors, wireIndices } from '../layers/building-mesh.js';
+import { buildExtrusion, buildingBounds, buildingSurfaceCodes, indexArrayFor, wireIndices } from '../layers/building-mesh.js';
 
 function chunkBox(bounds, heights, count) {
   const box = [Infinity, 0, Infinity, -Infinity, 0, -Infinity];
@@ -15,14 +15,16 @@ function chunkBox(bounds, heights, count) {
 
 export function prepareChunk(payload, triangulate, { wire = false } = {}) {
   const d = decodeBuildingGeometry(payload);
-  const g = buildExtrusion(d, triangulate);
+  const surface = buildingSurfaceCodes(d);
+  const g = buildExtrusion(d, triangulate, surface);
   const { bounds, heights } = buildingBounds(d);
   const indices = indexArrayFor(g.positions.length / 3, g.indices.length);
   indices.set(g.indices);
   const chunk = {
     count: d.count,
     positions: g.positions,
-    colors: shadeColors(g.shade),
+    codes: g.codes,
+    surface,
     indices,
     triStart: g.triStart,
     triangleCount: g.triangleCount,
@@ -46,20 +48,20 @@ export function prepareChunkText(text, triangulate, options, now = () => perform
 export function mergeChunks(chunks) {
   const sum = (key) => chunks.reduce((s, c) => s + c[key].length, 0);
   const positions = new Float32Array(sum('positions'));
-  const colors = new Uint8Array(sum('colors'));
+  const codes = new Uint8Array(sum('codes'));
   const indices = new Uint32Array(sum('indices'));
   let vertexOffset = 0;
   let floatOffset = 0;
   let indexOffset = 0;
   for (const c of chunks) {
     positions.set(c.positions, floatOffset);
-    colors.set(c.colors, floatOffset);
+    codes.set(c.codes, floatOffset);
     for (let k = 0; k < c.indices.length; k++) indices[indexOffset + k] = c.indices[k] + vertexOffset;
     floatOffset += c.positions.length;
     indexOffset += c.indices.length;
     vertexOffset += c.positions.length / 3;
   }
-  return { positions, colors, indices, triangleCount: indices.length / 3 };
+  return { positions, codes, indices, triangleCount: indices.length / 3 };
 }
 
 export function triangulatorFrom({ ShapeUtils, Vector2 }) {

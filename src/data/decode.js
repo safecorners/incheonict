@@ -44,7 +44,7 @@ function geometryFromJson(p) {
     }
     buildingPoly[i + 1] = polyRing.length - 1;
   });
-  return withPolygons({ count, xz: Float64Array.from(xz), heights: Float32Array.from(p.buildings, (b) => b.height_m), buildingPoly, polyRing, ringVert });
+  return withPolygons({ count, xz: Float64Array.from(xz), heights: Float32Array.from(p.buildings, (b) => b.height_m), floors: Uint16Array.from(p.buildings, (b) => b.floors ?? 0), buildingPoly, polyRing, ringVert });
 }
 
 function withPolygons(g) {
@@ -99,7 +99,7 @@ export function decodeBuildingGeometry(p) {
   const heights = new Float32Array(count);
   for (let i = 0; i < count; i++) heights[i] = height[i] / 100;
 
-  return withPolygons({ count, xz, heights, buildingPoly, polyRing, ringVert });
+  return withPolygons({ count, xz, heights, floors: Uint16Array.from(decodeInts(p.floors)), buildingPoly, polyRing, ringVert });
 }
 
 function attributesOfRecord(b) {

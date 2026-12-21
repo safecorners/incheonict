@@ -69,6 +69,7 @@ export const THEME_A = {
   materials: {
     selectFill: { opacity: 0.16 },
     halo: { opacity: 0.85 },
+    buildingSurface: { wallBase: 196 / 255 },
   },
   post: {
     ao: { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 },

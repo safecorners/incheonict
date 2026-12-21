@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { prepareChunk, prepareChunkText, mergeChunks, triangulatorFrom, chunkTransferables } from '../src/data/building-chunk.js';
 import { encodeBuildings } from '../src/geo/codec.js';
 import { decodeBuildings } from '../src/data/decode.js';
-import { buildExtrusion, rayBoxSpan, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { buildExtrusion, rayBoxSpan } from '../src/layers/building-mesh.js';
+import { readSurfaceCode } from '../src/layers/surface-code.js';
 
 const ORIGIN = { lon: 126.70, lat: 37.40 };
 const fan = (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]);
 const square = (lon, lat, d = 0.0001) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
-const building = (lon, lat, height_m) => ({ id: `b${lon}`, ring: square(lon, lat), height_m, heightSource: 'height', area_m2: 100, pnu: '2820010300101230001' });
-const payload = () => JSON.parse(JSON.stringify(encodeBuildings([building(126.7001, 37.4001, 12), building(126.7010, 37.4003, 30.5)], ORIGIN)));
+const building = (lon, lat, height_m, floors) => ({ id: `b${lon}`, ring: square(lon, lat), height_m, heightSource: 'height', floors, area_m2: 100, pnu: '2820010300101230001' });
+const payload = () => JSON.parse(JSON.stringify(encodeBuildings([building(126.7001, 37.4001, 12, 4), building(126.7010, 37.4003, 30.5)], ORIGIN)));
 
 describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
   const p = payload();
@@ -29,9 +30,18 @@ describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
     assert.ok(chunk.indices instanceof Uint16Array);
   });
 
-  test('색은 벽 아래·위 명암을 RGB로 편 것이다', () => {
-    assert.equal(chunk.colors.length, chunk.positions.length);
-    assert.deepEqual([...chunk.colors.subarray(0, 6)], [WALL_BASE_SHADE, WALL_BASE_SHADE, WALL_BASE_SHADE, 255, 255, 255]);
+  test('표면 코드는 정점마다 3바이트로, V4까지의 정점 색과 크기가 같다 (정점 버퍼 증가 0 B)', () => {
+    const vertices = chunk.positions.length / 3;
+    assert.ok(chunk.codes instanceof Uint8Array);
+    assert.equal(chunk.codes.byteLength, 3 * vertices);
+    assert.equal(chunk.positions.byteLength + chunk.codes.byteLength, (12 + 3) * vertices);
+    assert.equal('colors' in chunk, false);
+  });
+
+  test('건물마다 코드(surface)를 따로 두어 상자 단순화와 연도 세기가 함께 쓴다', () => {
+    assert.equal(chunk.surface.length, 3 * chunk.count);
+    assert.deepEqual([0, 1].map((i) => readSurfaceCode(chunk.surface, 3 * i).floors), [4, 0]);
+    assert.deepEqual({ ...readSurfaceCode(chunk.codes, 0) }, readSurfaceCode(chunk.surface, 0));
   });
 
   test('건물마다 바닥 bbox(x0, z0, x1, z1)와 높이를 담는다', () => {
@@ -89,9 +99,9 @@ describe('mergeChunks (merge: 모든 조각을 메시 하나로)', () => {
   const b = prepareChunk(JSON.parse(JSON.stringify(encodeBuildings([building(126.7100, 37.4100, 7)], ORIGIN))), fan);
   const merged = mergeChunks([a, b]);
 
-  test('위치·색은 조각 순서대로 이어 붙인다', () => {
+  test('위치·표면 코드는 조각 순서대로 이어 붙인다', () => {
     assert.deepEqual([...merged.positions], [...a.positions, ...b.positions]);
-    assert.deepEqual([...merged.colors], [...a.colors, ...b.colors]);
+    assert.deepEqual([...merged.codes], [...a.codes, ...b.codes]);
   });
 
   test('뒤 조각 인덱스는 앞 조각 정점 수만큼 밀린다 (32비트)', () => {

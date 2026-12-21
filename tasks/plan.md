@@ -109,7 +109,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 
 #### 단계 4: 켜와 선
 - [x] Task 19: 높이 이상치 정제 (층당 30 m 초과)
-- [ ] Task 20: 정점 `surfaceCode` 인코딩 (0 B 증가)
+- [x] Task 20: 정점 `surfaceCode` 인코딩 (0 B 증가)
 - [ ] Task 21: 표면 셰이더와 앵커 테스트
 - [ ] Task 22: 층 선과 윗선 접힘 (`?strata=off`)
 - [ ] Task 23: 가까운 조각의 연필선

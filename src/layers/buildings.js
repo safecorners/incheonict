@@ -4,6 +4,8 @@ import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice, roofOnly
 import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createWireStage } from './wire-stage.js';
+import { createBuildingSurface } from './building-surface.js';
+import { CODE_BYTES } from './surface-code.js';
 import { farChunks } from '../techniques/lod.js';
 import { drawOverDeveloped } from '../render/view-layers.js';
 import { THEME } from '../theme.js';
@@ -12,12 +14,15 @@ const COLORS = THEME.scene.buildings;
 
 export const triangulate = triangulatorFrom(THREE);
 
+const SURFACE_CODE = 'surfaceCode';
+const codeAttribute = (codes) => new THREE.BufferAttribute(codes, CODE_BYTES);
+
 const ignoreRaycast = () => {};
 const fullBuilt = (total) => ({ built: total, total, cutoff: null });
 const buildingTotal = (chunks) => chunks.reduce((s, c) => s + c.count, 0);
 
 export const wireUploadBytes = (c) => c.positions.byteLength + c.wire.byteLength;
-const faceUploadBytes = (c) => c.colors.byteLength + c.indices.byteLength;
+const faceUploadBytes = (c) => c.codes.byteLength + c.indices.byteLength;
 
 function applyBox(geometry, box) {
   if (!box) {
@@ -52,10 +57,10 @@ function createFaceMeshes(material) {
   };
 }
 
-function meshFrom({ colors, indices }, faces, position, box) {
+function meshFrom({ codes, indices }, faces, position, box) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', position);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
+  geometry.setAttribute(SURFACE_CODE, codeAttribute(codes));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   applyBox(geometry, box);
   return faces.make(geometry);
@@ -93,7 +98,7 @@ function buildingMesh(c, i, faces) {
   const { first, count, indices } = buildingSlice(c, i);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(c.positions.subarray(3 * first, 3 * (first + count)), 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(c.colors.subarray(3 * first, 3 * (first + count)), 3, true));
+  geometry.setAttribute(SURFACE_CODE, codeAttribute(c.codes.subarray(CODE_BYTES * first, CODE_BYTES * (first + count))));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   return faces.make(geometry);
 }
@@ -116,7 +121,7 @@ function naiveBody(chunks, faces, { onShown, now }) {
 }
 
 const BODIES = { chunk: chunkBody, merge: mergedBody, naive: naiveBody };
-const SHARED_WITH_FULL = ['position', 'color'];
+const SHARED_WITH_FULL = ['position', SURFACE_CODE];
 
 function simplifiedGeometry(shape, c, full) {
   const geometry = new THREE.BufferGeometry();
@@ -126,7 +131,7 @@ function simplifiedGeometry(shape, c, full) {
   } else {
     const box = boxArrays(c);
     geometry.setAttribute('position', new THREE.BufferAttribute(box.positions, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(box.colors, 3, true));
+    geometry.setAttribute(SURFACE_CODE, codeAttribute(box.codes));
     geometry.setIndex(new THREE.BufferAttribute(box.indices, 1));
   }
   applyBox(geometry, c.box);
@@ -214,10 +219,8 @@ function createChunkPicking(chunks) {
   };
 }
 
-const faceMaterial = () => new THREE.MeshLambertMaterial({ color: COLORS.face, vertexColors: true, flatShading: true });
-
 export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, now = () => performance.now() }) {
-  const material = faceMaterial();
+  const surface = createBuildingSurface();
   const wireMaterial = new THREE.LineBasicMaterial({ color: COLORS.wire });
   const facesSharePositions = meshMode === 'chunk';
   const positionAttributes = new Array(chunkCount).fill(null);
@@ -238,7 +241,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
   drawOverDeveloped(selectFill, selectEdges);
 
-  const faces = createFaceMeshes(material);
+  const faces = createFaceMeshes(surface.paper);
   const lod = createChunkLod(faces);
   const wires = createWireStage({
     attach(k, c) {

@@ -384,8 +384,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `color`(Uint8×3) 자리에 건물 난수·옥상 여부, 사용승인연도, 층수를 넣는다.
 
 **수용 기준:**
-- [ ] 인코딩 → 디코딩 왕복이 맞고 정점 버퍼 증가가 0 B다.
-- [ ] `boxArrays`, `mergeChunks`, `naive` 모드가 같은 속성을 받는다.
+- [x] 인코딩 → 디코딩 왕복이 맞고 정점 버퍼 증가가 0 B다.
+- [x] `boxArrays`, `mergeChunks`, `naive` 모드가 같은 속성을 받는다.
 
 **검증:** `node --test tests/building-mesh.test.mjs tests/building-chunk.test.mjs`
 

@@ -76,7 +76,7 @@ describe('createChunkPreparer (워커에 조각 준비 맡기기)', () => {
     const preparer = createChunkPreparer({ source, threeCoreUrl, spawn: vmSpawn });
     const fromWorker = await preparer.prepare('data-buildings-0', text);
     const onMain = prepareChunk(JSON.parse(text), triangulatorFrom(fakeThree));
-    for (const key of ['positions', 'colors', 'indices', 'triStart', 'bounds', 'heights']) {
+    for (const key of ['positions', 'codes', 'surface', 'indices', 'triStart', 'bounds', 'heights']) {
       assert.equal(fromWorker[key].constructor, onMain[key].constructor, key);
       assert.deepEqual([...fromWorker[key]], [...onMain[key]], key);
     }

@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildingVertexStarts, buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, wireIndices, roofOnlyIndices, boxArrays, WALL_BASE_SHADE } from '../src/layers/building-mesh.js';
+import { buildingVertexStarts, buildExtrusion, buildingAtTriangle, createBuildingPicker, buildingCard, buildingSlice, buildingBounds, wireIndices, roofOnlyIndices, boxArrays, buildingSurfaceCodes } from '../src/layers/building-mesh.js';
+import { readSurfaceCode } from '../src/layers/surface-code.js';
 
 function decoded(buildings) {
   const xz = [];
@@ -56,10 +57,9 @@ describe('buildExtrusion', () => {
     }
   });
 
-  test('벽 아래쪽은 어둡게, 위쪽은 밝게 칠한다 (앰비언트 오클루전 느낌)', () => {
-    assert.equal(g.shade[0], WALL_BASE_SHADE);
-    assert.equal(g.shade[1], 255);
-    assert.ok(WALL_BASE_SHADE < 255);
+  test('정점마다 3바이트 표면 코드를 달고, 지붕 정점에만 옥상 비트를 켠다', () => {
+    assert.equal(g.codes.length, g.positions.length);
+    for (let k = 0; k < g.positions.length / 3; k++) assert.equal(readSurfaceCode(g.codes, 3 * k).isTop, g.positions[3 * k + 1] > 0, `정점 ${k}`);
   });
 
   test('구멍 링의 벽도 만들고, 삼각분할에 구멍을 넘긴다', () => {
@@ -218,13 +218,14 @@ describe('roofOnlyIndices (lod 후보 1: 지붕면만)', () => {
 
 describe('boxArrays (lod 후보 2: 건물 bbox 상자)', () => {
   const g = { count: 2, bounds: Float32Array.from([0, 0, 10, 20, 30, 5, 34, 7]), heights: Float32Array.from([12, 3]) };
-  const box = boxArrays(g);
+  const surface = Uint8Array.from([80, 185, 4, 126, 0, 0]);
+  const box = boxArrays({ ...g, surface });
   const at = (i) => [box.positions[3 * i], box.positions[3 * i + 1], box.positions[3 * i + 2]];
 
   test('건물마다 정점 8개, 삼각형 10개(벽 4면 + 지붕)다', () => {
     assert.equal(box.positions.length, 2 * 8 * 3);
     assert.equal(box.indices.length, 2 * 10 * 3);
-    assert.equal(box.colors.length, box.positions.length);
+    assert.equal(box.codes.length, box.positions.length);
   });
 
   test('바닥은 y=0, 지붕은 건물 높이이고 x·z는 bbox 모서리다', () => {
@@ -249,8 +250,32 @@ describe('boxArrays (lod 후보 2: 건물 bbox 상자)', () => {
     }
   });
 
-  test('색은 압출과 같게 바닥 정점이 어둡고 지붕 정점이 희다', () => {
-    for (let k = 0; k < 16; k++) assert.equal(box.colors[3 * k], at(k)[1] === 0 ? WALL_BASE_SHADE : 255);
+  test('표면 코드는 압출과 같게 건물의 난수·연도·층수에 지붕 정점만 옥상 비트를 켠다', () => {
+    for (let k = 0; k < 16; k++) {
+      const owner = Math.floor(k / 8);
+      assert.deepEqual(readSurfaceCode(box.codes, 3 * k), { ...readSurfaceCode(surface, 3 * owner), isTop: at(k)[1] > 0 });
+    }
+  });
+});
+
+describe('buildingSurfaceCodes (건물마다 표면 코드 3바이트)', () => {
+  const d = { ...decoded([{ polys: [[square(0, 0, 10)]], h: 12 }, { polys: [[square(100, 0, 10)], [square(200, 0, 5)]], h: 3 }]), floors: Uint16Array.from([4, 0]), years: Uint16Array.from([1985, 0]) };
+  const surface = buildingSurfaceCodes(d);
+
+  test('연도와 층수를 담고 옥상 비트는 끈다', () => {
+    assert.equal(surface.length, 6);
+    const [a, b] = [0, 1].map((i) => readSurfaceCode(surface, 3 * i));
+    assert.deepEqual([a.year, a.floors, a.isTop], [1985, 4, false]);
+    assert.deepEqual([b.year, b.floors, b.isTop], [0, 0, false]);
+  });
+
+  test('압출은 떨어진 부분까지 건물의 모든 정점에 같은 코드를 쓴다', () => {
+    const { codes } = buildExtrusion(d, fan);
+    const starts = buildingVertexStarts(d);
+    for (let i = 0; i < d.count; i++) {
+      const expected = readSurfaceCode(surface, 3 * i);
+      for (let v = starts[i]; v < starts[i + 1]; v++) assert.deepEqual({ ...readSurfaceCode(codes, 3 * v), isTop: false }, expected, `정점 ${v}`);
+    }
   });
 });
 

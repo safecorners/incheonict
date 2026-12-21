@@ -157,7 +157,7 @@ describe('createBuildingLayer: lod (먼 조각 단순화)', () => {
     assert.equal(layer.updateLod(far), false);
   });
 
-  test('roof는 원래 조각의 위치·색 버퍼를 함께 쓰고, 형상을 바꿀 때 그 버퍼는 놓지 않는다', async () => {
+  test('roof는 원래 조각의 위치·표면 코드 버퍼를 함께 쓰고, 형상을 바꿀 때 그 버퍼는 놓지 않는다', async () => {
     const chunks = twoChunks();
     const layer = await lodLayer(chunks);
     layer.setLodShape('roof');
@@ -167,14 +167,14 @@ describe('createBuildingLayer: lod (먼 조각 단순화)', () => {
     assert.equal(roofs.length, 2);
     roofs.forEach((r, k) => {
       assert.equal(r.geometry.getAttribute('position'), faces[k].geometry.getAttribute('position'));
-      assert.equal(r.geometry.getAttribute('color'), faces[k].geometry.getAttribute('color'));
+      assert.equal(r.geometry.getAttribute('surfaceCode'), faces[k].geometry.getAttribute('surfaceCode'));
     });
     layer.setLodShape('box');
     assert.deepEqual(named(layer.object3d, 'buildings-lod-'), []);
     assert.ok(roofs.every((r) => r.geometry.disposed));
     for (const f of faces) {
       assert.ok(!releasedByDispose.includes(f.geometry.getAttribute('position')));
-      assert.ok(!releasedByDispose.includes(f.geometry.getAttribute('color')));
+      assert.ok(!releasedByDispose.includes(f.geometry.getAttribute('surfaceCode')));
     }
   });
 
@@ -189,6 +189,37 @@ describe('createBuildingLayer: lod (먼 조각 단순화)', () => {
     const boxPositions = boxes.map((b) => b.geometry.getAttribute('position'));
     layer.setLodShape('roof');
     for (const p of boxPositions) assert.ok(releasedByDispose.includes(p));
+  });
+});
+
+describe('createBuildingLayer: 표면 코드 속성', () => {
+  const FACES = { chunk: 'buildings-chunk-', merge: 'buildings-merged', naive: '' };
+  const facesOf = (layer, prefix) => descendants(layer.object3d).filter((o) => o.geometry?.index && o.name.startsWith(prefix) && o.renderOrder !== 5);
+
+  for (const [mesh, prefix] of Object.entries(FACES)) {
+    test(`${mesh}: 면마다 surfaceCode(Uint8×3, 정규화하지 않음)를 달고 색 속성은 없다`, async () => {
+      const chunks = twoChunks();
+      const layer = createBuildingLayer({ mesh, attributesOf, count: 2, chunkCount: 2 });
+      await layer.fill(chunks);
+      const faces = facesOf(layer, prefix);
+      assert.ok(faces.length > 0);
+      const bytes = faces.flatMap((f) => [...f.geometry.getAttribute('surfaceCode').array]);
+      assert.deepEqual(bytes, chunks.flatMap((c) => [...c.codes]));
+      for (const f of faces) {
+        assert.equal(f.geometry.getAttribute('surfaceCode').normalized, false);
+        assert.equal(f.geometry.getAttribute('surfaceCode').itemSize, 3);
+        assert.equal(f.geometry.getAttribute('color'), undefined);
+      }
+    });
+  }
+
+  test('상자로 단순화한 조각도 surfaceCode를 단다', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: 2 });
+    await layer.fill(chunks);
+    layer.setLod(500);
+    layer.updateLod({ x: 1e6, y: 1e5, z: 1e6 });
+    for (const box of named(layer.object3d, 'buildings-lod-')) assert.equal(box.geometry.getAttribute('surfaceCode').array.length, box.geometry.getAttribute('position').array.length);
   });
 });
 

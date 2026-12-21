@@ -1,4 +1,4 @@
-export const WALL_BASE_SHADE = 196;
+import { CODE_BYTES, buildingNoise, withRoofBit, writeSurfaceCode } from './surface-code.js';
 
 const VERTICES_PER_RING_VERTEX = 2;
 
@@ -14,23 +14,36 @@ function ringArea(xz, from, to) {
   return s / 2;
 }
 
-export function buildExtrusion(d, triangulate) {
+export function buildingSurfaceCodes({ count, xz, ringVert, polyRing, buildingPoly, floors, years }) {
+  const surface = new Uint8Array(CODE_BYTES * count);
+  for (let i = 0; i < count; i++) {
+    const corner = ringVert[polyRing[buildingPoly[i]]];
+    writeSurfaceCode(surface, CODE_BYTES * i, { noise: buildingNoise(xz[2 * corner], xz[2 * corner + 1]), isTop: false, year: years?.[i] ?? 0, floors: floors?.[i] ?? 0 });
+  }
+  return surface;
+}
+
+export function buildExtrusion(d, triangulate, surface = buildingSurfaceCodes(d)) {
   const { count, xz, heights, ringVert, polyRing, buildingPoly } = d;
   const V = xz.length / 2;
   const positions = new Float32Array(V * 2 * 3);
-  const shade = new Uint8Array(V * 2);
+  const codes = new Uint8Array(V * 2 * CODE_BYTES);
   const vertexHeight = new Float32Array(V);
   for (let i = 0; i < count; i++) {
     const v0 = ringVert[polyRing[buildingPoly[i]]];
     const v1 = ringVert[polyRing[buildingPoly[i + 1]]];
     vertexHeight.fill(heights[i], v0, v1);
+    const wallCode = surface.subarray(CODE_BYTES * i, CODE_BYTES * (i + 1));
+    const roofCode = withRoofBit(wallCode);
+    for (let k = v0; k < v1; k++) {
+      codes.set(wallCode, CODE_BYTES * 2 * k);
+      codes.set(roofCode, CODE_BYTES * (2 * k + 1));
+    }
   }
   for (let k = 0; k < V; k++) {
     const x = xz[2 * k];
     const z = xz[2 * k + 1];
     positions.set([x, 0, z, x, vertexHeight[k], z], 6 * k);
-    shade[2 * k] = WALL_BASE_SHADE;
-    shade[2 * k + 1] = 255;
   }
 
   let roofBound = 0;
@@ -84,7 +97,7 @@ export function buildExtrusion(d, triangulate) {
     }
   }
   triStart[count] = t;
-  return { positions, shade, indices: indices.subarray(0, 3 * t), triStart, triangleCount: t };
+  return { positions, codes, indices: indices.subarray(0, 3 * t), triStart, triangleCount: t };
 }
 
 const UINT16_LIMIT = 65536;
@@ -149,12 +162,6 @@ export function rayBoxSpan(o, d, min, max) {
   return [t0, t1];
 }
 
-export function shadeColors(shade) {
-  const colors = new Uint8Array(shade.length * 3);
-  for (let i = 0; i < shade.length; i++) colors.fill(shade[i], 3 * i, 3 * i + 3);
-  return colors;
-}
-
 export function wireIndices(ringVert) {
   const ringVertices = ringVert[ringVert.length - 1];
   const wire = indexArrayFor(2 * ringVertices, 4 * ringVertices);
@@ -189,20 +196,22 @@ export function roofOnlyIndices(indices) {
 
 const BOX_CORNERS = [[0, 1], [2, 1], [2, 3], [0, 3]];
 
-export function boxArrays({ count, bounds, heights }) {
+export function boxArrays({ count, bounds, heights, surface }) {
   const positions = new Float32Array(count * 8 * 3);
-  const colors = new Uint8Array(count * 8 * 3);
+  const codes = new Uint8Array(count * 8 * CODE_BYTES);
   const indices = indexArrayFor(count * 8, count * 30);
   let w = 0;
   const tri = (a, b, c) => { indices[w++] = a; indices[w++] = b; indices[w++] = c; };
   for (let i = 0; i < count; i++) {
     const first = 8 * i;
+    const wallCode = surface.subarray(CODE_BYTES * i, CODE_BYTES * (i + 1));
+    const roofCode = withRoofBit(wallCode);
     BOX_CORNERS.forEach(([xAt, zAt], c) => {
       const x = bounds[4 * i + xAt];
       const z = bounds[4 * i + zAt];
       positions.set([x, 0, z, x, heights[i], z], 3 * (first + 2 * c));
-      colors.fill(WALL_BASE_SHADE, 3 * (first + 2 * c), 3 * (first + 2 * c + 1));
-      colors.fill(255, 3 * (first + 2 * c + 1), 3 * (first + 2 * c + 2));
+      codes.set(wallCode, CODE_BYTES * (first + 2 * c));
+      codes.set(roofCode, CODE_BYTES * (first + 2 * c + 1));
     });
     for (let c = 0; c < 4; c++) {
       const a = first + 2 * c;
@@ -213,7 +222,7 @@ export function boxArrays({ count, bounds, heights }) {
     tri(first + 1, first + 7, first + 5);
     tri(first + 1, first + 5, first + 3);
   }
-  return { positions, colors, indices };
+  return { positions, codes, indices };
 }
 
 export function buildingBounds(d) {
