@@ -138,6 +138,18 @@ describe('createBuildingLayer: lod (먼 조각 단순화)', () => {
     assert.equal(layer.updateLod(far), true);
   });
 
+  test('그림자 지도에 찍히지 않는 조각만 바뀌었으면 거짓이다. 메시는 그래도 바뀐다', async () => {
+    const chunks = twoChunks();
+    const layer = await lodLayer(chunks);
+    const [x, z] = centerOf(chunks[0], 0);
+    const only = (k) => (box) => box === chunks[k].box;
+    layer.updateLod(far);
+    assert.equal(layer.updateLod({ x, y: 50, z }, only(1)), false);
+    assert.equal(named(layer.object3d, 'buildings-chunk-')[0].visible, true);
+    layer.updateLod(far);
+    assert.equal(layer.updateLod({ x, y: 50, z }, only(0)), true);
+  });
+
   test('단순화할 조각이 없으면 아무것도 바뀌지 않는다', async () => {
     const layer = createBuildingLayer({ mesh: 'merge', attributesOf, count: 2, chunkCount: 2 });
     await layer.fill(twoChunks());

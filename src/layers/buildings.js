@@ -179,14 +179,14 @@ function createChunkLod(faces) {
       clearSimplified();
       shape = value;
     },
-    update(eye) {
+    update(eye, matters) {
       if (!full) return false;
       const far = farChunks(boxes, [eye.x, eye.y, eye.z], distance_m);
       let changed = simplifiedDiscarded;
       simplifiedDiscarded = false;
       for (let k = 0; k < full.length; k++) {
         const simplify = far[k] === 1;
-        changed ||= full[k].visible === simplify;
+        changed ||= full[k].visible === simplify && matters(boxes[k]);
         full[k].visible = !simplify;
         if (simplify) simplifiedMesh(k).visible = true;
         else if (simplified[k]) simplified[k].visible = false;
@@ -291,7 +291,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     showWire: (k, c) => wires.show(k, c),
     setLod: (distance_m) => lod.setDistance(distance_m),
     setLodShape: (shape) => lod.setShape(shape),
-    updateLod: (eye) => lod.update(eye),
+    updateLod: (eye, matters = () => true) => lod.update(eye, matters),
     setShadows: (on) => faces.setShadows(on),
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;

@@ -532,7 +532,7 @@ onReadyFrame = {
     const castersChanged = [
       updateMarkerScale(),
       ...layers.map((layer) => layer.setViewDistance?.(views.distance_m())),
-      buildingLayer.updateLod(views.lodEye()),
+      buildingLayer.updateLod(views.lodEye(), finish.sunShadow.reaches),
     ].some(Boolean);
     if (castersChanged) finish.sunShadow.invalidate();
   },

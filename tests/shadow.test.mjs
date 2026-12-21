@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fitSunShadow, SHADOW_MAP_SIZE } from '../src/techniques/shadow.js';
+import { fitSunShadow, reachesShadowMap, SHADOW_MAP_SIZE } from '../src/techniques/shadow.js';
 
 const SUN = [-3000, 6000, 2000];
 const view = (over = {}) => ({ target: [1000, 0, -2000], viewDistance_m: 6000, fov_deg: 35, aspect: 16 / 9, sunPosition: SUN, ...over });
@@ -81,5 +81,29 @@ describe('fitSunShadow (그림자 카메라를 보이는 땅에 맞춤)', () => 
     const [full, half] = [undefined, SHADOW_MAP_SIZE / 2].map((mapSize) => fitSunShadow(view({ mapSize })));
     assert.equal(half.normalBias_m, 2 * full.normalBias_m);
     assert.equal(half.halfSize_m, full.halfSize_m);
+  });
+});
+
+describe('reachesShadowMap (이 상자가 지금 그림자 지도에 찍히는지)', () => {
+  const fit = fitSunShadow(view({ target: [0, 0, 0], viewDistance_m: 900 }));
+  const boxAt = (x, z, height_m = 30) => [x - 50, 0, z - 50, x + 50, height_m, z + 50];
+
+  test('보이는 땅의 상자는 찍히고, 그림자 상자에서 먼 상자는 찍히지 않는다', () => {
+    assert.equal(reachesShadowMap(fit, boxAt(0, 0)), true);
+    assert.equal(reachesShadowMap(fit, boxAt(4000, 0)), false);
+    assert.equal(reachesShadowMap(fit, boxAt(0, -4000)), false);
+  });
+
+  test('해 쪽으로 떨어져 있어도 그림자가 상자 안으로 드는 높은 건물은 찍힌다', () => {
+    const lowSun = fitSunShadow(view({ target: [0, 0, 0], viewDistance_m: 900, sunPosition: [1, 0.3, 0] }));
+    const away_m = lowSun.halfSize_m * 2;
+    assert.equal(reachesShadowMap(lowSun, boxAt(away_m, 0)), true);
+    assert.equal(reachesShadowMap(lowSun, boxAt(-lowSun.halfSize_m * 6, 0)), false);
+  });
+
+  test('경계에 걸친 상자는 찍히는 쪽으로 본다', () => {
+    const topDown = fitSunShadow(view({ target: [0, 0, 0], viewDistance_m: 900, sunPosition: [0.001, 1, 0] }));
+    assert.equal(reachesShadowMap(topDown, boxAt(0, topDown.halfSize_m + 40)), true);
+    assert.equal(reachesShadowMap(topDown, boxAt(0, topDown.halfSize_m + 80)), false);
   });
 });

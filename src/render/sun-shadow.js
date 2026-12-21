@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { fitSunShadow, SHADOW_MAP_SIZE } from '../techniques/shadow.js';
+import { fitSunShadow, reachesShadowMap, SHADOW_MAP_SIZE } from '../techniques/shadow.js';
 import { aimShadowLight } from './shadow-light.js';
 
 const PLATE_ORDER = -42;
@@ -49,6 +49,7 @@ export function createSunShadow({ renderer, sun, casters, ground, plateColorFor 
     setStrength(value) {
       sun.shadow.intensity = value;
     },
+    reaches: (box) => fitted === null || reachesShadowMap(fitted, box),
     invalidate() {
       stale = true;
     },

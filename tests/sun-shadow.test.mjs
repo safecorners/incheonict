@@ -150,6 +150,16 @@ describe('그림자 지도 조건부 갱신 (바뀌었을 때만 다시 그린�
     assert.equal(draw(renderer), false);
   });
 
+  test('지금 맞춤에 찍히는 상자인지 알려 준다. 아직 맞추지 않았으면 찍히는 것으로 본다', () => {
+    const { shadow } = setup();
+    const farBox = [90000, 0, 90000, 90100, 30, 90100];
+    assert.equal(shadow.reaches(farBox), true);
+    shadow.setEnabled(true);
+    shadow.update(view());
+    assert.equal(shadow.reaches(farBox), false);
+    assert.equal(shadow.reaches([450, 0, -850, 550, 30, -750]), true);
+  });
+
   test('꺼져 있으면 알려도 그리지 않는다', () => {
     const { renderer, shadow } = setup();
     shadow.invalidate();

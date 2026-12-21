@@ -30,3 +30,14 @@ export function fitSunShadow({ target, viewDistance_m, fov_deg, aspect, sunPosit
     normalBias_m: (NORMAL_BIAS_TEXELS * lowSunBias(sunDirection[1]) * 2 * halfSize_m) / mapSize,
   };
 }
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+export function reachesShadowMap({ target, sunDirection, halfSize_m }, [x0, y0, z0, x1, y1, z1]) {
+  const fromTarget = [(x0 + x1) / 2 - target[0], (y0 + y1) / 2 - target[1], (z0 + z1) / 2 - target[2]];
+  const halfExtent = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2];
+  const across = unit(cross([0, 1, 0], sunDirection));
+  const upward = cross(sunDirection, across);
+  return [across, upward].every((axis) => Math.abs(dot(fromTarget, axis)) - dot(halfExtent, axis.map(Math.abs)) <= halfSize_m);
+}
