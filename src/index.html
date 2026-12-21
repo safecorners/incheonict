@@ -132,6 +132,11 @@
   #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
   #info dt { color: var(--ink-muted); }
   #info dd { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+  .card-toggle { display: block; width: 100%; min-height: 36px; margin: 10px 0 0; padding: 6px 10px; border: 1px solid var(--grid-major); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+  .card-toggle[hidden] { display: none; }
+  .card-toggle:hover { background: var(--hover-strong); }
+  .card-toggle[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  .card-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .card .close { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--glass-edge); background: var(--glass-top); font-size: 16px; line-height: 1; padding: 0; color: var(--ink-muted); cursor: pointer; border-radius: 50%; box-shadow: inset 0 1px 0 var(--glass-highlight); }
   .card .close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .card .close:hover, .card .close:focus-visible { background: var(--hover-strong); color: var(--ink); }

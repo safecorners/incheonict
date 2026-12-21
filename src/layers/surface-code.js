@@ -19,6 +19,18 @@ export function readSurfaceCode(bytes, offset) {
   return { noise: bytes[offset] >> 1, isTop: (bytes[offset] & ROOF_BIT) === 1, year: year && YEAR_BASE + year, floors: bytes[offset + 2] };
 }
 
+export function countByYear(surfaces) {
+  const byYear = new Map();
+  let unknown = 0;
+  for (const surface of surfaces) {
+    for (let at = 1; at < surface.length; at += CODE_BYTES) {
+      if (surface[at] === 0) unknown++;
+      else byYear.set(YEAR_BASE + surface[at], (byYear.get(YEAR_BASE + surface[at]) ?? 0) + 1);
+    }
+  }
+  return { byYear: new Map([...byYear].sort(([a], [b]) => a - b)), unknown };
+}
+
 export const withRoofBit = ([red, green, blue]) => [red | ROOF_BIT, green, blue];
 
 export function buildingNoise(x, z) {

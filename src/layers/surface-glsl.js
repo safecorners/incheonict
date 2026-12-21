@@ -51,6 +51,12 @@ float toneAge( float yearCode, float oldestCode, float newestCode ) {
   return clamp( ( yearCode - oldestCode ) / ( newestCode - oldestCode ), 0.0, 1.0 );
 }`;
 
+export const FOCUS_FUNCTIONS = `
+float focusLight( float yearCode, float focusCode, float sunken ) {
+  if ( focusCode < 0.5 ) return 1.0;
+  return abs( yearCode - focusCode ) < 0.5 ? 1.0 : sunken;
+}`;
+
 export const PENCIL_FUNCTIONS = `
 float pencilFade( float eyeDistance, float reach ) {
   return 1.0 - smoothstep( 0.6 * reach, reach, eyeDistance );
@@ -90,6 +96,8 @@ uniform float uStrata;
 uniform float uLayerLine;
 uniform float uTopFold;
 uniform float uGrain;
+uniform float uFocusYear;
+uniform float uSunken;
 uniform float uTone;
 uniform vec2 uToneYears;
 uniform vec3 uToneWall[ 3 ];
@@ -97,6 +105,7 @@ uniform vec3 uToneRoof[ 3 ];
 varying float vHeightFraction;
 varying vec3 vPaper;
 ${STRATA_FUNCTIONS}
+${FOCUS_FUNCTIONS}
 ${TONE_FUNCTIONS}
 vec3 agedPaper( vec3 oldest, vec3 newest, vec3 unknownYear, float yearCode ) {
   if ( yearCode < 0.5 ) return unknownYear;
@@ -110,4 +119,5 @@ vec3 surfaceWallPaper = agedPaper( uToneWall[ 0 ], uToneWall[ 1 ], uToneWall[ 2 
 vec3 surfaceRoofPaper = agedPaper( uToneRoof[ 0 ], uToneRoof[ 1 ], uToneRoof[ 2 ], vPaper.z );
 diffuseColor.rgb = mix( diffuseColor.rgb, mix( surfaceRoofPaper, surfaceWallPaper, surfaceIsWall ), uTone );
 diffuseColor.rgb *= mix( uWallBase, 1.0, vHeightFraction );
-diffuseColor.rgb *= strataLight( vHeightFraction, vPaper.y, vPaper.x, max( surfaceStep, 0.00001 ), surfaceIsWall, uLayerLine, uTopFold, uGrain, uStrata );`;
+diffuseColor.rgb *= strataLight( vHeightFraction, vPaper.y, vPaper.x, max( surfaceStep, 0.00001 ), surfaceIsWall, uLayerLine, uTopFold, uGrain, uStrata );
+diffuseColor.rgb *= focusLight( vPaper.z, uFocusYear, uSunken );`;

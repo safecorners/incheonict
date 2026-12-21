@@ -1,6 +1,7 @@
-export function createInfoCard(root, { onHide = () => {} } = {}) {
+export function createInfoCard(root, { onHide = () => {}, onToggle = () => {} } = {}) {
   let pinned = false;
   let current = null;
+  let toggled = null;
 
   root.hidden = true;
   root.setAttribute('role', 'region');
@@ -17,7 +18,26 @@ export function createInfoCard(root, { onHide = () => {} } = {}) {
   close.setAttribute('aria-label', '정보 카드 닫기');
   close.addEventListener('click', () => hide(true));
   const dl = document.createElement('dl');
-  root.append(close, kind, title, dl);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'card-toggle';
+  toggle.hidden = true;
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.addEventListener('click', () => setToggled(toggled === null ? current.toggle.value : null));
+  root.append(close, kind, title, dl, toggle);
+
+  function setToggled(value) {
+    if (value === toggled) return;
+    toggled = value;
+    toggle.setAttribute('aria-pressed', String(toggled !== null));
+    onToggle(toggled);
+  }
+
+  function showToggle(next) {
+    toggle.hidden = !next;
+    if (next) toggle.textContent = next.label;
+    if (next?.value !== toggled) setToggled(null);
+  }
 
   function show(card, { pin = false } = {}) {
     if (pinned && !pin && current) return;
@@ -34,6 +54,7 @@ export function createInfoCard(root, { onHide = () => {} } = {}) {
       dd.textContent = v;
       dl.append(dt, dd);
     }
+    showToggle(card.toggle);
     root.hidden = false;
   }
 
@@ -43,6 +64,7 @@ export function createInfoCard(root, { onHide = () => {} } = {}) {
     current = null;
     root.hidden = true;
     root.classList.remove('pinned');
+    showToggle(null);
     onHide();
   }
 

@@ -7,7 +7,7 @@ import { THEME } from '../src/theme.js';
 import { scalarFunctions } from './fixtures/glsl.mjs';
 import { linearToOklab } from '../src/color/oklab.js';
 import { hexToLinear, luminance } from '../src/techniques/exposure.js';
-import { GROWTH_FUNCTIONS, PENCIL_FUNCTIONS, STRATA_FUNCTIONS, TONE_FUNCTIONS } from '../src/layers/surface-glsl.js';
+import { FOCUS_FUNCTIONS, GROWTH_FUNCTIONS, PENCIL_FUNCTIONS, STRATA_FUNCTIONS, TONE_FUNCTIONS } from '../src/layers/surface-glsl.js';
 
 const { createBuildingSurface, SURFACE_ANCHORS } = await import('../src/layers/building-surface.js');
 const { ShaderLib } = await import('three');
@@ -382,5 +382,38 @@ describe('흰색의 온도 (tone)', () => {
     surface.setTone(false);
     assert.equal(patched.uniforms.uTone.value, 0);
     assert.match(patched.fragmentShader, /diffuseColor\.rgb = mix\( diffuseColor\.rgb, [^;]+, uTone \);/);
+  });
+});
+
+describe('같은 해 형제 (uFocusYear)', () => {
+  const { focusLight } = scalarFunctions(FOCUS_FUNCTIONS);
+
+  test('띄울 해가 없으면 모든 건물이 그대로다', () => {
+    for (const code of [0, 1, 185, 255]) assert.equal(focusLight(code, 0, 0.45), 1);
+  });
+
+  test('띄울 해의 건물은 그대로 두고, 다른 해와 연도 모름은 어둡게 가라앉힌다', () => {
+    assert.equal(focusLight(185, 185, 0.45), 1);
+    assert.equal(focusLight(185.0001, 185, 0.45), 1);
+    for (const code of [0, 184, 186, 255]) assert.equal(focusLight(code, 185, 0.45), 0.45);
+  });
+
+  test('setFocusYear는 uniform 하나만 바꾼다', () => {
+    const surface = createBuildingSurface();
+    const { uniforms } = compiled(surface.paper, 'lambert');
+    const others = () => JSON.stringify(Object.entries(uniforms).filter(([name]) => name !== 'uFocusYear'));
+    const before = others();
+    assert.equal(uniforms.uFocusYear.value, 0);
+    surface.setFocusYear(1985);
+    assert.equal(uniforms.uFocusYear.value, 185);
+    assert.equal(others(), before);
+    surface.setFocusYear(null);
+    assert.equal(uniforms.uFocusYear.value, 0);
+  });
+
+  test('띄운 지붕은 가라앉은 지붕과 뚜렷이 갈린다 (명암비 1.8 이상)', () => {
+    const { sunken } = THEME.materials.buildingSurface;
+    const roof = 0.9;
+    assert.ok((roof + 0.05) / (roof * sunken + 0.05) >= 1.8, String(sunken));
   });
 });

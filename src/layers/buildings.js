@@ -5,7 +5,7 @@ import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createPencilLines, createWireStage } from './wire-stage.js';
 import { createBuildingSurface } from './building-surface.js';
-import { CODE_BYTES } from './surface-code.js';
+import { CODE_BYTES, countByYear } from './surface-code.js';
 import { farChunks } from '../techniques/lod.js';
 import { drawOverDeveloped } from '../render/view-layers.js';
 import { THEME } from '../theme.js';
@@ -325,12 +325,14 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     mode: meshMode,
     built: null,
     count,
+    years: { byYear: new Map(), unknown: 0 },
     triangleCount: 0,
     highlight,
     attributes: (building) => attributesOf(building.chunk)(building.index),
     pick(hit) {
       if (hit.object !== group) return null;
-      return { ...buildingCard(attributesOf(hit.building.chunk)(hit.building.index)), building: hit.building };
+      const a = attributesOf(hit.building.chunk)(hit.building.index);
+      return { ...buildingCard(a, { sameYear: layer.years.byYear.get(a.year) }), building: hit.building };
     },
     showWire: (k, c) => wires.show(k, c),
     setLod: (distance_m) => lod.setDistance(distance_m),
@@ -344,12 +346,14 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     setShadows: (on) => faces.setShadows(on),
     shapeNormals: surface.shapeNormals,
     setTone: surface.setTone,
+    setFocusYear: surface.setFocusYear,
     setStrata(on) {
       surface.setStrata(on);
       pencil.setEnabled(on);
     },
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
+      layer.years = countByYear(prepared.map((c) => c.surface));
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);
       let faceShown = false;
       const onShown = () => {

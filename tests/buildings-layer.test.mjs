@@ -14,7 +14,7 @@ const { releasedByDispose, Vector3 } = await import('three');
 const ORIGIN = { lon: 126.70, lat: 37.40 };
 const fan = (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]);
 const square = (lon, lat, d = 0.0001) => [[lon, lat], [lon, lat + d], [lon + d, lat + d], [lon + d, lat], [lon, lat]];
-const building = (lon, lat, height_m) => ({ id: `b${lon}`, ring: square(lon, lat), height_m, heightSource: 'height', area_m2: 100, pnu: '2820010300101230001' });
+const building = (lon, lat, height_m, year) => ({ id: `b${lon}`, ring: square(lon, lat), height_m, year, heightSource: 'height', area_m2: 100, pnu: '2820010300101230001' });
 const chunkOf = (...buildings) => prepareChunk(encodeBuildings(buildings, ORIGIN), fan, { wire: true });
 const twoChunks = () => [chunkOf(building(126.7001, 37.4001, 12)), chunkOf(building(126.7101, 37.4001, 30))];
 const attributesOf = (k) => (i) => ({ use: `조각${k}-건물${i}`, height_m: 10, heightSource: 'height', area_m2: 100, pnu: 'x' });
@@ -336,6 +336,41 @@ describe('createBuildingLayer: 연필선', () => {
     await layer.fill(chunks);
     layer.updateLod(eyeAt(chunks[0]));
     assert.deepEqual(pencils(layer), []);
+  });
+});
+
+describe('createBuildingLayer: 같은 해 형제', () => {
+  const homes = () => [chunkOf(building(126.7001, 37.4001, 12, 1985), building(126.7005, 37.4001, 9)), chunkOf(building(126.7101, 37.4001, 30, 1985))];
+  const yearsOf = (k) => (i) => ({ year: [[1985, undefined], [1985]][k][i], height_m: 10, heightSource: 'height', area_m2: 100, pnu: 'x' });
+
+  async function yearLayer() {
+    const chunks = homes();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf: yearsOf, count: 3, chunkCount: 2 });
+    await layer.fill(chunks);
+    return { chunks, layer };
+  }
+
+  test('카드의 같은 해 동수는 모든 조각에서 센 연도별 건수다', async () => {
+    const { chunks, layer } = await yearLayer();
+    const [hit] = castDownAt(layer, centerOf(chunks[0], 0));
+    assert.equal(layer.pick(hit).toggle.label, '1985년 사용승인 · 같은 해 2동');
+    assert.deepEqual([...layer.years.byYear], [[1985, 2]]);
+    assert.equal(layer.years.unknown, 1);
+  });
+
+  test('연도를 모르는 건물의 카드에는 단추가 없다', async () => {
+    const { chunks, layer } = await yearLayer();
+    const [hit] = castDownAt(layer, centerOf(chunks[0], 1));
+    assert.equal(layer.pick(hit).toggle, undefined);
+  });
+
+  test('같은 해를 띄워도 어떤 버퍼도 다시 올리지 않는다', async () => {
+    const { layer } = await yearLayer();
+    const buffers = () => descendants(layer.object3d).filter((o) => o.geometry).flatMap((o) => [...Object.values(o.geometry.attributes), o.geometry.index]).filter(Boolean);
+    const before = buffers();
+    layer.setFocusYear(1985);
+    assert.deepEqual(buffers(), before);
+    assert.ok(buffers().every((b) => !b.needsUpdate));
   });
 });
 

@@ -12,8 +12,6 @@ globalThis.document = {
   createElement(tag) {
     const element = new FakeElement(tag);
     element.getContext = () => TEXT;
-    element.classes = new Set();
-    element.classList = { toggle: (name, on) => (on ? element.classes.add(name) : element.classes.delete(name)) };
     return element;
   },
 };
@@ -57,7 +55,7 @@ describe('createLabelLayer (라벨 절제)', () => {
     assert.equal(LABEL_FADE_MS, 160);
     moveCamera(camera);
     assert.equal(at(1000, { moving: true, now_ms: 1000 }), true);
-    assert.ok(root.classes.has('moving'));
+    assert.ok(root.classList.contains('moving'));
     moveCamera(camera);
     assert.equal(at(1000, { moving: true, now_ms: 1160 }), true);
     moveCamera(camera);
@@ -70,6 +68,6 @@ describe('createLabelLayer (라벨 절제)', () => {
     moveCamera(camera);
     at(1000, { moving: true, now_ms: 5000 });
     assert.equal(at(1000, { moving: false, now_ms: 5016 }), true);
-    assert.equal(root.classes.has('moving'), false);
+    assert.equal(root.classList.contains('moving'), false);
   });
 });

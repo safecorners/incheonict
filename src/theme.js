@@ -70,7 +70,7 @@ export const THEME_A = {
     selectFill: { opacity: 0.16 },
     halo: { opacity: 0.85 },
     pencil: { opacity: 0.3 },
-    buildingSurface: { wallBase: 196 / 255, layerLine: 0.1, topFold: 0.12, grain: 0.015 },
+    buildingSurface: { wallBase: 196 / 255, layerLine: 0.1, topFold: 0.12, grain: 0.015, sunken: 0.45 },
   },
   paperTone: {
     oldest: { year: 1960, wall: [0.9, 0.022, 80], roof: [0.955, 0.022, 80] },

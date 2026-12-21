@@ -332,17 +332,22 @@ export function createBuildingPicker(g, { cell_m = 64 } = {}) {
 const HEIGHT_NOTE = { floors: '층수 × 3 m로 추정', default: '높이·층수 정보 없음, 기본값', corrected: '층수 × 3 m로 표시 높이를 고쳤다' };
 const num = (v) => String(Math.round(v * 100) / 100);
 
-export function buildingCard(a) {
+const countText = (n) => n.toLocaleString('ko-KR');
+
+export function buildingCard(a, { sameYear = 0 } = {}) {
   const rows = [];
   if (a.use) rows.push(['용도', a.use]);
   if (a.floors) rows.push(['층수', `지상 ${a.floors}층`]);
   rows.push(['높이', a.heightSource === 'height' ? `${num(a.height_m)} m` : `약 ${num(a.height_m)} m (${HEIGHT_NOTE[a.heightSource]})`]);
   if (a.rawHeight_m) rows.push(['원본 높이', `${num(a.rawHeight_m)} m (층당 30 m를 넘어 믿지 않음)`]);
+  if (!a.year) rows.push(['사용승인', '연도 모름']);
   if (a.address) rows.push(['주소', a.address]);
   if (a.name) rows.push(['건물명', a.name]);
   rows.push(['건축면적', `${num(a.area_m2)} m²`]);
   rows.push(['PNU', a.pnu]);
-  return { kind: '건물', title: a.name || a.use || '건물', rows };
+  const card = { kind: '건물', title: a.name || a.use || '건물', rows };
+  if (a.year) card.toggle = { value: a.year, label: `${a.year}년 사용승인 · 같은 해 ${countText(sameYear)}동` };
+  return card;
 }
 
 export function pickableChunks(chunks, built) {

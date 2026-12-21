@@ -117,7 +117,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 #### 단계 5: 지어진 해와 붉은 실
 - [x] Task 24: `A13` 사용승인일자 정제와 코덱
 - [x] Task 25: 흰색의 온도 (`?tone=off`)
-- [ ] Task 26: 같은 해 형제
+- [x] Task 26: 같은 해 형제
 - [ ] Task 27: 붉은 실
 
 #### Checkpoint 5 ★ (사람 확인)

@@ -30,6 +30,17 @@ export class FakeElement {
     };
   }
 
+  get classList() {
+    const names = new Set(this.className.split(' ').filter(Boolean));
+    const write = () => { this.className = [...names].join(' '); };
+    return {
+      add: (name) => { names.add(name); write(); },
+      remove: (name) => { names.delete(name); write(); },
+      toggle: (name, on = !names.has(name)) => { names[on ? 'add' : 'delete'](name); write(); },
+      contains: (name) => names.has(name),
+    };
+  }
+
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
 
@@ -116,6 +127,11 @@ for (const prop of BOOLEAN_PROPS) {
 }
 
 export function installFakeDocument() {
-  globalThis.document = { createElement: (tag) => new FakeElement(tag) };
+  const keyListeners = [];
+  globalThis.document = {
+    createElement: (tag) => new FakeElement(tag),
+    addEventListener: (type, fn) => { if (type === 'keydown') keyListeners.push(fn); },
+    press: (key) => { for (const fn of keyListeners) fn({ key }); },
+  };
   return globalThis.document;
 }

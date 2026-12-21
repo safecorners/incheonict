@@ -119,7 +119,7 @@ describe('buildingCard', () => {
     assert.equal(c.kind, '건물');
     assert.equal(c.title, '남동타워');
     assert.deepEqual(c.rows, [
-      ['용도', '업무시설'], ['층수', '지상 4층'], ['높이', '12.3 m'], ['주소', '인천광역시 남동구 구월동 1-1'], ['건물명', '남동타워'], ['건축면적', '565.74 m²'], ['PNU', '2820010300100010001'],
+      ['용도', '업무시설'], ['층수', '지상 4층'], ['높이', '12.3 m'], ['사용승인', '연도 모름'], ['주소', '인천광역시 남동구 구월동 1-1'], ['건물명', '남동타워'], ['건축면적', '565.74 m²'], ['PNU', '2820010300100010001'],
     ]);
   });
 
@@ -131,6 +131,15 @@ describe('buildingCard', () => {
     assert.equal(d.title, '건물');
     assert.deepEqual(d.rows.find((r) => r[0] === '높이'), ['높이', '약 3 m (높이·층수 정보 없음, 기본값)']);
     assert.equal(d.rows.some((r) => r[0] === '층수'), false);
+  });
+
+  test('사용승인연도를 알면 같은 해 동수를 적은 단추를 달고, 모르면 단추가 없다', () => {
+    const a = { height_m: 12, heightSource: 'height', year: 1985, area_m2: 80, pnu: '2820010300100010001' };
+    const c = buildingCard(a, { sameYear: 6403 });
+    assert.deepEqual(c.toggle, { value: 1985, label: '1985년 사용승인 · 같은 해 6,403동' });
+    assert.equal(c.rows.some(([label]) => label === '사용승인'), false);
+    const { year: _, ...unknown } = a;
+    assert.equal('toggle' in buildingCard(unknown, { sameYear: 73836 }), false);
   });
 
   test('이상치를 고쳤으면 고친 표시 높이와 원값을 함께 적는다', () => {

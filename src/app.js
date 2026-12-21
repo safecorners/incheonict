@@ -460,7 +460,13 @@ halo.visible = false;
 drawOverDeveloped(halo);
 scene.add(halo);
 
-const card = createInfoCard(document.getElementById('info'), { onHide: () => { selected = null; showSelection(null); } });
+const card = createInfoCard(document.getElementById('info'), {
+  onHide: () => { selected = null; showSelection(null); },
+  onToggle(year) {
+    buildingLayer.setFocusYear(year);
+    redevelop();
+  },
+});
 let selected = null;
 
 function showSelection(hitInfo) {

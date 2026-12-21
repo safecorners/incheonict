@@ -458,8 +458,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 건물 카드에 «1985년 사용승인 · 같은 해 6,403동»을 쓰고, 누르면 uniform 하나로 같은 해 건물을 띄운다.
 
 **수용 기준:**
-- [ ] 개수가 정제 데이터의 연도별 건수와 같다. 연도를 모르면 버튼이 없다.
-- [ ] 버퍼를 다시 올리지 않는다.
+- [x] 개수가 정제 데이터의 연도별 건수와 같다. 연도를 모르면 버튼이 없다.
+- [x] 버퍼를 다시 올리지 않는다.
 
 **검증:** `node --test tests/building-mesh.test.mjs tests/building-surface.test.mjs`
 

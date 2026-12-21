@@ -69,3 +69,9 @@ describe('app.js 연결 (연필선)', () => {
     assert.match(appSource, /buildingLayer\.updateLod\(views\.lodEye\(\)\);\s*await compileFor\(/);
   });
 });
+
+describe('app.js 연결 (같은 해 형제)', () => {
+  test('카드의 단추가 띄울 해를 바꾸고 현상을 처음부터 다시 한다', () => {
+    assert.match(appSource, /onToggle\(year\) \{\s*buildingLayer\.setFocusYear\(year\);\s*redevelop\(\);/);
+  });
+});

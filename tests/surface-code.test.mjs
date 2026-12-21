@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { YEAR_BASE, NOISE_LEVELS, writeSurfaceCode, readSurfaceCode, buildingNoise, withRoofBit } from '../src/layers/surface-code.js';
+import { YEAR_BASE, NOISE_LEVELS, writeSurfaceCode, readSurfaceCode, buildingNoise, withRoofBit, countByYear } from '../src/layers/surface-code.js';
 
 const roundTrip = (code) => {
   const bytes = new Uint8Array(6);
@@ -36,6 +36,20 @@ describe('surfaceCode (정점 3바이트: 난수·옥상, 연도, 층수)', () =
     const bytes = new Uint8Array(3);
     writeSurfaceCode(bytes, 0, { noise: 40, isTop: false, year: 2003, floors: 12 });
     assert.deepEqual(readSurfaceCode(withRoofBit(bytes), 0), { noise: 40, isTop: true, year: 2003, floors: 12 });
+  });
+});
+
+describe('countByYear (사용승인연도별 건물 수)', () => {
+  const surfaceOf = (...years) => {
+    const surface = new Uint8Array(3 * years.length);
+    years.forEach((year, i) => writeSurfaceCode(surface, 3 * i, { noise: i, isTop: false, year, floors: 1 }));
+    return surface;
+  };
+
+  test('조각을 넘어 같은 해를 세고, 모르는 연도는 따로 센다', () => {
+    const { byYear, unknown } = countByYear([surfaceOf(1985, 0, 2003), surfaceOf(1985, 1985, 0)]);
+    assert.deepEqual([...byYear], [[1985, 3], [2003, 1]]);
+    assert.equal(unknown, 2);
   });
 });
 
