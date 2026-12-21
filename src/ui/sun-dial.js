@@ -4,15 +4,17 @@ export const FIRST_YEAR = 1900;
 const TIME_STEP_MIN = 10;
 export const WHOLE_DAY_NOTICE = '08~16시 하루 노출 · 지형 미반영 · 일조권 판정에 쓸 수 없음';
 const DAY_UNAVAILABLE_TEXT = '그림자와 현상을 켜야 쓸 수 있습니다';
+const POSTCARD_TEXT = '엽서로 저장 (PNG)';
+const POSTCARD_WAITING_TEXT = '화면이 완성되면 저장합니다…';
 const PLAY_TEXT = '자라는 도시 재생';
 const SKIPPED_TEXT = '움직임 줄이기 설정이라 애니메이션을 건너뜁니다';
-const DATE_TEXT = `${DEFAULT_SUN_TIME.month}월 ${DEFAULT_SUN_TIME.day}일`;
+export const dateText = `${DEFAULT_SUN_TIME.month}월 ${DEFAULT_SUN_TIME.day}일`;
 
 const countText = (n) => n.toLocaleString('ko-KR');
 const twoDigits = (n) => String(n).padStart(2, '0');
 
 export const clockText = (minutes) => `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
-const spokenTime = (minutes) => `${DATE_TEXT} ${Math.floor(minutes / 60)}시 ${minutes % 60}분`;
+const spokenTime = (minutes) => `${dateText} ${Math.floor(minutes / 60)}시 ${minutes % 60}분`;
 
 export function standingBy({ byYear }, year) {
   let total = 0;
@@ -81,6 +83,19 @@ function wholeDayControls({ onWholeDay }) {
   };
 }
 
+function postcardControls({ onPostcard }) {
+  const button = el('button', 'postcard', POSTCARD_TEXT);
+  button.type = 'button';
+  button.addEventListener('click', () => onPostcard());
+  return {
+    nodes: [button],
+    showWaiting(on) {
+      button.disabled = on;
+      button.textContent = on ? POSTCARD_WAITING_TEXT : POSTCARD_TEXT;
+    },
+  };
+}
+
 function growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay }) {
   const button = el('button', 'grow-play', PLAY_TEXT);
   button.type = 'button';
@@ -102,7 +117,7 @@ function growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay }) {
 
 const ignore = () => {};
 
-export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false, skipsMotion = false, onPlay = ignore, onAutoPlay = ignore, onWholeDay = ignore }) {
+export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false, skipsMotion = false, onPlay = ignore, onAutoPlay = ignore, onWholeDay = ignore, onPostcard = ignore }) {
   const lastYear = lastYearOf(years);
   const chosen = (value) => (value === lastYear ? null : value);
 
@@ -126,7 +141,7 @@ export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false
   const note = el('p', 'year-note');
 
   function describeTime(minutes) {
-    time.shown.textContent = `${DATE_TEXT} ${clockText(minutes)}`;
+    time.shown.textContent = `${dateText} ${clockText(minutes)}`;
     time.slider.setAttribute('aria-valuetext', spokenTime(minutes));
   }
 
@@ -139,14 +154,16 @@ export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false
   }
 
   const day = wholeDayControls({ onWholeDay });
+  const postcard = postcardControls({ onPostcard });
   const grow = growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay });
   describeTime(DEFAULT_SUN_MINUTES);
   describeYear(null);
-  root.replaceChildren(el('h2', '', '해와 연도'), time.head, time.slider, ...day.nodes, year.head, skyline, year.slider, note, ...grow.nodes);
+  root.replaceChildren(el('h2', '', '해와 연도'), time.head, time.slider, ...day.nodes, year.head, skyline, year.slider, note, ...grow.nodes, ...postcard.nodes);
 
   return {
     allowWholeDay: day.allow,
     showPlaying: grow.showPlaying,
+    showPostcardWaiting: postcard.showWaiting,
     showYear(value) {
       year.slider.value = value ?? lastYear;
       describeYear(value);

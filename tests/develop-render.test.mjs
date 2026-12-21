@@ -296,6 +296,25 @@ describe('createDevelop: 입력이 들어오면 곧바로 모형', () => {
   });
 });
 
+describe('createDevelop: 완성된 화면을 다시 낸다', () => {
+  test('완성 뒤에 다시 내라고 하면 장면을 그리지 않고 쌓은 그림만 한 번 화면에 낸다', () => {
+    const { settle, develop, frame } = setup();
+    settle();
+    develop.redraw();
+    const entries = frame();
+    assert.equal(entries.filter(isScene).length, 0);
+    assert.equal(ofCanvas(entries).length, 1);
+    assert.deepEqual(frame(), []);
+  });
+
+  test('현상을 쓸 수 있는지 알려 준다 (끄면 모형을 바로 찍는다)', () => {
+    const { develop } = setup();
+    assert.equal(develop.available(), true);
+    develop.setEnabled(false);
+    assert.equal(develop.available(), false);
+  });
+});
+
 describe('createDevelop: 준비와 버퍼', () => {
   test('현상의 빛으로 셰이더를 미리 컴파일하고, 바로 원래 빛으로 돌아온다', () => {
     const s = setup();

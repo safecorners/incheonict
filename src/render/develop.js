@@ -74,7 +74,7 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight
   let programsReady = false;
   let developLit = false;
   let selected = false;
-  let selectionStale = false;
+  let shownStale = false;
   let sceneRenders = 0;
 
   function lightFor(developing) {
@@ -139,7 +139,7 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight
     uniforms.tModel.value = targets.model;
     uniforms.fade.value = fade;
     drawInto(null, () => show.render(renderer));
-    selectionStale = false;
+    shownStale = false;
   }
 
   function keepModelImage() {
@@ -151,6 +151,7 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight
   return {
     get frozen() { return state.phase !== 'moving'; },
     phase: () => state.phase,
+    available: canDevelop,
     samples: () => state.samples,
     sceneRenders: () => sceneRenders,
     setEnabled(on) {
@@ -160,8 +161,11 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight
     wake() {
       state = MOVING;
     },
+    redraw() {
+      shownStale = true;
+    },
     selectionChanged(shown) {
-      selectionStale ||= shown || selected;
+      shownStale ||= shown || selected;
       selected = shown;
     },
     prepare(camera) {
@@ -176,7 +180,7 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight
     frame({ camera, view, now_ms, moving, drawModel }) {
       state = advanceDevelop(state, { now_ms, moving, available: canDevelop() });
       if (state.phase === 'settled') {
-        if (selectionStale) showDeveloped(camera, state.fade);
+        if (shownStale) showDeveloped(camera, state.fade);
         return;
       }
       if (state.samples === 0) {

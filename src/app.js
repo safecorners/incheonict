@@ -20,6 +20,7 @@ import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
 import { createNotices } from './ui/notices.js';
+import { composePostcard, createShutter, postcardName, postcardText, savePostcard } from './ui/postcard.js';
 import { WHOLE_DAY_NOTICE, createSunDial, lastYearOf, yearNotice } from './ui/sun-dial.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
@@ -269,6 +270,7 @@ const poseNow = () => ({ eye: xyz(views.lodEye()), target: xyz(views.controls.ta
 
 let onReadyFrame = null;
 let growthPlayer = null;
+let shutter = null;
 let lastFrame_ms = null;
 let lastPose = null;
 const cameraTouched = () => views.controls.autoRotate || !samePose(lastPose, poseNow());
@@ -288,6 +290,7 @@ renderer.setAnimationLoop((now) => {
     renderer.render(scene, views.camera);
   } else if (!finish.compiling) {
     const lightingUp = finish.lightUp.update(now);
+    const shutterOpen = shutter?.open(moving || lightingUp || growing) ?? false;
     finish.drawFrame({
       camera: views.camera,
       view: finish.view(),
@@ -298,6 +301,7 @@ renderer.setAnimationLoop((now) => {
         finish.ao.render({ light: moving || growing });
       },
     });
+    if (shutterOpen) shutter.take();
   }
   onReadyFrame?.after({ moving, now_ms: now });
 });
@@ -660,11 +664,34 @@ const sunDial = createSunDial(document.getElementById('sun'), {
     wantsWholeDay = on;
     applyWholeDay();
   },
+  onPostcard() {
+    notices.set('postcard', null);
+    shutter.press();
+    sunDial.showPostcardWaiting(true);
+  },
 });
 
+async function takePostcard() {
+  try {
+    const minutes = wholeDayShown() ? null : sunlight.minutes();
+    const scene = SCENE_FLAG.choices.find((choice) => choice.value === shownScene)?.label ?? null;
+    const card = composePostcard(renderer.domElement, postcardText({ scene, minutes, notices: notices.lines(), sources: credits.sources }));
+    if (!(await savePostcard(card, postcardName({ scene: shownScene, minutes })))) throw new Error('브라우저가 PNG를 만들지 못했습니다');
+  } catch (error) {
+    console.warn('엽서를 저장하지 못했습니다', error);
+    notices.set('postcard', '엽서를 저장하지 못했습니다');
+  } finally {
+    sunDial.showPostcardWaiting(false);
+  }
+}
+shutter = createShutter({ develop: finish.develop, take: takePostcard });
+
+const canShowWholeDay = () => techniques.shadow && techniques.develop;
+const wholeDayShown = () => wantsWholeDay && canShowWholeDay();
+
 function applyWholeDay() {
-  const available = techniques.shadow && techniques.develop;
-  const on = wantsWholeDay && available;
+  const available = canShowWholeDay();
+  const on = wholeDayShown();
   sunlight.setWholeDay(on);
   sunDial.allowWholeDay(available);
   notices.set('day', on ? WHOLE_DAY_NOTICE : null);

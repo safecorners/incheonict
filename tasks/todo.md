@@ -520,8 +520,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 8 km보다 멀면 건물 높이를 최대 3배로 키우고 «높이 ×3»을 적는다. 화면을 출처 문구와 함께 PNG로 저장한다.
 
 **수용 기준:**
-- [ ] 커진 상태에서도 클릭이 맞는 건물을 고른다(광선 y 보정).
-- [ ] PNG에 출처와 기준일이 들어간다.
+- [x] 커진 상태에서도 클릭이 맞는 건물을 고른다(광선 y 보정).
+- [x] PNG에 출처와 기준일이 들어간다.
 
 **검증:** `node --test tests/buildings-layer.test.mjs tests/postcard.test.mjs`
 

@@ -194,10 +194,28 @@ describe('createSunDial: 하루 노출', () => {
   });
 });
 
+describe('createSunDial: 엽서', () => {
+  test('엽서 단추를 누르면 알리고, 찍기를 기다리는 동안에는 까닭을 적고 다시 눌리지 않는다', () => {
+    installFakeDocument();
+    const root = new FakeElement('section');
+    let pressed = 0;
+    const dial = createSunDial(root, { years: YEARS, onMinutes() {}, onYear() {}, onPostcard: () => { pressed++; } });
+    const button = root.descendants().find((e) => e.className === 'postcard');
+    assert.equal(button.textContent, '엽서로 저장 (PNG)');
+    button.click();
+    assert.equal(pressed, 1);
+    dial.showPostcardWaiting(true);
+    assert.equal(button.disabled, true);
+    assert.equal(button.textContent, '화면이 완성되면 저장합니다…');
+    dial.showPostcardWaiting(false);
+    assert.deepEqual([button.disabled, button.textContent], [false, '엽서로 저장 (PNG)']);
+  });
+});
+
 describe('app.js 연결 (하루 노출)', () => {
   test('켜져 있는 동안에만 고지를 보이고, 켜고 끌 때 현상을 처음부터 다시 한다', () => {
     const body = appSource.match(/function applyWholeDay\(\) \{[\s\S]*?\n\}/)[0];
-    for (const line of [/const on = wantsWholeDay && available;/, /sunlight\.setWholeDay\(on\);/, /notices\.set\('day', on \? WHOLE_DAY_NOTICE : null\);/, /redevelop\(\);/]) assert.match(body, line);
+    for (const line of [/const on = wholeDayShown\(\);/, /sunlight\.setWholeDay\(on\);/, /notices\.set\('day', on \? WHOLE_DAY_NOTICE : null\);/, /redevelop\(\);/]) assert.match(body, line);
   });
 
   test('그림자나 현상을 끄면 하루 노출도 함께 물러난다', () => {
