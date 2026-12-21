@@ -8,6 +8,10 @@ export function apparentMotion_px(before, after, { fov_deg, viewportH_px }) {
   return Math.max(gap(before.eye, after.eye), gap(before.target, after.target)) / metersPerPx;
 }
 
+const sameVector = (a, b) => a.every((v, i) => v === b[i]);
+
+export const samePose = (a, b) => a !== null && sameVector(a.eye, b.eye) && sameVector(a.target, b.target);
+
 export function createMotionWatch({ still_px = STILL_BELOW_PX } = {}) {
   let last = null;
   return {

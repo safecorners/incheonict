@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { STILL_BELOW_PX, apparentMotion_px, createMotionWatch } from '../src/techniques/motion.js';
+import { STILL_BELOW_PX, apparentMotion_px, createMotionWatch, samePose } from '../src/techniques/motion.js';
 
 const LENS = { fov_deg: 35, viewportH_px: 900 };
 const pose = (over = {}) => ({ eye: [0, 600, 800], target: [0, 0, 0], ...over });
@@ -23,6 +23,15 @@ describe('apparentMotion_px (화면에서 보이는 움직임)', () => {
     const near = apparentMotion_px(pose(), pose({ target: [5, 0, 0] }), LENS);
     const far = apparentMotion_px(pose({ eye: [0, 6000, 8000] }), pose({ eye: [0, 6000, 8000], target: [5, 0, 0] }), LENS);
     assert.ok(Math.abs(near / far - 10) < 0.1);
+  });
+});
+
+describe('samePose (쉬는 동안 입력이 카메라를 건드렸는지)', () => {
+  test('눈과 초점이 숫자까지 같을 때만 같은 자세다: 한 픽셀에 못 미치는 끌기도 알아챈다', () => {
+    assert.equal(samePose(pose(), pose()), true);
+    assert.equal(samePose(pose(), pose({ eye: [1e-9, 600, 800] })), false);
+    assert.equal(samePose(pose(), pose({ target: [0, 0, 1e-9] })), false);
+    assert.equal(samePose(null, pose()), false);
   });
 });
 

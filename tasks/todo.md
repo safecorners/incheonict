@@ -331,12 +331,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 현상을 앱의 프레임 고리에 붙이고 `develop` 기법으로 등록한다. 선택 표시(건물 강조, 고리, 볕 웅덩이)는 카메라 레이어를 나눠, 표본 타깃의 깊이 위에 덧그린다.
 
 **수용 기준:**
-- [ ] `?develop=off`면 현상하지 않고, 멈추면 원래 해상도의 모형 화면이 나온다. 패널에서 실행 중에 켜고 끈다.
-- [ ] 현상 중·완성 뒤에 마우스를 올려도 표본 번호가 되돌아가지 않고, 완성 뒤에는 덧칠만 한 번 다시 그린다.
-- [ ] 레이어 켜고 끄기, 기법 바꾸기, 창 크기 바꾸기는 현상을 처음부터 다시 한다.
+- [x] `?develop=off`면 현상하지 않고, 멈추면 원래 해상도의 모형 화면이 나온다. 패널에서 실행 중에 켜고 끈다.
+- [x] 현상 중·완성 뒤에 마우스를 올려도 표본 번호가 되돌아가지 않고, 완성 뒤에는 덧칠만 한 번 다시 그린다.
+- [x] 레이어 켜고 끄기, 기법 바꾸기, 창 크기 바꾸기는 현상을 처음부터 다시 한다.
 
 **검증:**
-- [ ] `node --test tests/develop-render.test.mjs tests/techniques.test.mjs tests/buildings-layer.test.mjs`
+- [x] `node --test tests/develop-render.test.mjs tests/techniques.test.mjs tests/buildings-layer.test.mjs`
 
 **의존:** Task 16
 

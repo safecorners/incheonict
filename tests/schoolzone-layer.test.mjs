@@ -7,6 +7,7 @@ import { setOrigin, toLocal } from '../src/geo/project.js';
 import { THEME } from '../src/theme.js';
 
 const { createSchoolzoneLayer } = await import('../src/layers/schoolzones.js');
+const { SELECTION_LAYER } = await import('../src/render/view-layers.js');
 const { MinEquation, CustomBlending } = await import('three');
 
 const NOTICE = '위치 기준 300 m 예시 원 · 실제 지정 경계 자료 없음';
@@ -109,6 +110,13 @@ describe('볕 웅덩이 (300 m 예시 원)', () => {
     assert.deepEqual([pool.scale.x, pool.scale.z], [300, 300]);
     layer.showSelection(null);
     assert.equal(shownPools(meshes).length, 0);
+  });
+
+  test('고른 원 하나는 선택 층에 있고, «어린이» 보기의 원 전부는 지도의 일부라 기본 층에 있다', () => {
+    const { layer } = setup();
+    const [all, one] = layer.object3d.children.slice(-2);
+    assert.deepEqual([all.isInstancedMesh, all.layers.mask], [true, 1]);
+    assert.deepEqual([one.isInstancedMesh, one.layers.mask], [undefined, 1 << SELECTION_LAYER]);
   });
 
   test('다른 층의 카드를 고르면 웅덩이는 사라진다', () => {

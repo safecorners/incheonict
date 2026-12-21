@@ -33,9 +33,11 @@ import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
 import { createCameraViews } from './render/camera-views.js';
 import { createAo } from './render/ao.js';
+import { createDevelop } from './render/develop.js';
+import { SELECTION_LAYER, drawOverDeveloped } from './render/view-layers.js';
 import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
-import { createMotionWatch } from './techniques/motion.js';
+import { createMotionWatch, samePose } from './techniques/motion.js';
 import { LIGHT_UP_MS, createRamp } from './techniques/ramp.js';
 import { groundPlateColor, hexToLinear } from './techniques/exposure.js';
 
@@ -68,6 +70,8 @@ const fullscreen = createFullscreenToggle(documentFullscreenApi(document), {
   },
 });
 fullscreenButton.addEventListener('click', () => fullscreen.press());
+let finish = null;
+const redevelop = () => finish?.develop.wake();
 const runtimeTechniques = {};
 const showGlassPanels = (on) => document.body.classList.toggle('no-glass', !on);
 showGlassPanels(techniques.glass);
@@ -83,6 +87,7 @@ createTechniquePanel(document.getElementById('techniques'), panelRows(TECHNIQUES
     }
     techniques[id] = value;
     runtimeTechniques[id]?.(value);
+    redevelop();
   },
 });
 menu.addCloseButton('techniques');
@@ -144,17 +149,18 @@ renderer.setClearColor(THEME.scene.finish, 0);
 renderer.info.autoReset = false;
 container.appendChild(renderer.domElement);
 
-let finish = null;
 let layerPanel = null;
 function applyPixelRatio(choice) {
   const ratio = effectivePixelRatio(choice, window.devicePixelRatio);
   renderer.setPixelRatio(ratio);
   finish?.ao.setPixelRatio(ratio);
+  redevelop();
 }
 runtimeTechniques.dpr = applyPixelRatio;
 
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(THEME.scene.lights.sky, THEME.scene.lights.ground, THEME.lights.hemisphereIntensity));
+const hemisphere = new THREE.HemisphereLight(THEME.scene.lights.sky, THEME.scene.lights.ground, THEME.lights.hemisphereIntensity);
+scene.add(hemisphere);
 const sun = new THREE.DirectionalLight(THEME.scene.lights.sun, THEME.lights.sunIntensity);
 const sunPosition = sunDirection(solarPosition(DEFAULT_SUN_TIME));
 sun.position.set(...sunPosition);
@@ -170,6 +176,7 @@ const skylight = {
 const boundary = await readData('data-boundary');
 
 const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 5, 200000);
+camera.layers.enable(SELECTION_LAYER);
 const TILT_DEG = 50;
 const [fx, fz] = toLocal(windowData.focus.center);
 const target = [fx, 0, fz];
@@ -202,6 +209,7 @@ const views = createCameraViews({
     turnDuration_ms: reducedMotion ? 0 : ISO_TURN_MS,
   },
   onModeChange(mode, active) {
+    redevelop();
     techniques.view = mode;
     finish?.ao.setCamera(active);
     layerPanel?.showView(mode);
@@ -209,7 +217,10 @@ const views = createCameraViews({
 });
 techniques.view = viewToOpen(techniques.view, perfRun);
 if (techniques.view === 'iso') views.setMode('iso');
-const turnView = (turn) => views.turn(turn, performance.now());
+function turnView(turn) {
+  redevelop();
+  views.turn(turn, performance.now());
+}
 window.addEventListener('keydown', (e) => {
   if (views.mode !== 'iso') return;
   const turn = isoTurnForKey(e);
@@ -225,6 +236,7 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   views.resize(camera.aspect);
+  redevelop();
 }
 window.addEventListener('resize', resize);
 
@@ -240,28 +252,42 @@ function goToScene(scene) {
   techniques.scene = scene;
   scenePlace = sceneCamera(scene, fitCamera);
   views.goTo(scenePlace);
+  redevelop();
   showScene(scene);
 }
 
 const motionWatch = createMotionWatch();
-const cameraMoved = () => motionWatch.moved({ eye: xyz(views.lodEye()), target: xyz(views.controls.target) }, { fov_deg: camera.fov, viewportH_px: container.clientHeight });
+const poseNow = () => ({ eye: xyz(views.lodEye()), target: xyz(views.controls.target) });
 
 let onReadyFrame = null;
 let lastFrame_ms = null;
+let lastPose = null;
+const cameraTouched = () => views.controls.autoRotate || !samePose(lastPose, poseNow());
 renderer.setAnimationLoop((now) => {
   const elapsedSinceLastFrame_s = lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000;
-  views.update(elapsedSinceLastFrame_s, now);
+  if (finish?.develop.frozen && cameraTouched()) redevelop();
+  const resting = finish?.develop.frozen ?? false;
+  if (!resting) views.update(elapsedSinceLastFrame_s, now);
   lastFrame_ms = now;
-  const moving = cameraMoved();
+  lastPose = poseNow();
+  const moving = motionWatch.moved(lastPose, { fov_deg: camera.fov, viewportH_px: container.clientHeight });
   if (moving) showSceneWhileThere();
   renderer.info.reset();
-  onReadyFrame?.before();
+  if (!resting) onReadyFrame?.before();
   if (!finish) {
     renderer.render(scene, views.camera);
   } else if (!finish.compiling) {
-    finish.lightUp.update(now);
-    finish.update();
-    finish.ao.render({ light: moving });
+    const lightingUp = finish.lightUp.update(now);
+    finish.develop.frame({
+      camera: views.camera,
+      view: finish.view(),
+      now_ms: now,
+      moving: moving || lightingUp,
+      drawModel() {
+        finish.update();
+        finish.ao.render({ light: moving });
+      },
+    });
   }
   onReadyFrame?.after({ moving, now_ms: now });
 });
@@ -360,8 +386,8 @@ function createFinish() {
   const sunShadow = createSunShadow({ renderer, sun, casters: shadowCasters, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
-  ao.keep(['full', 'light']);
   ao.setCamera(views.camera);
+  const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg: THEME.develop.sunRadius_deg });
   const lightUp = createRamp({
     duration_ms: reducedMotion ? 0 : LIGHT_UP_MS,
     apply(strength) {
@@ -369,16 +395,26 @@ function createFinish() {
       ao.setStrength(strength);
     },
   });
+  const view = () => {
+    const focus = views.controls.target;
+    return { target: [focus.x, 0, focus.z], viewDistance_m: views.distance_m(), fov_deg: camera.fov, aspect: camera.aspect };
+  };
   return {
     sunShadow,
     ao,
+    develop,
     lightUp,
     compiling: false,
+    view,
     update() {
-      const viewDistance_m = views.distance_m();
-      const focus = views.controls.target;
-      sunShadow.update({ target: [focus.x, 0, focus.z], viewDistance_m, fov_deg: camera.fov, aspect: camera.aspect, sunPosition });
-      ao.update(viewDistance_m);
+      const now = view();
+      sunShadow.update({ ...now, sunPosition });
+      ao.update(now.viewDistance_m);
+    },
+    allowDevelop() {
+      const on = techniques.develop && techniques.shadow;
+      ao.keep(on ? ['light'] : ['full', 'light']);
+      develop.setEnabled(on && !perfRun);
     },
   };
 }
@@ -387,9 +423,14 @@ async function enterFinishStage() {
   removeAndDispose(stage1Wire);
   container.classList.add('finished');
   const next = createFinish();
-  runtimeTechniques.shadow = (on) => next.sunShadow.setEnabled(on);
+  runtimeTechniques.shadow = (on) => {
+    next.sunShadow.setEnabled(on);
+    next.allowDevelop();
+  };
+  runtimeTechniques.develop = () => next.allowDevelop();
   runtimeTechniques.ao = (percentOrOff) => next.ao.applyTechnique(percentOrOff);
   next.sunShadow.setEnabled(techniques.shadow);
+  next.allowDevelop();
   next.ao.applyTechnique(techniques.ao);
   next.update();
   next.compiling = true;
@@ -407,6 +448,7 @@ const halo = new THREE.Mesh(
 );
 halo.renderOrder = 10;
 halo.visible = false;
+drawOverDeveloped(halo);
 scene.add(halo);
 
 const card = createInfoCard(document.getElementById('info'), { onHide: () => { selected = null; showSelection(null); } });
@@ -421,6 +463,7 @@ function showSelection(hitInfo) {
   }
   buildingLayer.highlight(c?.building ?? null);
   for (const layer of layers) layer.showSelection?.(c ?? null);
+  finish.develop.selectionChanged(Boolean(c));
 }
 
 function select(hitInfo, pin) {
@@ -441,10 +484,12 @@ function setLayerMode(mode) {
   for (const layer of layers) layer.setMode?.(mode);
   labels.setMode(mode);
   finish.sunShadow.invalidate();
+  redevelop();
 }
 
 layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   onToggle: (layer, on) => {
+    redevelop();
     finish.sunShadow.invalidate();
     if (!on && selected?.layer === layer) select(null, true);
   },
@@ -541,6 +586,7 @@ onReadyFrame = {
 document.getElementById('loading').hidden = true;
 await afterNextRender();
 perfMark('ready');
+finish.develop.prepare(views.camera);
 const heapAtReady = performance.memory?.usedJSHeapSize ?? null;
 
 function moveCameraToDistance(distance_m) {
@@ -612,6 +658,7 @@ window.__incheonMap = {
   buildings: { count: buildingLayer.count, triangles: buildingLayer.triangleCount, attributes: buildingLayer.attributes, mode: buildingLayer.mode, built: buildingLayer.built, preparedIn },
   labels: { candidates: labelCandidates.length, placed: () => labels.placed() },
   markerPx: markerScreenPx,
+  develop: { phase: () => finish.develop.phase(), samples: () => finish.develop.samples(), sceneRenders: () => finish.develop.sceneRenders() },
   layerMode: { current: () => layerMode, set: setLayerMode },
   view: {
     modes: views.modes,

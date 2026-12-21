@@ -284,7 +284,7 @@ describe('createDevelop: 준비와 버퍼', () => {
 describe('createDevelop: 선택 표시를 덧그린다', () => {
   const orderOf = (entries) => entries.map((e) => (isScene(e) ? 'selection' : e.target === null ? 'canvas' : 'copy'));
 
-  test('완성 뒤에 선택이 바뀌면 현상을 되돌리지 않고 덧칠만 한 번 다시 그린다', () => {
+  test('완성 뒤에 선택이 바뀌면 현상을 되돌리지 않고, 깊이를 남긴 마지막 표본과 같은 자리에서 덧칠만 한 번 다시 그린다', () => {
     const s = setup();
     s.settle();
     s.develop.selectionChanged(true);
@@ -293,6 +293,8 @@ describe('createDevelop: 선택 표시를 덧그린다', () => {
     const [copy, selection, canvas] = entries;
     assert.equal(copy.target, selection.target);
     assert.equal(selection.mask, 1 << SELECTION_LAYER);
+    assert.deepEqual([selection.view.enabled, selection.view.offsetX, selection.view.offsetY], [true, ...subpixelOffset(SAMPLE_COUNT - 1)]);
+    assert.equal(s.camera.view.enabled, false);
     assert.deepEqual([copy.autoClear, selection.autoClear], [false, false]);
     assert.equal(canvas.uniforms.tDeveloped, selection.target.texture);
     assert.equal(canvas.uniforms.fade, 1);

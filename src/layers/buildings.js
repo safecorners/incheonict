@@ -5,6 +5,7 @@ import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createWireStage } from './wire-stage.js';
 import { farChunks } from '../techniques/lod.js';
+import { drawOverDeveloped } from '../render/view-layers.js';
 import { THEME } from '../theme.js';
 
 const COLORS = THEME.scene.buildings;
@@ -235,6 +236,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   const selectFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: COLORS.select, transparent: true, ...THEME.materials.selectFill, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
   const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.select }));
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
+  drawOverDeveloped(selectFill, selectEdges);
 
   const faces = createFaceMeshes(material);
   const lod = createChunkLod(faces);

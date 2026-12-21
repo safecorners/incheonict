@@ -195,6 +195,12 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('?stream=off', TECHNIQUES).state.stream, false);
   });
 
+  test('현상(develop)은 켬·끔이고 기본은 켬, ?develop=off로 끄며 실행 중에 바로 바뀐다(runtime)', () => {
+    const develop = TECHNIQUES.find((t) => t.id === 'develop');
+    assert.deepEqual([develop.default, develop.apply], [true, 'runtime']);
+    assert.equal(parseFlags('?develop=off', TECHNIQUES).state.develop, false);
+  });
+
   test('그림자(shadow)는 켬·끔이고 기본은 켬, 실행 중에 바로 바뀐다(runtime)', () => {
     const shadow = TECHNIQUES.find((t) => t.id === 'shadow');
     assert.deepEqual([shadow.default, shadow.apply], [true, 'runtime']);

@@ -4,6 +4,7 @@ import { createMarkers } from './markers.js';
 import { pinParts } from './pins.js';
 import { schoolzoneCard, schoolzoneSignRadius } from './facility-data.js';
 import { CHILDREN } from './layer-mode.js';
+import { drawOverDeveloped } from '../render/view-layers.js';
 import { THEME } from '../theme.js';
 
 const COLORS = THEME.scene.facilities;
@@ -36,6 +37,7 @@ function createPools(centers, radii_m) {
     pool.raycast = ignoreRaycast;
     pool.visible = false;
   }
+  drawOverDeveloped(one);
   return {
     meshes: [all, one],
     showAll(on) { all.visible = on; },

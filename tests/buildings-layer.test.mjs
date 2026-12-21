@@ -8,6 +8,7 @@ import { createUploadQueue } from '../src/loader/upload-queue.js';
 import { pickableChunks } from '../src/layers/building-mesh.js';
 
 const { createBuildingLayer } = await import('../src/layers/buildings.js');
+const { SELECTION_LAYER } = await import('../src/render/view-layers.js');
 const { releasedByDispose, Vector3 } = await import('three');
 
 const ORIGIN = { lon: 126.70, lat: 37.40 };
@@ -238,6 +239,18 @@ describe('pickableChunks (만든 건물만 집히게)', () => {
     const chunks = [chunk(3), chunk(2)];
     assert.deepEqual(pickableChunks(chunks, 5), chunks);
     assert.equal(pickableChunks(chunks, 5)[0], chunks[0]);
+  });
+});
+
+describe('선택 표시의 카메라 층', () => {
+  test('건물 강조(면과 모서리)만 선택 층에 있고, 건물 면은 기본 층에 있다 (현상이 강조를 쌓지 않게)', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: chunks.length });
+    await layer.fill(chunks);
+    layer.highlight({ chunk: 0, index: 0 });
+    const masks = (selecting) => descendants(layer.object3d).filter((o) => o.material && o.visible && (o.renderOrder === 5) === selecting).map((o) => o.layers.mask);
+    assert.deepEqual(masks(true), [1 << SELECTION_LAYER, 1 << SELECTION_LAYER]);
+    assert.deepEqual([...new Set(masks(false))], [1]);
   });
 });
 

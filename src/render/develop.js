@@ -98,24 +98,26 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosit
     renderer.autoClear = autoClear;
   }
 
-  function drawJittered(camera, index) {
+  function drawJittered(camera, index, { layers }) {
     const { width, height } = targets.sample;
     const { aspect } = camera;
     const { mask } = camera.layers;
     camera.setViewOffset(width, height, ...subpixelOffset(index), width, height);
-    camera.layers.disable(SELECTION_LAYER);
-    renderer.setRenderTarget(targets.sample);
+    layers(camera.layers);
     renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
     camera.layers.mask = mask;
     if (camera.isPerspectiveCamera) camera.aspect = aspect;
     camera.clearViewOffset();
   }
 
+  const withoutSelection = { layers: (visible) => visible.disable(SELECTION_LAYER) };
+  const selectionOnly = { layers: (visible) => visible.set(SELECTION_LAYER) };
+
   function takeSample(index, camera, view) {
     lightFor(true);
     lights.aim(index, view);
-    drawJittered(camera, index);
+    renderer.setRenderTarget(targets.sample);
+    drawJittered(camera, index, withoutSelection);
     sceneRenders++;
     accumulate.material.uniforms.tImage.value = targets.sample.texture;
     accumulate.material.blendAlpha = sampleWeight(index);
@@ -123,14 +125,11 @@ export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosit
   }
 
   function drawSelectionOverSum(camera) {
-    const { mask } = camera.layers;
-    camera.layers.set(SELECTION_LAYER);
     copy.material.uniforms.tImage.value = targets.sum.texture;
     drawInto(targets.sample, () => {
       copy.render(renderer);
-      renderer.render(scene, camera);
+      drawJittered(camera, state.samples - 1, selectionOnly);
     });
-    camera.layers.mask = mask;
     return targets.sample.texture;
   }
 

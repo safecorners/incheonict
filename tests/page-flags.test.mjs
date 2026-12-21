@@ -32,6 +32,19 @@ describe('PAGE_FLAGS (주소로 고르는 것 전부: 기법 + 보기 + 장면)'
   });
 });
 
+describe('app.js 연결 (현상)', () => {
+  test('쉬는 동안에는 카메라 컨트롤을 돌리지 않고, 입력이 카메라를 건드리면 깨운다', () => {
+    assert.match(appSource, /const cameraTouched = \(\) => views\.controls\.autoRotate \|\| !samePose\(lastPose, poseNow\(\)\);[\s\S]*if \(finish\?\.develop\.frozen && cameraTouched\(\)\) redevelop\(\);/);
+    assert.match(appSource, /if \(!resting\) views\.update\(/);
+  });
+
+  test('기법·창 크기·레이어·주제·보기·장면·회전이 바뀌면 현상을 처음부터 다시 한다', () => {
+    const body = (name) => appSource.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`))?.[0] ?? '';
+    for (const name of ['resize', 'applyPixelRatio', 'setLayerMode', 'goToScene', 'turnView']) assert.match(body(name), /redevelop\(\)/, name);
+    for (const handler of [/onChange\(id, value\) \{[\s\S]*?redevelop\(\)/, /onToggle: \(layer, on\) => \{\s*redevelop\(\)/, /onModeChange\(mode, active\) \{\s*redevelop\(\)/]) assert.match(appSource, handler);
+  });
+});
+
 describe('app.js 연결 (기본 빌드가 아이소메트릭을 켠다)', () => {
   test('주소를 읽고 다시 쓸 때 측정 여부에 맞춘 같은 플래그 목록을 쓴다', () => {
     assert.match(appSource, /const pageFlags = pageFlagsFor\(perfRun\);/);

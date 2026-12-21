@@ -98,7 +98,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 #### 단계 3: 현상
 - [x] Task 15: 표본열과 상태 전이 (`src/techniques/develop.js`)
 - [x] Task 16: 누적 렌더러 (`src/render/develop.js`)
-- [ ] Task 17: 앱 연결, `?develop=off`, 선택 덧칠
+- [x] Task 17: 앱 연결, `?develop=off`, 선택 덧칠
 - [ ] Task 18: `#perf:still` 측정 훅
 
 #### Checkpoint 3 ★ (사람 확인, 승인 뒤 측정)
