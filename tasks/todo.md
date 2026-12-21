@@ -218,12 +218,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `createAo`가 합성기 두 벌(가벼운 것, 원래 해상도)을 들고 있고, `render({ light })`로 고른다. 가벼운 것은 픽셀 비율 1.5 이하, GTAO 50% 이하다. 상태 판정은 `src/techniques/motion.js`의 순수 함수가 한다.
 
 **수용 기준:**
-- [ ] 가벼움 ↔ 원래로 바꿀 때 `setSize`/`setPixelRatio`가 불리지 않는다.
-- [ ] 기기 픽셀 비율이 1이면 1을, 2면 1.5를 쓴다. 패널에서 AO를 25%로 두면 25%를 쓴다.
-- [ ] 화면에서 0.15 px보다 작은 움직임은 멈춘 것으로 본다.
+- [x] 가벼움 ↔ 원래로 바꿀 때 `setSize`/`setPixelRatio`가 불리지 않는다.
+- [x] 기기 픽셀 비율이 1이면 1을, 2면 1.5를 쓴다. 패널에서 AO를 25%로 두면 25%를 쓴다.
+- [x] 화면에서 0.15 px보다 작은 움직임은 멈춘 것으로 본다.
 
 **검증:**
-- [ ] `node --test tests/motion.test.mjs tests/ao-render.test.mjs`
+- [x] `node --test tests/motion.test.mjs tests/ao-render.test.mjs`
 
 **의존:** Task 10
 

@@ -7,6 +7,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { aoParameters } from '../techniques/ao.js';
 
 export const NOT_OCCLUDING_LAYER = 1;
+export const LIGHT_PIXEL_RATIO = 1.5;
+export const LIGHT_AO_SCALE = 0.5;
 const COMPOSER_MSAA_SAMPLES = 4;
 
 function keepScreenLinesOutOfAo(scene, camera) {
@@ -23,10 +25,10 @@ function normalsFromFacesLikeBuildings(normalMaterial) {
 
 const scaledPixels = (pixels, scale) => Math.max(1, Math.round(pixels * scale));
 
-function scaleBuffersWith(gtao, resolution) {
+function scaleBuffersWith(gtao, scaleNow) {
   const setFullSize = gtao.setSize.bind(gtao);
   let screen = [gtao.width, gtao.height];
-  const applyScale = () => setFullSize(scaledPixels(screen[0], resolution.scale), scaledPixels(screen[1], resolution.scale));
+  const applyScale = () => setFullSize(scaledPixels(screen[0], scaleNow()), scaledPixels(screen[1], scaleNow()));
   gtao.setSize = (width, height) => {
     screen = [width, height];
     applyScale();
@@ -34,9 +36,9 @@ function scaleBuffersWith(gtao, resolution) {
   return applyScale;
 }
 
-function createComposer({ renderer, scene, camera, aoCamera, resolution }) {
+function createPost({ renderer, scene, camera, aoCamera, quality }) {
   const size = renderer.getSize(new THREE.Vector2());
-  const pixelRatio = renderer.getPixelRatio();
+  const pixelRatio = quality.pixelRatio();
   const target = new THREE.WebGLRenderTarget(size.x * pixelRatio, size.y * pixelRatio, { type: THREE.HalfFloatType, samples: COMPOSER_MSAA_SAMPLES });
   const composer = new EffectComposer(renderer, target);
   composer.setPixelRatio(pixelRatio);
@@ -45,10 +47,10 @@ function createComposer({ renderer, scene, camera, aoCamera, resolution }) {
   composer.addPass(scenePass);
   const gtao = new GTAOPass(scene, aoCamera, size.x * pixelRatio, size.y * pixelRatio);
   normalsFromFacesLikeBuildings(gtao.normalMaterial);
-  const applyResolution = scaleBuffersWith(gtao, resolution);
+  const applyResolution = scaleBuffersWith(gtao, quality.resolutionScale);
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
-  return { composer, scenePass, gtao, applyResolution };
+  return { composer, scenePass, gtao, applyResolution, applyPixelRatio: () => composer.setPixelRatio(quality.pixelRatio()) };
 }
 
 function pointPassesAt(post, camera, aoCamera) {
@@ -73,23 +75,50 @@ export function createAo({ renderer, scene, camera, look }) {
   };
   let viewCamera = camera;
   let aoCamera = aoCameraFor(camera);
-  let post = null;
+  const posts = new Map();
+  let kept = ['full'];
   let enabled = false;
   let applied = null;
   let strength = 1;
-  const resolution = { scale: 1 };
+  let screenPixelRatio = renderer.getPixelRatio();
+  let resolutionScale = 1;
+  const qualities = {
+    full: { pixelRatio: () => screenPixelRatio, resolutionScale: () => resolutionScale },
+    light: { pixelRatio: () => Math.min(LIGHT_PIXEL_RATIO, screenPixelRatio), resolutionScale: () => Math.min(LIGHT_AO_SCALE, resolutionScale) },
+  };
 
   function syncAoCamera() {
     aoCamera.copy(viewCamera);
     aoCamera.layers.disable(NOT_OCCLUDING_LAYER);
   }
 
+  function applyMaterial({ gtao }) {
+    if (!applied) return;
+    const { blendIntensity: _, ...material } = applied;
+    gtao.updateGtaoMaterial(material);
+  }
+
+  function applyStrength({ gtao }) {
+    if (applied) gtao.blendIntensity = applied.blendIntensity * strength;
+  }
+
+  function createMissingPosts() {
+    if (!enabled) return;
+    for (const kind of kept) {
+      if (posts.has(kind)) continue;
+      const post = createPost({ renderer, scene, camera: viewCamera, aoCamera, quality: qualities[kind] });
+      pointPassesAt(post, viewCamera, aoCamera);
+      applyMaterial(post);
+      applyStrength(post);
+      posts.set(kind, post);
+    }
+  }
+
+  const postFor = (light) => posts.get(light && kept.includes('light') ? 'light' : kept[0]);
+
   function setEnabled(on) {
     enabled = on;
-    if (on && !post) {
-      post = createComposer({ renderer, scene, camera: viewCamera, aoCamera, resolution });
-      pointPassesAt(post, viewCamera, aoCamera);
-    }
+    createMissingPosts();
   }
 
   function setCamera(next) {
@@ -97,16 +126,12 @@ export function createAo({ renderer, scene, camera, look }) {
     viewCamera = next;
     viewCamera.layers.enable(NOT_OCCLUDING_LAYER);
     aoCamera = aoCameraFor(next);
-    if (post) pointPassesAt(post, viewCamera, aoCamera);
-  }
-
-  function applyStrength() {
-    if (post && applied) post.gtao.blendIntensity = applied.blendIntensity * strength;
+    for (const post of posts.values()) pointPassesAt(post, viewCamera, aoCamera);
   }
 
   function setResolution(scale) {
-    resolution.scale = scale;
-    post?.applyResolution();
+    resolutionScale = scale;
+    for (const post of posts.values()) post.applyResolution();
   }
 
   return {
@@ -114,9 +139,13 @@ export function createAo({ renderer, scene, camera, look }) {
     setEnabled,
     setCamera,
     setResolution,
+    keep(kinds) {
+      kept = kinds;
+      createMissingPosts();
+    },
     setStrength(value) {
       strength = value;
-      applyStrength();
+      for (const post of posts.values()) applyStrength(post);
     },
     applyTechnique(percentOrOff) {
       if (percentOrOff !== false) setResolution(percentOrOff / 100);
@@ -127,24 +156,31 @@ export function createAo({ renderer, scene, camera, look }) {
       const next = aoParameters(viewDistance_m, look);
       if (applied && applied.radius === next.radius) return;
       applied = next;
-      const { blendIntensity: _, ...material } = next;
-      post.gtao.updateGtaoMaterial(material);
-      applyStrength();
+      for (const post of posts.values()) {
+        applyMaterial(post);
+        applyStrength(post);
+      }
     },
-    render() {
+    render({ light = false } = {}) {
       if (!enabled) {
         renderer.render(scene, viewCamera);
         return;
       }
       syncAoCamera();
-      post.composer.render();
+      postFor(light).composer.render();
     },
-    compileTarget: () => (enabled ? post.composer.readBuffer : null),
+    movingQuality() {
+      if (!enabled) return null;
+      const quality = qualities[kept.includes('light') ? 'light' : kept[0]];
+      return { pixelRatio: quality.pixelRatio(), aoPercent: quality.resolutionScale() * 100 };
+    },
+    compileTarget: () => (enabled ? postFor(false).composer.readBuffer : null),
     setSize(width, height) {
-      post?.composer.setSize(width, height);
+      for (const { composer } of posts.values()) composer.setSize(width, height);
     },
     setPixelRatio(pixelRatio) {
-      post?.composer.setPixelRatio(pixelRatio);
+      screenPixelRatio = pixelRatio;
+      for (const post of posts.values()) post.applyPixelRatio();
     },
   };
 }

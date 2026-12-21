@@ -196,6 +196,85 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
   });
 });
 
+describe('움직이는 동안의 가벼운 합성기 (버퍼를 다시 만들지 않고 바꿔 쓴다)', () => {
+  const gtaoSize = (composer) => {
+    const gtao = composer.passes.find((p) => p instanceof GTAOPass);
+    return [gtao.width, gtao.height];
+  };
+  const both = (over = {}) => {
+    const made = setup();
+    made.ao.keep(['full', 'light']);
+    made.ao.applyTechnique(over.ao ?? 100);
+    const [full, light] = composers;
+    return { ...made, full, light };
+  };
+
+  test('가벼운 합성기는 픽셀 비율 1.5, GTAO 50%이고 원래 합성기는 화면 픽셀 그대로다', () => {
+    const { full, light } = both();
+    assert.equal(composers.length, 2);
+    assert.deepEqual([full.pixelRatio, light.pixelRatio], [2, 1.5]);
+    assert.deepEqual(gtaoSize(full), [1600, 1200]);
+    assert.deepEqual(gtaoSize(light), [600, 450]);
+  });
+
+  test('프레임마다 고를 뿐, 크기를 다시 정하지 않는다', () => {
+    const { ao, full, light } = both();
+    const resizes = () => composers.map((c) => c.sizes.length + c.pixelRatios.length);
+    const before = resizes();
+    ao.render({ light: true });
+    ao.render({ light: true });
+    ao.render({ light: false });
+    ao.render({ light: true });
+    assert.deepEqual([full.frames.length, light.frames.length], [1, 3]);
+    assert.deepEqual(resizes(), before);
+  });
+
+  test('기기 픽셀 비율이 1.5보다 작으면 그 비율을, AO를 50%보다 낮췄으면 그 비율을 쓴다', () => {
+    const { ao, light } = both({ ao: 25 });
+    ao.setPixelRatio(1);
+    assert.equal(light.pixelRatio, 1);
+    assert.deepEqual(gtaoSize(light), [200, 150]);
+  });
+
+  test('창 크기·카메라·세기·반경이 두 합성기에 함께 들어간다', () => {
+    const { ao, full, light } = both();
+    const iso = new OrthographicCamera();
+    ao.setSize(1000, 500);
+    ao.setCamera(iso);
+    ao.setStrength(0.5);
+    ao.update(5000);
+    for (const composer of [full, light]) {
+      const [scenePass, gtao] = composer.passes;
+      assert.deepEqual(composer.sizes.at(-1), [1000, 500]);
+      assert.equal(scenePass.camera, iso);
+      assert.equal(gtao.gtaoMaterial.defines.PERSPECTIVE_CAMERA, 0);
+      assert.equal(gtao.blendIntensity, LOOK.blendIntensity * 0.5);
+      assert.deepEqual(gtao.materialUpdates.map((p) => p.radius), [20]);
+    }
+  });
+
+  test('가벼운 것만 두면(현상 모드) 멈춰도 그것으로 그리고, 나중에 원래 것을 더할 수 있다', () => {
+    const { ao } = setup();
+    ao.keep(['light']);
+    ao.applyTechnique(100);
+    ao.update(5000);
+    ao.render({ light: false });
+    assert.deepEqual(composers.map((c) => [c.pixelRatio, c.frames.length]), [[1.5, 1]]);
+    assert.equal(ao.compileTarget(), composers[0].readBuffer);
+    ao.keep(['full', 'light']);
+    ao.render({ light: false });
+    assert.deepEqual(composers.map((c) => [c.pixelRatio, c.frames.length]), [[1.5, 1], [2, 1]]);
+    assert.deepEqual(composers[1].passes[1].materialUpdates.map((p) => p.radius), [20]);
+  });
+
+  test('지금 움직일 때 쓰는 비율을 알려 준다 (측정 기록용)', () => {
+    const { ao } = both();
+    assert.deepEqual(ao.movingQuality(), { pixelRatio: 1.5, aoPercent: 50 });
+    ao.applyTechnique(false);
+    assert.equal(ao.movingQuality(), null);
+  });
+});
+
 describe('createAo.setCamera (원근 ↔ 아이소메트릭 직교 카메라)', () => {
   const gtaoOf = () => composers[0].passes.find((p) => p instanceof GTAOPass);
   const renderPassOf = () => composers[0].passes.find((p) => p instanceof RenderPass);

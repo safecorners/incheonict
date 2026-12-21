@@ -241,7 +241,7 @@ renderer.setAnimationLoop((now) => {
   } else if (!finish.compiling) {
     finish.lightUp.update(now);
     finish.update();
-    finish.ao.render();
+    finish.ao.render({ light: moving });
   }
   onReadyFrame?.after({ moving, now_ms: now });
 });
@@ -340,6 +340,7 @@ function createFinish() {
   const sunShadow = createSunShadow({ renderer, sun, casters: shadowCasters, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
+  ao.keep(['full', 'light']);
   ao.setCamera(views.camera);
   const lightUp = createRamp({
     duration_ms: reducedMotion ? 0 : LIGHT_UP_MS,
@@ -557,6 +558,7 @@ if (perfRun) {
       webgl: dbg ? { renderer: gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL), vendor: gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) } : null,
       display: { screen: [screen.width, screen.height], availLeft: screen.availLeft, idleFrame_ms },
       pixelRatio: renderer.getPixelRatio(),
+      moving: finish.ao.movingQuality(),
       viewport: [container.clientWidth, container.clientHeight],
       layersOn: layers.filter((l) => l.object3d.visible).map((l) => l.id),
       labels: labels.placed().length,
