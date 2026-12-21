@@ -60,7 +60,7 @@ export const THEME_A = {
       road: { major: '#d4d0c7', mid: '#dad6cd', minor: '#e0dcd3' },
       roadSwatch: '#83888f',
     },
-    buildings: { face: '#f9f9f7', swatch: '#b9bec6', wire: '#7b8594', select: INK },
+    buildings: { face: '#f9f9f7', swatch: '#b9bec6', wire: '#7b8594', pencil: INK, select: INK },
     facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00', paper: '#f9f9f7', stem: '#b7b4ad' },
     schoolzonePool: '#ffe09c',
     halo: INK,
@@ -69,6 +69,7 @@ export const THEME_A = {
   materials: {
     selectFill: { opacity: 0.16 },
     halo: { opacity: 0.85 },
+    pencil: { opacity: 0.3 },
     buildingSurface: { wallBase: 196 / 255, layerLine: 0.1, topFold: 0.12, grain: 0.015 },
   },
   post: {

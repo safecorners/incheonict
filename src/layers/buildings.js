@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createBuildingPicker, buildingCard, rayBoxSpan, buildingSlice, roofOnlyIndices, boxArrays, pickableChunks } from './building-mesh.js';
 import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
-import { createWireStage } from './wire-stage.js';
+import { createPencilLines, createWireStage } from './wire-stage.js';
 import { createBuildingSurface } from './building-surface.js';
 import { CODE_BYTES } from './surface-code.js';
 import { farChunks } from '../techniques/lod.js';
@@ -204,6 +204,42 @@ function createChunkLod(faces) {
   };
 }
 
+function createPencil(group, { pencil, pencilReach_m }) {
+  let meshes = [];
+  let chunks = [];
+  let boxes = [];
+  let enabled = true;
+  const lines = createPencilLines({
+    reach_m: pencilReach_m,
+    attach(k) {
+      const geometry = new THREE.BufferGeometry();
+      for (const name of SHARED_WITH_FULL) geometry.setAttribute(name, meshes[k].geometry.getAttribute(name));
+      geometry.setIndex(new THREE.BufferAttribute(chunks[k].wire, 1));
+      geometry.setDrawRange(0, chunks[k].pencilCount);
+      applyBox(geometry, chunks[k].box);
+      const line = new THREE.LineSegments(geometry, pencil);
+      line.name = `buildings-pencil-${k}`;
+      line.raycast = ignoreRaycast;
+      group.add(line);
+      return line;
+    },
+    detach(line) {
+      group.remove(line);
+      for (const name of SHARED_WITH_FULL) line.geometry.deleteAttribute(name);
+      line.geometry.dispose();
+    },
+  });
+  return {
+    attach(full, prepared) {
+      meshes = full;
+      chunks = prepared;
+      boxes = prepared.map((c) => c.box);
+    },
+    setEnabled(on) { enabled = on; },
+    update: ({ x, y, z }) => lines.update(boxes, [x, y, z], (k) => enabled && meshes[k].visible && chunks[k].wire !== undefined),
+  };
+}
+
 function createChunkPicking(chunks) {
   const pickers = new Array(chunks.length).fill(null);
   return function raycast(o, dir, far) {
@@ -245,6 +281,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
 
   const faces = createFaceMeshes(surface);
   const lod = createChunkLod(faces);
+  const pencil = createPencil(group, surface);
   const wires = createWireStage({
     attach(k, c) {
       const geometry = new THREE.BufferGeometry();
@@ -298,10 +335,18 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     showWire: (k, c) => wires.show(k, c),
     setLod: (distance_m) => lod.setDistance(distance_m),
     setLodShape: (shape) => lod.setShape(shape),
-    updateLod: (eye, matters = () => true) => lod.update(eye, matters),
+    updateLod(eye, matters = () => true) {
+      const changed = lod.update(eye, matters);
+      surface.setEye(eye);
+      pencil.update(eye);
+      return changed;
+    },
     setShadows: (on) => faces.setShadows(on),
     shapeNormals: surface.shapeNormals,
-    setStrata: surface.setStrata,
+    setStrata(on) {
+      surface.setStrata(on);
+      pencil.setEnabled(on);
+    },
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);
@@ -321,7 +366,10 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
       group.add(body.object);
       layer.built = await body.done;
       raycastChunks = createChunkPicking(pickableChunks(prepared, layer.built.built));
-      if (body.meshes) lod.attach(body.meshes, prepared);
+      if (body.meshes) {
+        lod.attach(body.meshes, prepared);
+        pencil.attach(body.meshes, prepared);
+      }
       wires.close();
       return layer.built;
     },

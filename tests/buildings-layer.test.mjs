@@ -254,6 +254,91 @@ describe('createBuildingLayer: 표면 코드 속성', () => {
   });
 });
 
+describe('createBuildingLayer: 연필선', () => {
+  const eyeAt = (chunk, y = 50) => {
+    const [x, z] = centerOf(chunk, 0);
+    return { x, y, z };
+  };
+  const pencils = (layer) => named(layer.object3d, 'buildings-pencil-');
+
+  async function pencilLayer({ mesh = 'chunk', lod = false } = {}) {
+    const chunks = [chunkOf(building(126.7001, 37.4001, 12)), chunkOf(building(126.7401, 37.4001, 30))];
+    const layer = createBuildingLayer({ mesh, attributesOf, count: 2, chunkCount: 2 });
+    await layer.fill(chunks);
+    layer.setLod(lod);
+    return { chunks, layer };
+  }
+
+  test('1.5 km 안의 조각에만 붙고, 면의 위치·표면 코드 버퍼와 단계 3 와이어 인덱스를 그대로 쓴다', async () => {
+    const { chunks, layer } = await pencilLayer();
+    layer.updateLod(eyeAt(chunks[0]));
+    const [line, ...rest] = pencils(layer);
+    const [face] = named(layer.object3d, 'buildings-chunk-');
+    assert.equal(rest.length, 0);
+    assert.equal(line.name, 'buildings-pencil-0');
+    assert.equal(line.geometry.getAttribute('position'), face.geometry.getAttribute('position'));
+    assert.equal(line.geometry.getAttribute('surfaceCode'), face.geometry.getAttribute('surfaceCode'));
+    assert.equal(line.geometry.index.array, chunks[0].wire);
+    assert.deepEqual(line.geometry.drawRange, { start: 0, count: chunks[0].pencilCount });
+  });
+
+  test('멀어지면 거두되 면과 함께 쓰는 버퍼는 놓지 않는다', async () => {
+    const { chunks, layer } = await pencilLayer();
+    layer.updateLod(eyeAt(chunks[0]));
+    const [line] = pencils(layer);
+    const [face] = named(layer.object3d, 'buildings-chunk-');
+    layer.updateLod(eyeAt(chunks[0], 5000));
+    assert.deepEqual(pencils(layer), []);
+    assert.ok(line.geometry.disposed);
+    for (const name of ['position', 'surfaceCode']) assert.ok(!releasedByDispose.includes(face.geometry.getAttribute(name)), name);
+  });
+
+  test('상자로 단순화한 조각에는 긋지 않는다 (선과 면이 어긋나지 않게)', async () => {
+    const { chunks, layer } = await pencilLayer({ lod: 500 });
+    layer.updateLod(eyeAt(chunks[0], 1000));
+    assert.equal(named(layer.object3d, 'buildings-chunk-')[0].visible, false);
+    assert.deepEqual(pencils(layer), []);
+  });
+
+  test('strata를 끄면 다음 갱신에서 거두고 켜면 다시 붙는다', async () => {
+    const { chunks, layer } = await pencilLayer();
+    layer.updateLod(eyeAt(chunks[0]));
+    layer.setStrata(false);
+    layer.updateLod(eyeAt(chunks[0]));
+    assert.deepEqual(pencils(layer), []);
+    layer.setStrata(true);
+    layer.updateLod(eyeAt(chunks[0]));
+    assert.equal(pencils(layer).length, 1);
+  });
+
+  test('그림자를 드리우지 않고, 표본에 함께 쌓이도록 기본 층에 있으며, 집기를 막지 않는다', async () => {
+    const { chunks, layer } = await pencilLayer();
+    layer.setShadows(true);
+    layer.updateLod(eyeAt(chunks[0]));
+    const [line] = pencils(layer);
+    assert.deepEqual([line.castShadow, line.receiveShadow, line.layers.mask, line.constructor.name], [false, false, 1, 'LineSegments']);
+    const hits = [];
+    line.raycast({}, hits);
+    assert.deepEqual(hits, []);
+  });
+
+  test('조각 메시가 없는 merge와 naive에는 연필선이 없다', async () => {
+    for (const mesh of ['merge', 'naive']) {
+      const { chunks, layer } = await pencilLayer({ mesh });
+      layer.updateLod(eyeAt(chunks[0]));
+      assert.deepEqual(pencils(layer), [], mesh);
+    }
+  });
+
+  test('와이어 없이 준비한 조각에는 긋지 않는다', async () => {
+    const chunks = [prepareChunk(encodeBuildings([building(126.7001, 37.4001, 12)], ORIGIN), fan)];
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 1, chunkCount: 1 });
+    await layer.fill(chunks);
+    layer.updateLod(eyeAt(chunks[0]));
+    assert.deepEqual(pencils(layer), []);
+  });
+});
+
 describe('createBuildingLayer: 건물 집기', () => {
   test('조각을 가로지르는 광선은 가장 가까운 건물을 집는다', async () => {
     const chunks = twoChunks();

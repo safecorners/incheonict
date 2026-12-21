@@ -57,3 +57,15 @@ describe('app.js 연결 (기본 빌드가 아이소메트릭을 켠다)', () => 
     assert.match(appSource, /turnDuration_ms: reducedMotion \? 0 : ISO_TURN_MS/);
   });
 });
+
+describe('app.js 연결 (연필선)', () => {
+  test('?stream=off여도 조각 형상이면 연필선에 쓸 와이어 인덱스를 준비한다 (워커와 메인 모두)', () => {
+    assert.match(appSource, /const needsWire = techniques\.stream \|\| techniques\.mesh === 'chunk';/);
+    assert.match(appSource, /wire: needsWire,/);
+    assert.match(appSource, /prepareChunkText\(text, triangulate, \{ wire: needsWire \}\)/);
+  });
+
+  test('단계 5에서 미리 컴파일하기 전에 연필선을 붙여, 첫 화면에서 새로 컴파일하지 않는다', () => {
+    assert.match(appSource, /buildingLayer\.updateLod\(views\.lodEye\(\)\);\s*await compileFor\(/);
+  });
+});

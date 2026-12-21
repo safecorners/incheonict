@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { THEME } from '../src/theme.js';
 import { scalarFunctions } from './fixtures/glsl.mjs';
-import { GROWTH_FUNCTIONS, STRATA_FUNCTIONS } from '../src/layers/surface-glsl.js';
+import { GROWTH_FUNCTIONS, PENCIL_FUNCTIONS, STRATA_FUNCTIONS } from '../src/layers/surface-glsl.js';
 
 const { createBuildingSurface, SURFACE_ANCHORS } = await import('../src/layers/building-surface.js');
 const { ShaderLib } = await import('three');
@@ -37,7 +37,7 @@ const surfaceMaterials = () => {
   const surface = createBuildingSurface();
   const normal = normalMaterial();
   surface.shapeNormals(normal);
-  return { surface, materials: [['lambert', surface.paper], ['depth', surface.depth], ['normal', normal]] };
+  return { surface, materials: [['lambert', surface.paper], ['depth', surface.depth], ['normal', normal], ['basic', surface.pencil]] };
 };
 
 describe('three 셰이더 앵커', () => {
@@ -83,7 +83,7 @@ describe('createBuildingSurface: 벽 명암', () => {
 });
 
 describe('createBuildingSurface: 색·깊이·법선 패스의 정합', () => {
-  test('세 재질이 같은 정점 변형과 같은 uniform 객체를 쓴다', () => {
+  test('네 재질이 같은 정점 변형과 같은 uniform 객체를 쓴다', () => {
     const { materials } = surfaceMaterials();
     const patched = materials.map(([id, material]) => compiled(material, id));
     const shaping = patched.map(({ vertexShader }) => vertexShader.slice(vertexShader.indexOf('float surfaceIsTop'), vertexShader.indexOf('transformed *=')));
@@ -98,7 +98,7 @@ describe('createBuildingSurface: 색·깊이·법선 패스의 정합', () => {
       const patched = compiled(material, id);
       assert.ok(insertedLines(ShaderLib[id].vertexShader, patched.vertexShader).length > 0, id);
       const fragment = insertedLines(ShaderLib[id].fragmentShader, patched.fragmentShader);
-      assert.equal(fragment.length > 0, id === 'lambert', id);
+      assert.equal(fragment.length > 0, ['lambert', 'basic'].includes(id), id);
       assert.ok(fragment.every((line) => !/reflectedLight|irradiance|outgoingLight/.test(line)), id);
     }
   });
@@ -106,7 +106,7 @@ describe('createBuildingSurface: 색·깊이·법선 패스의 정합', () => {
   test('프로그램 캐시 열쇠가 재질마다 달라, 고치지 않은 같은 종류의 재질과 섞이지 않는다', () => {
     const { materials } = surfaceMaterials();
     const keys = materials.map(([, material]) => material.customProgramCacheKey());
-    assert.equal(new Set(keys).size, 3);
+    assert.equal(new Set(keys).size, 4);
     assert.ok(keys.every((key) => typeof key === 'string' && key.length > 0));
   });
 });
@@ -273,5 +273,39 @@ describe('createBuildingSurface: strata', () => {
     assert.equal(uniforms.uDpr.value, 2);
     surface.matchPixelRatio(renderer({ width: 1200, height: 900 }));
     assert.equal(uniforms.uDpr.value, 1.5);
+  });
+});
+
+describe('연필선 재질', () => {
+  const { pencilFade } = scalarFunctions(PENCIL_FUNCTIONS);
+
+  test('1.5 km에서 0이 되도록 끊기지 않고 옅어진다', () => {
+    assert.equal(pencilFade(0, 1500), 1);
+    assert.equal(pencilFade(900, 1500), 1);
+    assert.ok(pencilFade(1300, 1500) > 0 && pencilFade(1300, 1500) < 1);
+    assert.equal(pencilFade(1500, 1500), 0);
+    assert.equal(pencilFade(9000, 1500), 0);
+  });
+
+  test('색과 농도는 테마에서 오고, 반투명이라 그늘진 벽에서도 벽보다 어둡다', () => {
+    const { pencil } = createBuildingSurface();
+    assert.equal(pencil.color, THEME.scene.buildings.pencil);
+    assert.equal(pencil.opacity, THEME.materials.pencil.opacity);
+    assert.deepEqual([pencil.transparent, pencil.depthWrite], [true, false]);
+  });
+
+  test('면과 같은 깊이에서 끊기지 않도록 눈 쪽으로 살짝 당긴다 (원근과 직교 모두)', () => {
+    const { vertexShader } = compiled(createBuildingSurface().pencil, 'basic');
+    assert.match(vertexShader, /isPerspectiveMatrix\( projectionMatrix \)/);
+    assert.ok(vertexShader.indexOf('pencilPull') > vertexShader.indexOf('#include <project_vertex>'));
+  });
+
+  test('거리는 단순화 기준과 같은 눈에서 잰다 (아이소메트릭은 카메라가 아니라 가상의 눈)', () => {
+    const surface = createBuildingSurface();
+    const { uniforms } = compiled(surface.pencil, 'basic');
+    surface.setEye({ x: 10, y: 20, z: 30 });
+    assert.deepEqual({ ...uniforms.uEye.value }, { x: 10, y: 20, z: 30 });
+    assert.equal(uniforms.uPencilReach.value, surface.pencilReach_m);
+    assert.equal(surface.pencilReach_m, 1500);
   });
 });

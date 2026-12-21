@@ -171,32 +171,60 @@ describe('buildingSlice (naive: 건물 하나의 정점·삼각형)', () => {
 
 describe('wireIndices (단계 3 와이어: 지붕 테두리 + 세로 모서리)', () => {
   const segments = (wire) => Array.from({ length: wire.length / 2 }, (_, i) => [wire[2 * i], wire[2 * i + 1]]);
+  const wireOf = (...rings) => wireIndices(decoded([{ polys: [rings], h: 9 }]));
+  const pencilOf = ({ indices, pencilCount }) => segments(indices.subarray(0, pencilCount));
+  const inOrder = (list) => [...list].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const isVertical = ([from]) => from % 2 === 0;
+  const verticalAt = (list) => list.filter(isVertical).map(([from]) => from / 2);
+  const bentWall = (turn_deg) => {
+    const [dx, dz] = [Math.cos(turn_deg * Math.PI / 180), Math.sin(turn_deg * Math.PI / 180)];
+    return [[0, 0], [10, 0], [10 + 10 * dx, 10 * dz], [10 + 10 * dx, 40], [0, 40]];
+  };
 
   test('사각 건물 하나는 지붕 테두리 4개와 세로 모서리 4개다', () => {
-    const d = decoded([{ polys: [[square(0, 0, 10)]], h: 9 }]);
-    const wire = wireIndices(d.ringVert);
-    assert.deepEqual(segments(wire), [[1, 3], [0, 1], [3, 5], [2, 3], [5, 7], [4, 5], [7, 1], [6, 7]]);
+    assert.deepEqual(inOrder(segments(wireOf(square(0, 0, 10)).indices)), [[0, 1], [1, 3], [2, 3], [3, 5], [4, 5], [5, 7], [6, 7], [7, 1]]);
   });
 
   test('지붕 테두리는 압출의 지붕 정점(2k+1)을, 세로 모서리는 같은 링 정점의 바닥·지붕을 잇는다', () => {
     const d = decoded([{ polys: [[square(0, 0, 10), square(3, 3, 2)]], h: 9 }, { polys: [[square(30, 0, 5)]], h: 4 }]);
     const g = buildExtrusion(d, fan);
     const y = (i) => g.positions[3 * i + 1];
-    for (const [a, b] of segments(wireIndices(d.ringVert))) {
-      const vertical = a % 2 === 0;
-      if (vertical) assert.deepEqual([y(a), b], [0, a + 1]);
+    for (const [a, b] of segments(wireIndices(d).indices)) {
+      if (isVertical([a])) assert.deepEqual([y(a), b], [0, a + 1]);
       else assert.ok(y(a) > 0 && y(b) > 0 && a % 2 === 1 && b % 2 === 1);
     }
   });
 
   test('링마다 닫히고 링을 넘어 잇지 않는다 (구멍 링 포함)', () => {
-    const d = decoded([{ polys: [[square(0, 0, 10), square(3, 3, 2)]], h: 9 }]);
-    const top = segments(wireIndices(d.ringVert)).filter(([a]) => a % 2 === 1).map(([a, b]) => [(a - 1) / 2, (b - 1) / 2]);
-    assert.deepEqual(top, [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4]]);
+    const roofs = segments(wireOf(square(0, 0, 10), square(3, 3, 2)).indices).filter((s) => !isVertical(s)).map(([a, b]) => [(a - 1) / 2, (b - 1) / 2]);
+    assert.deepEqual(inOrder(roofs), [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4]]);
   });
 
   test('지붕 정점이 65,536개 미만이면 16비트다', () => {
-    assert.ok(wireIndices([0, 4]) instanceof Uint16Array);
+    assert.ok(wireOf(square(0, 0, 10)).indices instanceof Uint16Array);
+  });
+
+  test('앞쪽 pencilCount개는 연필선으로 남길 모서리다. 지붕 테두리는 모두, 세로 모서리는 20° 이상 꺾인 곳만', () => {
+    assert.deepEqual(verticalAt(pencilOf(wireOf(square(0, 0, 10)))), [0, 1, 2, 3]);
+    assert.deepEqual(verticalAt(pencilOf(wireOf(bentWall(21)))), [0, 1, 2, 3, 4]);
+    assert.deepEqual(verticalAt(pencilOf(wireOf(bentWall(19)))), [0, 2, 3, 4]);
+    assert.equal(pencilOf(wireOf(bentWall(19))).filter((s) => !isVertical(s)).length, 5);
+  });
+
+  test('평평한 벽을 나누는 점의 세로선은 단계 3 와이어에는 있고 연필선에는 없다', () => {
+    const wire = wireOf([[0, 0], [5, 0], [10, 0], [10, 10], [0, 10]]);
+    assert.deepEqual(verticalAt(segments(wire.indices)).sort(), [0, 1, 2, 3, 4]);
+    assert.deepEqual(verticalAt(pencilOf(wire)), [0, 2, 3, 4]);
+  });
+
+  test('같은 점이 거듭 나와도(길이 0인 변) 앞뒤의 다른 점으로 꺾인 각을 잰다', () => {
+    const wire = wireOf([[0, 0], [5, 0], [5, 0], [10, 0], [10, 10], [0, 10]]);
+    assert.deepEqual(verticalAt(pencilOf(wire)), [0, 3, 4, 5]);
+  });
+
+  test('오목하게 꺾인 모서리와 구멍의 모서리도 남는다', () => {
+    const lShape = [[0, 0], [10, 0], [10, 5], [5, 5], [5, 10], [0, 10]];
+    assert.deepEqual(verticalAt(pencilOf(wireOf(lShape, square(1, 1, 2)))), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 });
 

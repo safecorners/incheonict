@@ -9,11 +9,16 @@ import {
   PAPER_FRAGMENT_DECLARATIONS,
   PAPER_VERTEX,
   PAPER_VERTEX_DECLARATIONS,
+  PENCIL_FRAGMENT,
+  PENCIL_FRAGMENT_DECLARATIONS,
+  PENCIL_VERTEX,
+  PENCIL_VERTEX_DECLARATIONS,
 } from './surface-glsl.js';
 
 const LOOK = THEME.materials.buildingSurface;
 const DECLARATIONS = '#include <common>';
 const POSITION = '#include <begin_vertex>';
+const PROJECTION = '#include <project_vertex>';
 const ALBEDO = '#include <color_fragment>';
 const GROWN = { vertexShader: [DECLARATIONS, POSITION] };
 
@@ -21,11 +26,13 @@ export const SURFACE_ANCHORS = {
   lambert: { ...GROWN, fragmentShader: [DECLARATIONS, ALBEDO] },
   depth: GROWN,
   normal: GROWN,
+  basic: { vertexShader: [DECLARATIONS, POSITION, PROJECTION], fragmentShader: [DECLARATIONS, ALBEDO] },
 };
 
 const EVERYONE_STANDS = { year: YEAR_BASE + 10000, span_years: 1 };
 const UNLIMITED_HEIGHT_M = 100000;
 const UNKNOWN_YEAR_PLATE_M = 0.5;
+const PENCIL_REACH_M = 1500;
 
 function requireAnchors(shaders) {
   for (const [shaderId, stages] of Object.entries(SURFACE_ANCHORS)) {
@@ -59,6 +66,12 @@ function growAndPaper(shader) {
   insertInto(shader, 'fragmentShader', PAPER_FRAGMENT_DECLARATIONS, PAPER_FRAGMENT, ALBEDO);
 }
 
+function growAndPencil(shader) {
+  insertInto(shader, 'vertexShader', GROWTH_VERTEX_DECLARATIONS + PENCIL_VERTEX_DECLARATIONS, GROWTH_VERTEX, POSITION);
+  shader.vertexShader = insertAfter(shader.vertexShader, PROJECTION, PENCIL_VERTEX);
+  insertInto(shader, 'fragmentShader', PENCIL_FRAGMENT_DECLARATIONS, PENCIL_FRAGMENT, ALBEDO);
+}
+
 export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
   requireAnchors(shaders);
   const uniforms = {
@@ -70,6 +83,8 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
     uLayerLine: { value: LOOK.layerLine },
     uTopFold: { value: LOOK.topFold },
     uGrain: { value: LOOK.grain },
+    uEye: { value: new THREE.Vector3() },
+    uPencilReach: { value: PENCIL_REACH_M },
   };
   const cssSize = new THREE.Vector2();
 
@@ -88,9 +103,12 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
   return {
     paper: patchMaterial(new THREE.MeshLambertMaterial({ color: THEME.scene.buildings.face, flatShading: true }), 'building-paper', uniforms, growAndPaper),
     depth: patchMaterial(new THREE.MeshDepthMaterial(), 'building-depth', uniforms, growOnly),
+    pencil: patchMaterial(new THREE.LineBasicMaterial({ color: THEME.scene.buildings.pencil, transparent: true, depthWrite: false, ...THEME.materials.pencil }), 'building-pencil', uniforms, growAndPencil),
+    pencilReach_m: PENCIL_REACH_M,
     shapeNormals: (normalMaterial) => patchMaterial(normalMaterial, 'building-normal', uniforms, growOnly),
     setGrowth,
     setStrata(on) { uniforms.uStrata.value = on ? 1 : 0; },
+    setEye({ x, y, z }) { uniforms.uEye.value.set(x, y, z); },
     matchPixelRatio,
   };
 }

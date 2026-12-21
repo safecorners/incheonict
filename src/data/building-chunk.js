@@ -32,7 +32,10 @@ export function prepareChunk(payload, triangulate, { wire = false } = {}) {
     heights,
     box: chunkBox(bounds, heights, d.count),
   };
-  if (wire) chunk.wire = wireIndices(d.ringVert);
+  if (wire) {
+    const { indices: wireLines, pencilCount } = wireIndices(d);
+    Object.assign(chunk, { wire: wireLines, pencilCount });
+  }
   return chunk;
 }
 

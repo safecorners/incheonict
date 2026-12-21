@@ -114,13 +114,14 @@ function startChunkPreparer() {
     return createChunkPreparer({
       source: document.getElementById('worker-src').textContent,
       threeCoreUrl: new URL('three.core.js', import.meta.resolve('three')).href,
-      wire: techniques.stream,
+      wire: needsWire,
     });
   } catch (error) {
     console.warn('조각 준비 워커를 띄우지 못해 메인 스레드에서 준비합니다', error);
     return null;
   }
 }
+const needsWire = techniques.stream || techniques.mesh === 'chunk';
 const chunkPreparer = techniques.worker ? startChunkPreparer() : null;
 let warnedFallback = false;
 const warnFallbackOnce = (error) => {
@@ -351,7 +352,7 @@ const queueWire = (k, chunk) => uploadQueue.push({
 const { chunks: preparedChunks, preparedIn, timing: chunkTiming } = await prepareAllChunks(chunkIds, {
   readText,
   preparer: chunkPreparer,
-  prepareOnMain: (text) => prepareChunkText(text, triangulate, { wire: techniques.stream }),
+  prepareOnMain: (text) => prepareChunkText(text, triangulate, { wire: needsWire }),
   onFallback: warnFallbackOnce,
   onPrepared: (k, chunk) => {
     feed.processed(chunkIds[k]);
@@ -441,6 +442,7 @@ async function enterFinishStage() {
   next.update();
   next.compiling = true;
   finish = next;
+  buildingLayer.updateLod(views.lodEye());
   await compileFor(renderer, scene, views.camera, next.ao.compileTarget());
   next.compiling = false;
 }

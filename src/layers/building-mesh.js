@@ -162,21 +162,44 @@ export function rayBoxSpan(o, d, min, max) {
   return [t0, t1];
 }
 
-export function wireIndices(ringVert) {
+const PENCIL_TURN_COS = Math.cos((20 * Math.PI) / 180);
+
+const samePoint = (xz, a, b) => xz[2 * a] === xz[2 * b] && xz[2 * a + 1] === xz[2 * b + 1];
+
+function turnsSharply(xz, from, to, at) {
+  let before = at;
+  let after = at;
+  do before = before > from ? before - 1 : to - 1; while (before !== at && samePoint(xz, before, at));
+  do after = after + 1 < to ? after + 1 : from; while (after !== at && samePoint(xz, after, at));
+  const inX = xz[2 * at] - xz[2 * before];
+  const inZ = xz[2 * at + 1] - xz[2 * before + 1];
+  const outX = xz[2 * after] - xz[2 * at];
+  const outZ = xz[2 * after + 1] - xz[2 * at + 1];
+  return inX * outX + inZ * outZ <= PENCIL_TURN_COS * Math.sqrt((inX * inX + inZ * inZ) * (outX * outX + outZ * outZ));
+}
+
+export function wireIndices({ ringVert, xz }) {
   const ringVertices = ringVert[ringVert.length - 1];
-  const wire = indexArrayFor(2 * ringVertices, 4 * ringVertices);
-  let w = 0;
+  const indices = indexArrayFor(2 * ringVertices, 4 * ringVertices);
+  let pencilCount = 0;
+  let flatStart = indices.length;
   for (let r = 0; r + 1 < ringVert.length; r++) {
     const from = ringVert[r];
-    const n = ringVert[r + 1] - from;
-    for (let e = 0; e < n; e++) {
-      const a = from + e;
-      const b = from + ((e + 1) % n);
-      wire.set([2 * a + 1, 2 * b + 1, 2 * a, 2 * a + 1], w);
-      w += 4;
+    const to = ringVert[r + 1];
+    for (let a = from; a < to; a++) {
+      const b = a + 1 < to ? a + 1 : from;
+      indices[pencilCount++] = 2 * a + 1;
+      indices[pencilCount++] = 2 * b + 1;
+      if (turnsSharply(xz, from, to, a)) {
+        indices[pencilCount++] = 2 * a;
+        indices[pencilCount++] = 2 * a + 1;
+      } else {
+        indices[--flatStart] = 2 * a + 1;
+        indices[--flatStart] = 2 * a;
+      }
     }
   }
-  return wire;
+  return { indices, pencilCount };
 }
 
 export function roofOnlyIndices(indices) {

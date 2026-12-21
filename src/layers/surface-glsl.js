@@ -46,6 +46,30 @@ float surfaceStands = standing( surfaceCode.g, uGrowth.x, uGrowth.y );
 transformed.y = mix( transformed.y, roofHeight( transformed.y, surfaceCode.g, surfaceStands, uUnknownHeight ), surfaceIsTop );
 transformed *= step( 0.0001, surfaceStands );`;
 
+export const PENCIL_FUNCTIONS = `
+float pencilFade( float eyeDistance, float reach ) {
+  return 1.0 - smoothstep( 0.6 * reach, reach, eyeDistance );
+}`;
+
+export const PENCIL_VERTEX_DECLARATIONS = `
+uniform vec3 uEye;
+uniform float uPencilReach;
+varying float vPencilFade;
+${PENCIL_FUNCTIONS}`;
+
+export const PENCIL_VERTEX = `
+float pencilDistance = distance( ( modelMatrix * vec4( transformed, 1.0 ) ).xyz, uEye );
+float pencilPull = 0.0015 * pencilDistance;
+mvPosition.xyz += isPerspectiveMatrix( projectionMatrix ) ? - pencilPull * normalize( mvPosition.xyz ) : vec3( 0.0, 0.0, pencilPull );
+gl_Position = projectionMatrix * mvPosition;
+vPencilFade = pencilFade( pencilDistance, uPencilReach ) * step( 0.0001, surfaceStands );`;
+
+export const PENCIL_FRAGMENT_DECLARATIONS = `
+varying float vPencilFade;`;
+
+export const PENCIL_FRAGMENT = `
+diffuseColor.a *= vPencilFade;`;
+
 export const PAPER_VERTEX_DECLARATIONS = `
 varying float vHeightFraction;
 varying vec2 vPaper;`;

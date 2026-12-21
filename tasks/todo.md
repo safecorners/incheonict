@@ -420,8 +420,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 로딩 3단계 와이어 중 꺾인 각 20° 이상 모서리만 남겨 1.5 km 안 조각에 유지한다.
 
 **수용 기준:**
-- [ ] 평평한 벽을 나누는 선은 남지 않는다. 1.5 km 밖에서는 그리지 않는다.
-- [ ] 연필선이 GTAO와 현상 표본에서 깨지지 않는다.
+- [x] 평평한 벽을 나누는 선은 남지 않는다. 1.5 km 밖에서는 그리지 않는다.
+- [x] 연필선이 GTAO와 현상 표본에서 깨지지 않는다.
 
 **검증:** `node --test tests/wire-stage.test.mjs tests/building-chunk.test.mjs`
 

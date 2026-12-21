@@ -63,6 +63,7 @@ export class BufferGeometry {
   getAttribute(name) { return this.attributes[name]; }
   deleteAttribute(name) { delete this.attributes[name]; return this; }
   setIndex(index) { this.index = index; return this; }
+  setDrawRange(start, count) { this.drawRange = { start, count }; }
   computeBoundingBox() {}
   computeBoundingSphere() {}
   dispose() {

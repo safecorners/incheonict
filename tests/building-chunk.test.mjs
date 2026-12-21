@@ -58,6 +58,7 @@ describe('prepareChunk (조각 블록 → 그릴 준비가 된 배열)', () => {
     const withWire = prepareChunk(p, fan, { wire: true });
     assert.equal(withWire.wire.length, 2 * 2 * 2 * 4);
     assert.ok(Math.max(...withWire.wire) < withWire.positions.length / 3);
+    assert.equal(withWire.pencilCount, withWire.wire.length, '네모난 건물은 모든 모서리가 연필선이다');
   });
 
   test('조각 전체 상자(box)는 모든 정점을 담는다 (시야 밖 컬링에 쓴다)', () => {
