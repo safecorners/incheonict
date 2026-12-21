@@ -66,7 +66,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 ### 마일스톤 1
 
 #### 단계 0: 빛 바로잡기
-- [ ] Task 1: 인천의 태양 위치 (`src/geo/sun.js`)
+- [x] Task 1: 인천의 태양 위치 (`src/geo/sun.js`)
 - [ ] Task 2: 노출 위계와 바닥 정리 (테마, `outside` 제거, 조도판)
 - [ ] Task 3: 그림자 맞춤에 해 방향과 저고도 보정
 - [ ] Task 4: 그림자·AO 점등 램프업 650 ms
