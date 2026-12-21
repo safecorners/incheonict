@@ -5,6 +5,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { aoParameters } from '../techniques/ao.js';
+import { SELECTION_LAYER } from './view-layers.js';
 
 export const NOT_OCCLUDING_LAYER = 1;
 export const LIGHT_PIXEL_RATIO = 1.5;
@@ -91,6 +92,7 @@ export function createAo({ renderer, scene, camera, look, shapeNormals = () => {
   function syncAoCamera() {
     aoCamera.copy(viewCamera);
     aoCamera.layers.disable(NOT_OCCLUDING_LAYER);
+    aoCamera.layers.disable(SELECTION_LAYER);
   }
 
   function applyMaterial({ gtao }) {

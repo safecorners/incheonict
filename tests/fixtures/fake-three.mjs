@@ -17,6 +17,7 @@ export class Vector3 {
   project() { return this.set(this.x, this.z, 0); }
   normalize() { const l = Math.hypot(this.x, this.y, this.z); return this.set(this.x / l, this.y / l, this.z / l); }
   toArray() { return [this.x, this.y, this.z]; }
+  setScalar(v) { return this.set(v, v, v); }
   distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
 }
 
@@ -94,7 +95,9 @@ export class CylinderGeometry extends ShapedGeometry {}
 export class RingGeometry extends ShapedGeometry {}
 export class SphereGeometry extends ShapedGeometry {}
 
-export class Quaternion {}
+export class Quaternion {
+  setFromUnitVectors(from, to) { this.turnedFrom = from; this.turnedTo = to; return this; }
+}
 
 export class Matrix4 {
   constructor() { this.position = null; this.scale = null; }
@@ -192,6 +195,7 @@ class Object3D {
     this.receiveShadow = false;
     this.position = new Vector3();
     this.scale = new Vector3(1, 1, 1);
+    this.quaternion = new Quaternion();
     this.layers = new Layers();
     this.matrixWorldUpdates = 0;
   }

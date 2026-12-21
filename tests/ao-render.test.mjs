@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const { createAo, NOT_OCCLUDING_LAYER } = await import('../src/render/ao.js');
+const { SELECTION_LAYER } = await import('../src/render/view-layers.js');
 const { compileFor } = await import('../src/render/compile.js');
 const { composers, RenderPass, GTAOPass, OutputPass } = await import('./fixtures/fake-three-addons.mjs');
 const { Scene, Group, PerspectiveCamera, OrthographicCamera, HalfFloatType } = await import('three');
@@ -159,6 +160,14 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
     const aoMask = composers[0].frames[0].aoCameraMask;
     assert.equal(aoMask & bit(NOT_OCCLUDING_LAYER), 0);
     assert.ok(aoMask & bit(0));
+  });
+
+  test('선택 표시(고리·강조·붉은 실)는 AO 법선 패스에서 빠져 주위를 어둡게 하지 않는다', () => {
+    const { camera, ao } = setup();
+    camera.layers.enable(SELECTION_LAYER);
+    ao.setEnabled(true);
+    ao.render();
+    assert.equal(composers[0].frames[0].aoCameraMask & bit(SELECTION_LAYER), 0);
   });
 
   test('AO 법선 패스는 평면 셰이딩으로 면 법선을 얻는다 (건물에 normal 속성이 없다)', () => {

@@ -9,6 +9,7 @@ import { cameraOffset, fitDistance, SCENE_FLAG, VIEW_FLAG, ISO_TURN_MS, isAtScen
 import { createHydrantLayer } from './layers/hydrants.js';
 import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
+import { createNearest, createRedThread } from './layers/red-thread.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
 import { facilityMarkerRadii, markerRadius } from './layers/facility-data.js';
 import { sortLayers } from './layers/order.js';
@@ -338,7 +339,7 @@ const buildingIndex = await readData('data-buildings-index');
 const chunkIds = buildingIndex.chunks.map(({ id }) => id);
 const attributeDecoders = new Array(chunkIds.length).fill(null);
 const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(JSON.parse(document.getElementById(chunkIds[k]).textContent)));
-const buildingLayer = createBuildingLayer({ mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count, chunkCount: chunkIds.length });
+const buildingLayer = createBuildingLayer({ mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count, chunkCount: chunkIds.length, nearestTo: createNearest({ hydrants: data.hydrants.hydrants, stations: data.stations.stations }) });
 buildingLayer.setStrata(techniques.strata);
 buildingLayer.setTone(techniques.tone);
 scene.add(buildingLayer.object3d);
@@ -458,7 +459,8 @@ const halo = new THREE.Mesh(
 halo.renderOrder = 10;
 halo.visible = false;
 drawOverDeveloped(halo);
-scene.add(halo);
+const redThread = createRedThread();
+scene.add(halo, redThread.object3d);
 
 const card = createInfoCard(document.getElementById('info'), {
   onHide: () => { selected = null; showSelection(null); },
@@ -469,7 +471,7 @@ const card = createInfoCard(document.getElementById('info'), {
 });
 let selected = null;
 
-function showSelection(hitInfo) {
+function showSelection(hitInfo, { pinned = false } = {}) {
   const c = hitInfo?.card;
   halo.visible = Boolean(c?.at);
   if (c?.at) {
@@ -477,6 +479,7 @@ function showSelection(hitInfo) {
     halo.scale.setScalar(c.radius_m);
   }
   buildingLayer.highlight(c?.building ?? null);
+  redThread.show(pinned ? c?.thread ?? null : null);
   for (const layer of layers) layer.showSelection?.(c ?? null);
   finish.develop.selectionChanged(Boolean(c));
 }
@@ -490,7 +493,7 @@ function select(hitInfo, pin) {
   if (card.isPinned() && !pin) return;
   card.show(hitInfo.card, { pin });
   if (pin) selected = hitInfo;
-  showSelection(hitInfo);
+  showSelection(hitInfo, { pinned: pin });
 }
 
 let layerMode = DEFAULT_LAYER_MODE;
@@ -556,6 +559,7 @@ function updateMarkerScale() {
   const radii = facilityMarkerRadii(views.distance_m(), { fov_deg: camera.fov, viewportH_px: container.clientHeight, fit_m: dist_m });
   if (radii.shared === markerRadii.shared && radii.hydrant === markerRadii.hydrant) return false;
   markerRadii = radii;
+  redThread.setMarkerScale(radii);
   return layers.map((layer) => layer.setMarkerScale?.(radii)).some(Boolean);
 }
 function markerScreenPx() {

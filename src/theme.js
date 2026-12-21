@@ -2,6 +2,7 @@ const INK = '#2b2f36';
 const INK_MUTED = '#52575f';
 const WHITE = '#ffffff';
 const PAPER = '#ece8df';
+const FIRE_RED = '#d7261e';
 const GRID_INK = '64, 96, 128';
 const SHADOW_INK = '20, 24, 31';
 
@@ -61,9 +62,10 @@ export const THEME_A = {
       roadSwatch: '#83888f',
     },
     buildings: { face: '#f9f9f7', swatch: '#b9bec6', wire: '#7b8594', pencil: INK, select: INK },
-    facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00', paper: '#f9f9f7', stem: '#b7b4ad' },
+    facilities: { hydrant: '#1f5fbf', station: FIRE_RED, schoolzone: '#e89a00', paper: '#f9f9f7', stem: '#b7b4ad' },
     schoolzonePool: '#ffe09c',
     halo: INK,
+    redThread: FIRE_RED,
     lights: { sky: '#dfe8f2', ground: '#dfd8cb', sun: '#fff1dc' },
   },
   materials: {

@@ -334,7 +334,7 @@ const num = (v) => String(Math.round(v * 100) / 100);
 
 const countText = (n) => n.toLocaleString('ko-KR');
 
-export function buildingCard(a, { sameYear = 0 } = {}) {
+export function buildingCard(a, { sameYear = 0, nearest = [] } = {}) {
   const rows = [];
   if (a.use) rows.push(['용도', a.use]);
   if (a.floors) rows.push(['층수', `지상 ${a.floors}층`]);
@@ -344,6 +344,7 @@ export function buildingCard(a, { sameYear = 0 } = {}) {
   if (a.address) rows.push(['주소', a.address]);
   if (a.name) rows.push(['건물명', a.name]);
   rows.push(['건축면적', `${num(a.area_m2)} m²`]);
+  rows.push(...nearest);
   rows.push(['PNU', a.pnu]);
   const card = { kind: '건물', title: a.name || a.use || '건물', rows };
   if (a.year) card.toggle = { value: a.year, label: `${a.year}년 사용승인 · 같은 해 ${countText(sameYear)}동` };

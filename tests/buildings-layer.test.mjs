@@ -339,6 +339,35 @@ describe('createBuildingLayer: 연필선', () => {
   });
 });
 
+describe('createBuildingLayer: 붉은 실의 시작점', () => {
+  test('카드에 건물 중심에서 잰 거리 줄과, 옥상 한가운데에서 두 대상까지 이을 실이 담긴다', async () => {
+    const chunks = twoChunks();
+    const asked = [];
+    const nearestTo = (from) => {
+      asked.push(from);
+      return { hydrant: { name: '지상식', distance_m: 42, at: [1, 2] }, station: { name: '가119안전센터', distance_m: 900, at: [3, 4] } };
+    };
+    const layer = createBuildingLayer({ attributesOf, count: 2, chunkCount: 2, nearestTo });
+    await layer.fill(chunks);
+    const center = centerOf(chunks[1], 0);
+    const [hit] = castDownAt(layer, center);
+    const card = layer.pick(hit);
+    assert.deepEqual(asked, [center]);
+    assert.deepEqual(card.thread, { from: [center[0], chunks[1].heights[0], center[1]], to: [[1, 2], [3, 4]] });
+    assert.ok(card.rows.some(([label, value]) => label === '가까운 소화전' && value === '42 m · 지상식'));
+    assert.ok(card.rows.some(([, value]) => value === '직선거리(도로 거리·출동 시간 아님)'));
+  });
+
+  test('찾는 함수를 주지 않으면 거리 줄도 실도 없다', async () => {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ attributesOf, count: 2, chunkCount: 2 });
+    await layer.fill(chunks);
+    const card = layer.pick(castDownAt(layer, centerOf(chunks[0], 0))[0]);
+    assert.equal(card.thread, undefined);
+    assert.ok(!card.rows.some(([label]) => label === '거리 기준'));
+  });
+});
+
 describe('createBuildingLayer: 같은 해 형제', () => {
   const homes = () => [chunkOf(building(126.7001, 37.4001, 12, 1985), building(126.7005, 37.4001, 9)), chunkOf(building(126.7101, 37.4001, 30, 1985))];
   const yearsOf = (k) => (i) => ({ year: [[1985, undefined], [1985]][k][i], height_m: 10, heightSource: 'height', area_m2: 100, pnu: 'x' });

@@ -6,6 +6,7 @@ import { buildWithDeadline } from '../techniques/naive.js';
 import { createPencilLines, createWireStage } from './wire-stage.js';
 import { createBuildingSurface } from './building-surface.js';
 import { CODE_BYTES, countByYear } from './surface-code.js';
+import { nearestRows, threadFrom } from './red-thread.js';
 import { farChunks } from '../techniques/lod.js';
 import { drawOverDeveloped } from '../render/view-layers.js';
 import { THEME } from '../theme.js';
@@ -257,7 +258,7 @@ function createChunkPicking(chunks) {
   };
 }
 
-export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, now = () => performance.now() }) {
+export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, count, chunkCount, nearestTo = null, now = () => performance.now() }) {
   const surface = createBuildingSurface();
   const wireMaterial = new THREE.LineBasicMaterial({ color: COLORS.wire });
   const facesSharePositions = meshMode === 'chunk';
@@ -317,6 +318,19 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     selectEdges.visible = true;
   }
 
+  function placeOf({ chunk, index }) {
+    const { bounds, heights } = chunks[chunk];
+    const [x0, z0, x1, z1] = bounds.subarray(4 * index, 4 * index + 4);
+    return { center: [(x0 + x1) / 2, (z0 + z1) / 2], height_m: heights[index] };
+  }
+
+  function nearbyOf(building) {
+    if (!nearestTo) return {};
+    const { center: [x, z], height_m } = placeOf(building);
+    const nearest = nearestTo([x, z]);
+    return { rows: nearestRows(nearest), thread: threadFrom([x, height_m, z], nearest) };
+  }
+
   const layer = {
     id: 'buildings',
     label: '건물',
@@ -332,7 +346,9 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     pick(hit) {
       if (hit.object !== group) return null;
       const a = attributesOf(hit.building.chunk)(hit.building.index);
-      return { ...buildingCard(a, { sameYear: layer.years.byYear.get(a.year) }), building: hit.building };
+      const { rows: nearest, thread } = nearbyOf(hit.building);
+      const card = { ...buildingCard(a, { sameYear: layer.years.byYear.get(a.year), nearest }), building: hit.building };
+      return thread ? { ...card, thread } : card;
     },
     showWire: (k, c) => wires.show(k, c),
     setLod: (distance_m) => lod.setDistance(distance_m),
