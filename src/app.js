@@ -11,6 +11,7 @@ import { createStationLayer } from './layers/stations.js';
 import { createNearest, createRedThread } from './layers/red-thread.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
 import { standsUpTo } from './layers/growth.js';
+import { reliefNotice } from './techniques/relief.js';
 import { GROWTH_PLAY_MS, createGrowthPlayer, growthStart } from './techniques/growth-play.js';
 import { facilityMarkerRadii, markerRadius } from './layers/facility-data.js';
 import { sortLayers } from './layers/order.js';
@@ -590,6 +591,14 @@ function followSelectedBuilding() {
   showSelection(selected, { pinned: true });
 }
 
+let shownRelief = 1;
+function followRelief() {
+  if (buildingLayer.relief() === shownRelief) return;
+  shownRelief = buildingLayer.relief();
+  notices.set('relief', reliefNotice(shownRelief));
+  followSelectedBuilding();
+}
+
 function growBuildings(growth) {
   buildingLayer.setGrowth(growth);
   followSelectedBuilding();
@@ -714,6 +723,7 @@ onReadyFrame = {
       buildingLayer.updateLod(views.lodEye(), finish.sunShadow.reaches),
     ].some(Boolean);
     if (castersChanged) finish.sunShadow.invalidate();
+    followRelief();
   },
   after: ({ moving, now_ms }) => labels.update(views.camera, views.distance_m(), { width: container.clientWidth, height: container.clientHeight, obstacles, moving, now_ms }),
 };

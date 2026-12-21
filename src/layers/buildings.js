@@ -9,6 +9,7 @@ import { CODE_BYTES, countByYear, readSurfaceCode } from './surface-code.js';
 import { heightShare } from './growth.js';
 import { nearestRows, threadFrom } from './red-thread.js';
 import { farChunks } from '../techniques/lod.js';
+import { reliefScale } from '../techniques/relief.js';
 import { drawOverDeveloped } from '../render/view-layers.js';
 import { THEME } from '../theme.js';
 
@@ -274,9 +275,11 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   group.name = 'buildings';
   group.raycast = (raycaster, intersects) => {
     const { origin: o, direction: dir } = raycaster.ray;
-    const hit = raycastChunks([o.x, o.y, o.z], [dir.x, dir.y, dir.z], raycaster.far);
+    const relief = group.scale.y;
+    const hit = raycastChunks([o.x, o.y / relief, o.z], [dir.x, dir.y / relief, dir.z], raycaster.far);
     if (!hit || hit.distance < raycaster.near) return;
-    intersects.push({ distance: hit.distance, point: new THREE.Vector3(...hit.point), object: group, building: { chunk: hit.chunk, index: hit.building } });
+    const [x, y, z] = hit.point;
+    intersects.push({ distance: hit.distance, point: new THREE.Vector3(x, y * relief, z), object: group, building: { chunk: hit.chunk, index: hit.building } });
   };
   const selectFill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: COLORS.select, transparent: true, ...THEME.materials.selectFill, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
   const selectEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.select }));
@@ -331,7 +334,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   function placeOf(building) {
     const { bounds, heights } = chunks[building.chunk];
     const [x0, z0, x1, z1] = bounds.subarray(4 * building.index, 4 * building.index + 4);
-    return { center: [(x0 + x1) / 2, (z0 + z1) / 2], top_m: heights[building.index] * shareOf(building) };
+    return { center: [(x0 + x1) / 2, (z0 + z1) / 2], top_m: heights[building.index] * shareOf(building) * group.scale.y };
   }
 
   function nearbyOf(building) {
@@ -375,6 +378,13 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
       surface.setEye(eye);
       pencil.update(eye);
       return changed;
+    },
+    relief: () => group.scale.y,
+    setViewDistance(distance_m) {
+      const relief = reliefScale(distance_m);
+      if (relief === group.scale.y) return false;
+      group.scale.y = relief;
+      return true;
     },
     setShadows: (on) => faces.setShadows(on),
     shapeNormals: surface.shapeNormals,

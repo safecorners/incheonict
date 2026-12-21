@@ -414,6 +414,62 @@ describe('createBuildingLayer: 지어진 해까지만 세우기', () => {
   });
 });
 
+describe('createBuildingLayer: 원경 부조', () => {
+  async function farLayer() {
+    const chunks = twoChunks();
+    const layer = createBuildingLayer({ attributesOf, count: 2, chunkCount: 2, nearestTo: () => ({ hydrant: { name: '지상식', distance_m: 1, at: [1, 2] }, station: null }) });
+    await layer.fill(chunks);
+    return { chunks, layer };
+  }
+
+  test('배율이 바뀐 때만 알려, 그때만 그림자를 다시 그린다', async () => {
+    const { layer } = await farLayer();
+    assert.deepEqual([layer.setViewDistance(900), layer.setViewDistance(40000), layer.setViewDistance(41000), layer.setViewDistance(900)], [false, true, false, true]);
+  });
+
+  test('8 km보다 멀면 건물 전체를 한 번에 세로로 키운다 (버퍼는 그대로)', async () => {
+    const { layer } = await farLayer();
+    layer.setViewDistance(40000);
+    const { x, y, z } = layer.object3d.scale;
+    assert.deepEqual([x, y, z], [1, 3, 1]);
+    assert.equal(layer.relief(), 3);
+    layer.setViewDistance(900);
+    assert.equal(layer.object3d.scale.y, 1);
+  });
+
+  test('커진 건물의 윗부분을 눌러도 그 건물이 집히고, 맞은 점과 거리는 화면에 보이는 자리다', async () => {
+    const { chunks, layer } = await farLayer();
+    const [x, z] = centerOf(chunks[1], 0);
+    const above = [[x - 500, 60, z], [1, 0, 0]];
+    assert.deepEqual(castRay(layer, ...above), []);
+    layer.setViewDistance(40000);
+    const [hit] = castRay(layer, ...above);
+    assert.deepEqual(hit.building, { chunk: 1, index: 0 });
+    assert.ok(Math.abs(hit.point.y - 60) < 1e-6);
+    assert.ok(Math.abs(hit.distance - (chunks[1].bounds[0] - (x - 500))) < 1e-3);
+    const [roof] = castDownAt(layer, [x, z]);
+    assert.ok(Math.abs(roof.point.y - 90) < 1e-6 && Math.abs(roof.distance - 910) < 1e-6);
+  });
+
+  test('실제 높이로는 앞 건물 위를 지나던 광선이, 키우면 화면에 보이는 대로 앞 건물에 막힌다', async () => {
+    const { chunks, layer } = await farLayer();
+    const [x, z] = centerOf(chunks[0], 0);
+    const [farX, farZ] = centerOf(chunks[1], 0);
+    const from = [x - 100, 25, z];
+    const span = [farX - from[0], 20 - from[1], farZ - from[2]];
+    const cast = () => castRay(layer, from, span.map((v) => v / Math.hypot(...span))).map((h) => h.building.chunk);
+    assert.deepEqual(cast(), [1]);
+    layer.setViewDistance(40000);
+    assert.deepEqual(cast(), [0]);
+  });
+
+  test('붉은 실도 커진 옥상에서 시작한다', async () => {
+    const { layer } = await farLayer();
+    layer.setViewDistance(40000);
+    assert.equal(layer.threadOf({ chunk: 1, index: 0 }).from[1], 90);
+  });
+});
+
 describe('createBuildingLayer: 같은 해 형제', () => {
   const homes = () => [chunkOf(building(126.7001, 37.4001, 12, 1985), building(126.7005, 37.4001, 9)), chunkOf(building(126.7101, 37.4001, 30, 1985))];
   const yearsOf = (k) => (i) => ({ year: [[1985, undefined], [1985]][k][i], height_m: 10, heightSource: 'height', area_m2: 100, pnu: 'x' });
