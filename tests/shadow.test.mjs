@@ -76,4 +76,10 @@ describe('fitSunShadow (그림자 카메라를 보이는 땅에 맞춤)', () => 
     assert.ok(Math.abs(Math.hypot(...fit.sunDirection) - 1) < 1e-12);
     assert.deepEqual(fitSunShadow(view({ sunPosition: SUN.map((v) => v * 2) })), fit);
   });
+
+  test('작은 그림자 지도를 쓰는 빛은 텍셀이 커진 만큼 normalBias도 커진다', () => {
+    const [full, half] = [undefined, SHADOW_MAP_SIZE / 2].map((mapSize) => fitSunShadow(view({ mapSize })));
+    assert.equal(half.normalBias_m, 2 * full.normalBias_m);
+    assert.equal(half.halfSize_m, full.halfSize_m);
+  });
 });

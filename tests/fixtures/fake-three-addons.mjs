@@ -66,6 +66,11 @@ export class OutputPass {
   setSize() {}
 }
 
+export class FullScreenQuad {
+  constructor(material) { this.material = material; }
+  render(renderer) { renderer.render(this, null); }
+}
+
 export class LineSegmentsGeometry extends BufferGeometry {
   setPositions(array) { this.positions = array; return this; }
 }

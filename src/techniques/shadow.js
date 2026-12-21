@@ -12,7 +12,7 @@ const snapTo = (value, step) => Math.round(value / step) * step;
 const unit = (v) => v.map((c) => c / Math.hypot(...v));
 const lowSunBias = (sineOfElevation) => 1 / Math.max(LOWEST_SUN_SINE_FOR_BIAS, sineOfElevation);
 
-export function fitSunShadow({ target, viewDistance_m, fov_deg, aspect, sunPosition }) {
+export function fitSunShadow({ target, viewDistance_m, fov_deg, aspect, sunPosition, mapSize = SHADOW_MAP_SIZE }) {
   const visibleHalfWidth_m = viewDistance_m * Math.tan((fov_deg * Math.PI) / 360) * Math.max(1, aspect);
   const halfSize_m = roundUpToStep(visibleHalfWidth_m * GROUND_SPREAD);
   const snap_m = (2 * halfSize_m) / SNAP_CELLS;
@@ -27,6 +27,6 @@ export function fitSunShadow({ target, viewDistance_m, fov_deg, aspect, sunPosit
     near: lightDistance_m - DEPTH_REACH_IN_HALF_SIZES * halfSize_m,
     far: lightDistance_m + DEPTH_REACH_IN_HALF_SIZES * halfSize_m,
     snap_m,
-    normalBias_m: (NORMAL_BIAS_TEXELS * lowSunBias(sunDirection[1]) * 2 * halfSize_m) / SHADOW_MAP_SIZE,
+    normalBias_m: (NORMAL_BIAS_TEXELS * lowSunBias(sunDirection[1]) * 2 * halfSize_m) / mapSize,
   };
 }

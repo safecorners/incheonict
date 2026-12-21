@@ -11,6 +11,8 @@ export class Vector3 {
   constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
   set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
   project() { return this.set(this.x, this.z, 0); }
+  normalize() { const l = Math.hypot(this.x, this.y, this.z); return this.set(this.x / l, this.y / l, this.z / l); }
+  toArray() { return [this.x, this.y, this.z]; }
   distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
 }
 
@@ -125,6 +127,9 @@ export const CustomBlending = 'CustomBlending';
 export const MinEquation = 'MinEquation';
 export const OneFactor = 'OneFactor';
 export const OneMinusSrcAlphaFactor = 'OneMinusSrcAlphaFactor';
+export const ConstantAlphaFactor = 'ConstantAlphaFactor';
+export const OneMinusConstantAlphaFactor = 'OneMinusConstantAlphaFactor';
+export const NoBlending = 'NoBlending';
 
 export class DataTexture {
   constructor(data, width, height, format, type) {
@@ -151,9 +156,26 @@ export class Layers {
 }
 
 export class WebGLRenderTarget {
-  constructor(width, height, options = {}) { this.width = width; this.height = height; this.options = options; }
+  constructor(width, height, options = {}) { this.width = width; this.height = height; this.options = options; this.texture = { ofTarget: this }; }
   clone() { return new WebGLRenderTarget(this.width, this.height, this.options); }
+  setSize(width, height) { this.width = width; this.height = height; this.resized = (this.resized ?? 0) + 1; }
 }
+
+export class FramebufferTexture {
+  constructor(width, height) { this.image = { width, height }; this.disposed = false; }
+  dispose() { this.disposed = true; }
+}
+
+const viewOffsets = {
+  setViewOffset(fullWidth, fullHeight, x, y, width, height) {
+    if (this.isPerspectiveCamera) this.aspect = fullWidth / fullHeight;
+    this.view = { enabled: true, fullWidth, fullHeight, offsetX: x, offsetY: y, width, height };
+  },
+  clearViewOffset() {
+    if (this.view) this.view.enabled = false;
+    this.aspectAtClear = this.aspect;
+  },
+};
 
 class Object3D {
   constructor() {
@@ -243,16 +265,34 @@ export class OrthographicCamera extends Object3D {
   }
 }
 
+Object.assign(PerspectiveCamera.prototype, viewOffsets);
+Object.assign(OrthographicCamera.prototype, viewOffsets);
+
 export class DirectionalLight extends Object3D {
-  constructor() {
+  constructor(color = undefined, intensity = 1) {
     super();
+    this.color = toColor(color);
+    this.intensity = intensity;
     this.target = new Object3D();
     this.shadow = { mapSize: new Vector2(512, 512), camera: new OrthographicCamera(), normalBias: 0, intensity: 1 };
   }
 }
 
+const toColor = (color) => (color instanceof Color ? color.clone() : new Color());
+
+export class HemisphereLight extends Object3D {
+  constructor(sky, ground, intensity = 1) {
+    super();
+    this.color = toColor(sky);
+    this.groundColor = toColor(ground);
+    this.intensity = intensity;
+  }
+}
+
 export class Color {
   constructor(r = 1, g = r, b = r) { this.r = r; this.g = g; this.b = b; }
+  clone() { return new Color(this.r, this.g, this.b); }
+  copy(c) { return this.setRGB(c.r, c.g, c.b); }
   setScalar(value) { this.r = value; this.g = value; this.b = value; return this; }
   setRGB(r, g, b) { this.r = r; this.g = g; this.b = b; return this; }
 }
@@ -268,6 +308,7 @@ export class MeshBasicMaterial extends Material {
   }
 }
 export class LineBasicMaterial extends Material {}
+export class ShaderMaterial extends Material {}
 
 export const ShapeUtils = {
   triangulateShape: (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]),
