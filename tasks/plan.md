@@ -90,7 +90,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 - [x] Task 11: 움직이는 동안의 가벼운 합성기
 - [x] Task 12: 아이소메트릭 보기 승격 (`?view=`)
 - [x] Task 13: 장면 선택 (`?scene=`)
-- [ ] Task 14: 아이소메트릭 90° 회전 24회 측정 (`#perf:iso`)
+- [x] Task 14: 아이소메트릭 90° 회전 24회 측정 (`#perf:iso`)
 
 #### Checkpoint 2 (승인 뒤 측정)
 - [ ] M3 Pro에서 `#perf`, `#perf:near`, `#perf:iso` 모두 평균 50 fps 이상, p95 33 ms 이하

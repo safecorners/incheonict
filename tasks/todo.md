@@ -272,11 +272,11 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `#perf:iso`가 아이소메트릭으로 바꾸고 `views.turn`을 450 ms 간격으로 24회 불러 프레임을 잰다. `#perf`, `#perf:near`는 그대로다.
 
 **수용 기준:**
-- [ ] 24회가 450 ms 간격으로 불리고, 결과 형식이 `runPerf`의 `rotation`과 같다.
-- [ ] 측정 계획(`measure-plan.mjs`)이 `iso` 시점을 안다.
+- [x] 24회가 450 ms 간격으로 불리고, 결과 형식이 `runPerf`의 `rotation`과 같다.
+- [x] 측정 계획(`measure-plan.mjs`)이 `iso` 시점을 안다.
 
 **검증:**
-- [ ] `node --test tests/perf.test.mjs tests/measure-plan.test.mjs`
+- [x] `node --test tests/perf.test.mjs tests/measure-plan.test.mjs`
 
 **의존:** Task 11, Task 12
 

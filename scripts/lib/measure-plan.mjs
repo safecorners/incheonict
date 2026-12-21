@@ -5,11 +5,12 @@ import { PAGE_FLAGS } from '../../src/techniques/registry.js';
 import { parseBuildArgs } from '../build.mjs';
 import { DEFAULT_CHUNK_M } from './building-chunks.mjs';
 import { parseFlags } from '../../src/techniques/flags.js';
+import { PERF_VIEWS } from '../../src/perf.js';
 
 export const PLAN_RUN_DEFAULTS = { build: 'main', load: 'file', throttle: 'none', vsync: 'on', view: 'fit', flags: '', repeat: 1, screens: false, timeout_s: 180 };
 const DESCRIPTIVE_KEYS = ['name', 'for', 'note'];
 const RUN_KEYS = new Set([...DESCRIPTIVE_KEYS, ...Object.keys(PLAN_RUN_DEFAULTS)]);
-const CHOICES = { load: ['file', 'network', 'pages'], throttle: ['none', 'fast4g'], vsync: ['on', 'off'], view: ['fit', 'near'] };
+const CHOICES = { load: ['file', 'network', 'pages'], throttle: ['none', 'fast4g'], vsync: ['on', 'off'], view: PERF_VIEWS };
 
 const flagList = (flags) => flags.split(',').map((s) => s.trim()).filter(Boolean);
 

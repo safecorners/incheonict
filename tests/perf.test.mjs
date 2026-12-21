@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch, runPerf } from '../src/perf.js';
+import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch, runPerf, runIsoPerf, viewToOpen, ISO_PERF_TURNS, ISO_PERF_INTERVAL_MS } from '../src/perf.js';
+import { ISO_TURN_MS } from '../src/camera-fit.js';
 
 describe('summarizeFrames (rAF 시각 → 통계)', () => {
   test('고른 16.67 ms 간격이면 평균 60 fps, p95·최대도 16.67 ms', () => {
@@ -121,6 +122,15 @@ describe('perfRequest (주소 해시 → 측정 요청)', () => {
     assert.deepEqual(perfRequest('#perf:near'), { view: 'near', distance_m: NEAR_VIEW_DISTANCE_M });
   });
 
+  test('#perf:iso는 아이소메트릭으로 열고, 나머지 측정은 주소의 보기와 상관없이 원근으로 연다', () => {
+    assert.deepEqual(perfRequest('#perf:iso'), { view: 'iso' });
+    assert.equal(viewToOpen('perspective', perfRequest('#perf:iso')), 'iso');
+    assert.equal(viewToOpen('iso', perfRequest('#perf')), 'perspective');
+    assert.equal(viewToOpen('iso', perfRequest('#perf:near')), 'perspective');
+    assert.equal(viewToOpen('iso', null), 'iso');
+    assert.equal(viewToOpen('perspective', null), 'perspective');
+  });
+
   test('측정 해시가 아니면 null', () => {
     assert.equal(perfRequest(''), null);
     assert.equal(perfRequest('#perfx'), null);
@@ -193,6 +203,46 @@ describe('runPerf (정지 → 첫 바퀴 → 측정 바퀴)', () => {
     assert.equal(result.firstLap.duration_s, 0.5);
     assert.equal(result.rotation.duration_s, 1);
     assert.equal(result.idleFrame_ms, 10);
+  });
+
+  describe('runIsoPerf (아이소메트릭 90° 회전 24회)', () => {
+    async function run(over = {}) {
+      const turns = [];
+      const frames = steadyFrames(10, { autoRotate: false });
+      let last = 0;
+      const requestFrame = (fn) => frames.requestFrame((now) => { last = now; fn(now); });
+      const running = runIsoPerf({ turn: (direction) => turns.push([direction, last]), warmup_ms: 100, requestFrame, ...over });
+      await frames.runUntilSettled(running);
+      return { turns, result: await running };
+    }
+
+    test('회전 한 번에 걸리는 450 ms마다 24회 돌려 쉬지 않고 도는 동안을 잰다', () => {
+      assert.equal(ISO_PERF_TURNS, 24);
+      assert.equal(ISO_PERF_INTERVAL_MS, 450);
+      assert.equal(ISO_PERF_INTERVAL_MS, ISO_TURN_MS);
+    });
+
+    test('한 바퀴(4회)로 데운 뒤, 같은 방향으로 450 ms 간격 24회를 부른다', async () => {
+      const { turns } = await run();
+      assert.equal(turns.length, 4 + 24);
+      assert.deepEqual([...new Set(turns.map(([direction]) => direction))], ['cw']);
+      const measured = turns.slice(4).map(([, at]) => at);
+      assert.deepEqual(measured.slice(1).map((at, i) => at - measured[i]), Array(23).fill(450));
+    });
+
+    test('데우기 전 정지 구간에서는 돌리지 않는다', async () => {
+      const { turns } = await run({ warmup_ms: 300 });
+      assert.ok(turns[0][1] >= 300);
+    });
+
+    test('결과 형식은 runPerf와 같다: 첫 바퀴와 측정 구간을 따로 준다', async () => {
+      const { result } = await run();
+      assert.deepEqual(Object.keys(result), ['rotation', 'firstLap', 'idleFrame_ms']);
+      assert.equal(result.rotation.duration_s, 24 * 0.45);
+      assert.equal(result.firstLap.duration_s, 4 * 0.45);
+      assert.equal(result.idleFrame_ms, 10);
+      assert.equal(result.rotation.avgFps, 100);
+    });
   });
 
   test('끝나면 자동 회전 설정을 되돌린다', async () => {

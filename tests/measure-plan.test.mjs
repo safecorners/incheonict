@@ -56,6 +56,7 @@ describe('planRuns (측정 목록 → 실행 목록)', () => {
   test('vsync·view·repeat·load 값을 검사한다', () => {
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', vsync: 'maybe' }] })), /a: vsync/);
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', view: 'far' }] })), /a: view/);
+    assert.equal(planRuns(plan({ runs: [{ name: 'a', view: 'iso', flags: 'scene=guwol' }] })).runs[0].view, 'iso');
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', repeat: 0 }] })), /a: repeat/);
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', load: 'cdn' }] })), /a: load/);
   });

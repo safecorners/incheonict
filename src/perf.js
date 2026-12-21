@@ -1,3 +1,5 @@
+import { ISO_TURN_MS } from './camera-fit.js';
+
 export const PERF_TARGET_FPS = 50;
 const SLOW_FRAME_MS = 50;
 
@@ -35,11 +37,12 @@ export function medianInterval(times) {
 
 export const FIRST_LAP_S = 2;
 
-function recordFrames(duration_ms, requestFrame) {
+function recordFrames(duration_ms, requestFrame, onFrame = () => {}) {
   return new Promise((resolve) => {
     const times = [];
     const step = (now) => {
       times.push(now);
+      onFrame(now - times[0]);
       if (now - times[0] < duration_ms) requestFrame(step);
       else resolve(times);
     };
@@ -47,7 +50,10 @@ function recordFrames(duration_ms, requestFrame) {
   });
 }
 
-export async function runPerf({ controls, warmup_ms = 1500, duration_s = 10, warmupLap_s = FIRST_LAP_S, requestFrame = (fn) => requestAnimationFrame(fn) }) {
+const nextFrameOf = (fn) => requestAnimationFrame(fn);
+const IDLE_WARMUP_MS = 1500;
+
+export async function runPerf({ controls, warmup_ms = IDLE_WARMUP_MS, duration_s = 10, warmupLap_s = FIRST_LAP_S, requestFrame = nextFrameOf }) {
   const idle = await recordFrames(warmup_ms, requestFrame);
   const prev = { autoRotate: controls.autoRotate, speed: controls.autoRotateSpeed };
   controls.autoRotate = true;
@@ -57,6 +63,25 @@ export async function runPerf({ controls, warmup_ms = 1500, duration_s = 10, war
   const measured = await recordFrames(duration_s * 1000, requestFrame);
   controls.autoRotate = prev.autoRotate;
   controls.autoRotateSpeed = prev.speed;
+  return { rotation: summarizeFrames(measured), firstLap: summarizeFrames(firstLap), idleFrame_ms: medianInterval(idle) };
+}
+
+export const ISO_PERF_TURNS = 24;
+export const ISO_PERF_INTERVAL_MS = ISO_TURN_MS;
+const TURNS_PER_LAP = 4;
+
+export async function runIsoPerf({ turn, warmup_ms = IDLE_WARMUP_MS, requestFrame = nextFrameOf }) {
+  const recordTurns = (count) => {
+    let turned = 0;
+    return recordFrames(count * ISO_PERF_INTERVAL_MS, requestFrame, (elapsed_ms) => {
+      if (turned === count || elapsed_ms < turned * ISO_PERF_INTERVAL_MS) return;
+      turned++;
+      turn('cw');
+    });
+  };
+  const idle = await recordFrames(warmup_ms, requestFrame);
+  const firstLap = await recordTurns(TURNS_PER_LAP);
+  const measured = await recordTurns(ISO_PERF_TURNS);
   return { rotation: summarizeFrames(measured), firstLap: summarizeFrames(firstLap), idleFrame_ms: medianInterval(idle) };
 }
 
@@ -110,10 +135,20 @@ export function gpuBufferBytes(objects) {
 
 export const NEAR_VIEW_DISTANCE_M = 2000;
 
+export const PERF_VIEWS = ['fit', 'near', 'iso'];
+
 export function perfRequest(hash) {
   if (hash === '#perf') return { view: 'fit' };
   if (hash === '#perf:near') return { view: 'near', distance_m: NEAR_VIEW_DISTANCE_M };
+  if (hash === '#perf:iso') return { view: 'iso' };
   return null;
+}
+
+export const perfHash = (view) => (view === 'fit' ? '#perf' : `#perf:${view}`);
+
+export function viewToOpen(chosen, perfRun) {
+  if (!perfRun) return chosen;
+  return perfRun.view === 'iso' ? 'iso' : 'perspective';
 }
 
 export function createStopwatch(now = () => performance.now()) {

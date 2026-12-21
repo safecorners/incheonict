@@ -22,7 +22,7 @@ import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './da
 import { prepareChunkText } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
-import { runPerf, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch, FIRST_LAP_S } from './perf.js';
+import { runPerf, runIsoPerf, viewToOpen, ISO_PERF_TURNS, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch, FIRST_LAP_S } from './perf.js';
 import { TECHNIQUES, pageFlagsFor } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
@@ -192,7 +192,7 @@ controls.maxDistance = dist_m * 2.5;
 controls.screenSpacePanning = false;
 controls.update();
 
-const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const reducedMotion = !perfRun && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 const views = createCameraViews({
   camera,
   controls,
@@ -207,6 +207,7 @@ const views = createCameraViews({
     layerPanel?.showView(mode);
   },
 });
+techniques.view = viewToOpen(techniques.view, perfRun);
 if (techniques.view === 'iso') views.setMode('iso');
 const turnView = (turn) => views.turn(turn, performance.now());
 window.addEventListener('keydown', (e) => {
@@ -553,8 +554,10 @@ if (perfRun) {
     if (!box.checked) box.click();
   }
   if (perfRun.view === 'near') moveCameraToDistance(perfRun.distance_m);
-  card.show({ kind: '성능 측정 (#perf)', title: `측정 중… (첫 바퀴 ${FIRST_LAP_S}초 + 10초 자동 회전)`, rows: [] }, { pin: true });
-  runPerf({ controls }).then(({ rotation: r, firstLap, idleFrame_ms }) => {
+  card.show({ kind: '성능 측정 (#perf)', title: perfRun.view === 'iso' ? `측정 중… (첫 바퀴 + 90° 회전 ${ISO_PERF_TURNS}회)` : `측정 중… (첫 바퀴 ${FIRST_LAP_S}초 + 10초 자동 회전)`, rows: [] }, { pin: true });
+  const isoRun = perfRun.view === 'iso';
+  const running = isoRun ? runIsoPerf({ turn: turnView }) : runPerf({ controls });
+  running.then(({ rotation: r, firstLap, idleFrame_ms }) => {
     const info = renderer.info.render;
     const fmt = (v, d = 1) => v.toFixed(d);
     const gl = renderer.getContext();
@@ -591,7 +594,7 @@ if (perfRun) {
       kind: '성능 측정 (#perf)',
       title: `평균 ${fmt(r.avgFps)} fps · ${r.pass ? '통과' : '미달'} (기준 ${PERF_TARGET_FPS} fps)`,
       rows: [
-        ['측정', `${fmt(r.duration_s)}초 자동 회전 360°, ${r.frames}프레임`],
+        ['측정', `${fmt(r.duration_s)}초 ${isoRun ? `아이소메트릭 90° 회전 ${ISO_PERF_TURNS}회` : '자동 회전 360°'}, ${r.frames}프레임`],
         ['프레임 시간', `p95 ${fmt(r.p95_ms)} ms · 최대 ${fmt(r.max_ms)} ms · 50 ms 초과 ${r.slowFrames}회`],
         ['draw call', String(result.renderer.calls)],
         ['삼각형', result.renderer.triangles.toLocaleString('ko-KR')],

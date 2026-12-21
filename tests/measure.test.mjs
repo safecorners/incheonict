@@ -5,10 +5,11 @@ import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, result
 import { createCdpClient } from '../scripts/lib/cdp.mjs';
 
 describe('parseMeasureArgs --view', () => {
-  test('기본은 첫 화면(fit), near를 받고 그 밖은 거부한다', () => {
+  test('기본은 첫 화면(fit), near와 iso를 받고 그 밖은 거부한다', () => {
     assert.equal(parseMeasureArgs([]).view, 'fit');
     assert.equal(parseMeasureArgs(['--view', 'near']).view, 'near');
-    assert.throws(() => parseMeasureArgs(['--view', 'far']), /--view는 fit 또는 near/);
+    assert.equal(parseMeasureArgs(['--view', 'iso']).view, 'iso');
+    assert.throws(() => parseMeasureArgs(['--view', 'far']), /--view는 fit \| near \| iso 중 하나/);
   });
 });
 
@@ -171,6 +172,10 @@ describe('perfUrl (측정할 주소)', () => {
 
   test('이미 쿼리가 있으면 이어 붙인다', () => {
     assert.equal(perfUrl('http://localhost:8768/?a', 'naive'), 'http://localhost:8768/?a&naive#perf');
+  });
+
+  test('아이소메트릭 회전(--view iso)은 #perf:iso로 연다', () => {
+    assert.equal(perfUrl('file:///d/incheon-map.html', 'scene=guwol', 'iso'), 'file:///d/incheon-map.html?scene=guwol#perf:iso');
   });
 
   test('가까운 시점(--view near)은 #perf:near로 연다', () => {

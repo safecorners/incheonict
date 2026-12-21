@@ -10,6 +10,7 @@ import { loadRegion, parseRegionArgs, outputPath } from './lib/region.mjs';
 import { DEFAULT_CHROME, connectCdp, launchChrome } from './lib/cdp.mjs';
 import { planRuns, runUrl, expectedLines, screenshotPath, measureBuildFile, measureBuildProblems } from './lib/measure-plan.mjs';
 import { readBuildInfo } from './lib/build-info.mjs';
+import { PERF_VIEWS, perfHash } from '../src/perf.js';
 import { createDistServer } from './serve.mjs';
 
 export const MEASURE_DIR = join(ROOT, 'dist', 'measure');
@@ -56,7 +57,7 @@ export function parseMeasureArgs(args) {
   }
   if (o.throttle !== 'none' && !THROTTLE[o.throttle]) throw new Error(`--throttle은 none 또는 ${Object.keys(THROTTLE).join(', ')}입니다: ${o.throttle}`);
   if (!['on', 'off'].includes(o.vsync)) throw new Error(`--vsync는 on 또는 off입니다: ${o.vsync}`);
-  if (!['fit', 'near'].includes(o.view)) throw new Error(`--view는 fit 또는 near입니다: ${o.view}`);
+  if (!PERF_VIEWS.includes(o.view)) throw new Error(`--view는 ${PERF_VIEWS.join(' | ')} 중 하나입니다: ${o.view}`);
   if (!Number.isInteger(o.repeat) || o.repeat < 1) throw new Error(`--repeat은 1 이상의 정수입니다: ${o.repeat}`);
   if (!(o.timeout_s > 0)) throw new Error(`--timeout은 양수(초)입니다: ${o.timeout_s}`);
   return o;
@@ -90,7 +91,7 @@ export function perfUrl(url, flags, view = 'fit') {
   const [base] = url.split('#');
   const list = flagList(flags);
   const query = list.length ? `${base.includes('?') ? '&' : '?'}${list.join('&')}` : '';
-  return `${base}${query}#perf${view === 'near' ? ':near' : ''}`;
+  return `${base}${query}${perfHash(view)}`;
 }
 
 export function resultLine({ perf, url, condition, build, flags, run, env, consoleErrors, at, plan = null, screens = null }) {
