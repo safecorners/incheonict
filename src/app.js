@@ -386,6 +386,7 @@ function showSelection(hitInfo) {
     halo.scale.setScalar(c.radius_m);
   }
   buildingLayer.highlight(c?.building ?? null);
+  for (const layer of layers) layer.showSelection?.(c ?? null);
 }
 
 function select(hitInfo, pin) {

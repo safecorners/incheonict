@@ -62,6 +62,7 @@ export const THEME_A = {
     },
     buildings: { face: '#f9f9f7', swatch: '#b9bec6', wire: '#7b8594', select: INK },
     facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00', paper: '#f9f9f7', stem: '#b7b4ad' },
+    schoolzonePool: '#ffe09c',
     halo: INK,
     lights: { sky: '#dfe8f2', ground: '#dfd8cb', sun: '#fff1dc' },
   },

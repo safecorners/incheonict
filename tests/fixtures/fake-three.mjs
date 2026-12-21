@@ -163,6 +163,7 @@ class Object3D {
     this.castShadow = false;
     this.receiveShadow = false;
     this.position = new Vector3();
+    this.scale = new Vector3(1, 1, 1);
     this.layers = new Layers();
     this.matrixWorldUpdates = 0;
   }
@@ -171,10 +172,12 @@ class Object3D {
     for (const child of this.children) child.traverse(visit);
   }
   updateMatrixWorld() { this.matrixWorldUpdates++; }
-  add(child) {
-    child.parent?.remove(child);
-    child.parent = this;
-    this.children.push(child);
+  add(...added) {
+    for (const child of added) {
+      child.parent?.remove(child);
+      child.parent = this;
+      this.children.push(child);
+    }
     return this;
   }
   remove(child) {

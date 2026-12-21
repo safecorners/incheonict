@@ -124,12 +124,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 보호구역 원을 `MinEquation`으로 그린다. 겹친 원은 한 겹과 같은 색이 된다. 표지를 골랐을 때 그 하나, «어린이» 보기에서는 전부 그린다.
 
 **수용 기준:**
-- [ ] 재질의 `blendEquation`이 `MinEquation`이고, 같은 원을 두 번 겹쳐도 결과가 같다.
-- [ ] 쉴 때는 보이지 않는다. 고르면 그 시설 하나만, «어린이» 보기에서는 전부 보인다.
-- [ ] 웅덩이는 클릭을 받지 않는다.
+- [x] 재질의 `blendEquation`이 `MinEquation`이고, 같은 원을 두 번 겹쳐도 결과가 같다.
+- [x] 쉴 때는 보이지 않는다. 고르면 그 시설 하나만, «어린이» 보기에서는 전부 보인다.
+- [x] 웅덩이는 클릭을 받지 않는다.
 
 **검증:**
-- [ ] `node --test tests/schoolzones.test.mjs`
+- [x] `node --test tests/schoolzones.test.mjs`
 
 **의존:** Task 5
 
