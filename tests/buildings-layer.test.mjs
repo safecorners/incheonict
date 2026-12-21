@@ -368,6 +368,52 @@ describe('createBuildingLayer: 붉은 실의 시작점', () => {
   });
 });
 
+describe('createBuildingLayer: 지어진 해까지만 세우기', () => {
+  const homes = () => [chunkOf(building(126.7001, 37.4001, 12, 1985), building(126.7005, 37.4001, 9)), chunkOf(building(126.7101, 37.4001, 30, 2001))];
+  const at = (chunk, index) => ({ chunk, index });
+
+  async function yearLayer() {
+    const chunks = homes();
+    const layer = createBuildingLayer({ attributesOf, count: 3, chunkCount: 2, nearestTo: () => ({ hydrant: { name: '지상식', distance_m: 1, at: [1, 2] }, station: null }) });
+    await layer.fill(chunks);
+    return { chunks, layer };
+  }
+  const topAt = (layer, center) => {
+    const [hit] = castDownAt(layer, center);
+    return hit && Number(hit.point.y.toFixed(6));
+  };
+
+  test('늦게 지은 건물은 집히지 않고, 연도 모름은 0.5 m 판으로 집힌다', async () => {
+    const { chunks, layer } = await yearLayer();
+    layer.setGrowth({ year: 1986, span_years: 1 });
+    assert.equal(topAt(layer, centerOf(chunks[0], 0)), 12);
+    assert.equal(topAt(layer, centerOf(chunks[0], 1)), 0.5);
+    assert.equal(topAt(layer, centerOf(chunks[1], 0)), undefined);
+    assert.deepEqual([at(0, 0), at(0, 1), at(1, 0)].map(layer.stands), [true, true, false]);
+  });
+
+  test('null이면 모두 원래 높이로 돌아온다', async () => {
+    const { chunks, layer } = await yearLayer();
+    layer.setGrowth({ year: 1986, span_years: 1 });
+    layer.setGrowth(null);
+    assert.equal(topAt(layer, centerOf(chunks[1], 0)), 30);
+    assert.equal(layer.stands(at(1, 0)), true);
+  });
+
+  test('강조한 형상과 붉은 실의 시작점도 보이는 높이를 따른다', async () => {
+    const { layer } = await yearLayer();
+    layer.highlight(at(0, 0));
+    const fill = () => descendants(layer.object3d).find((o) => o.layers.mask === 1 << SELECTION_LAYER && o.geometry.attributes.position);
+    const tallest = () => Math.max(...fill().geometry.attributes.position.array.filter((_, i) => i % 3 === 1));
+    assert.equal(tallest(), 12);
+    layer.setGrowth({ year: 1988, span_years: 6 });
+    assert.equal(tallest(), 6);
+    assert.equal(layer.threadOf(at(0, 0)).from[1], 6);
+    layer.setGrowth(null);
+    assert.equal(tallest(), 12);
+  });
+});
+
 describe('createBuildingLayer: 같은 해 형제', () => {
   const homes = () => [chunkOf(building(126.7001, 37.4001, 12, 1985), building(126.7005, 37.4001, 9)), chunkOf(building(126.7101, 37.4001, 30, 1985))];
   const yearsOf = (k) => (i) => ({ year: [[1985, undefined], [1985]][k][i], height_m: 10, heightSource: 'height', area_m2: 100, pnu: 'x' });

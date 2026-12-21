@@ -5,7 +5,8 @@ import { mergeChunks, triangulatorFrom } from '../data/building-chunk.js';
 import { buildWithDeadline } from '../techniques/naive.js';
 import { createPencilLines, createWireStage } from './wire-stage.js';
 import { createBuildingSurface } from './building-surface.js';
-import { CODE_BYTES, countByYear } from './surface-code.js';
+import { CODE_BYTES, countByYear, readSurfaceCode } from './surface-code.js';
+import { heightShare } from './growth.js';
 import { nearestRows, threadFrom } from './red-thread.js';
 import { farChunks } from '../techniques/lod.js';
 import { drawOverDeveloped } from '../render/view-layers.js';
@@ -241,7 +242,7 @@ function createPencil(group, { pencil, pencilReach_m }) {
   };
 }
 
-function createChunkPicking(chunks) {
+function createChunkPicking(chunks, shareOf) {
   const pickers = new Array(chunks.length).fill(null);
   return function raycast(o, dir, far) {
     let best = null;
@@ -251,7 +252,7 @@ function createChunkPicking(chunks) {
       const span = rayBoxSpan(o, dir, [x0, y0, z0], [x1, y1, z1]);
       if (!span || span[0] > (best?.distance ?? far)) return;
       pickers[k] ??= createBuildingPicker(c);
-      const hit = pickers[k].raycast(o, dir, best?.distance ?? far);
+      const hit = pickers[k].raycast(o, dir, best?.distance ?? far, (index) => shareOf({ chunk: k, index }));
       if (hit && (!best || hit.distance < best.distance)) best = { ...hit, chunk: k };
     });
     return best;
@@ -266,6 +267,8 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   const positionOf = (k, c) => (positionAttributes[k] ??= new THREE.BufferAttribute(c.positions, 3));
   let chunks = [];
   let raycastChunks = () => null;
+  let growth = null;
+  let highlighted = null;
 
   const group = new THREE.Group();
   group.name = 'buildings';
@@ -302,12 +305,19 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     },
   });
 
+  function shareOf({ chunk, index }) {
+    const { surface: codes, heights } = chunks[chunk];
+    return heightShare(growth, readSurfaceCode(codes, CODE_BYTES * index).year, heights[index]);
+  }
+
   function highlight(building) {
+    highlighted = building;
     if (building == null) { selectFill.visible = false; selectEdges.visible = false; return; }
     const c = chunks[building.chunk];
     const sub = c.indices.subarray(c.triStart[building.index] * 3, c.triStart[building.index + 1] * 3);
+    const share = shareOf(building);
     const local = new Float32Array(sub.length * 3);
-    sub.forEach((v, k) => local.set(c.positions.subarray(3 * v, 3 * v + 3), 3 * k));
+    sub.forEach((v, k) => local.set([c.positions[3 * v], share * c.positions[3 * v + 1], c.positions[3 * v + 2]], 3 * k));
     const triangles = new THREE.BufferGeometry();
     triangles.setAttribute('position', new THREE.BufferAttribute(local, 3));
     selectFill.geometry.dispose();
@@ -318,17 +328,17 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     selectEdges.visible = true;
   }
 
-  function placeOf({ chunk, index }) {
-    const { bounds, heights } = chunks[chunk];
-    const [x0, z0, x1, z1] = bounds.subarray(4 * index, 4 * index + 4);
-    return { center: [(x0 + x1) / 2, (z0 + z1) / 2], height_m: heights[index] };
+  function placeOf(building) {
+    const { bounds, heights } = chunks[building.chunk];
+    const [x0, z0, x1, z1] = bounds.subarray(4 * building.index, 4 * building.index + 4);
+    return { center: [(x0 + x1) / 2, (z0 + z1) / 2], top_m: heights[building.index] * shareOf(building) };
   }
 
   function nearbyOf(building) {
     if (!nearestTo) return {};
-    const { center: [x, z], height_m } = placeOf(building);
+    const { center: [x, z], top_m } = placeOf(building);
     const nearest = nearestTo([x, z]);
-    return { rows: nearestRows(nearest), thread: threadFrom([x, height_m, z], nearest) };
+    return { rows: nearestRows(nearest), thread: threadFrom([x, top_m, z], nearest) };
   }
 
   const layer = {
@@ -342,6 +352,13 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     years: { byYear: new Map(), unknown: 0 },
     triangleCount: 0,
     highlight,
+    stands: (building) => shareOf(building) > 0,
+    threadOf: (building) => nearbyOf(building).thread ?? null,
+    setGrowth(next) {
+      growth = next;
+      surface.setGrowth(next);
+      if (highlighted) highlight(highlighted);
+    },
     attributes: (building) => attributesOf(building.chunk)(building.index),
     pick(hit) {
       if (hit.object !== group) return null;
@@ -386,7 +403,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
       });
       group.add(body.object);
       layer.built = await body.done;
-      raycastChunks = createChunkPicking(pickableChunks(prepared, layer.built.built));
+      raycastChunks = createChunkPicking(pickableChunks(prepared, layer.built.built), shareOf);
       if (body.meshes) {
         lod.attach(body.meshes, prepared);
         pencil.attach(body.meshes, prepared);

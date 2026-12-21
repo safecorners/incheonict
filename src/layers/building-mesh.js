@@ -262,6 +262,8 @@ export function buildingBounds(d) {
   return { count, bounds, heights };
 }
 
+const atFullHeight = () => 1;
+
 export function createBuildingPicker(g, { cell_m = 64 } = {}) {
   const { count, bounds: bbox, heights } = g;
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, maxH = 0;
@@ -286,11 +288,13 @@ export function createBuildingPicker(g, { cell_m = 64 } = {}) {
   const stamp = new Uint32Array(count);
   let epoch = 0;
 
-  function raycast(o, dir, far = Infinity) {
+  function raycast(o, dir, far = Infinity, shareOf = atFullHeight) {
     const span = rayBoxSpan(o, dir, [minX, 0, minZ], [maxX, maxH, maxZ]);
     if (!span) return null;
     const [tIn, tOut] = span;
     epoch++;
+    const origin = [...o];
+    const direction = [...dir];
     let best = Math.min(far, Infinity);
     let bestB = -1;
     let bestFace = -1;
@@ -313,10 +317,14 @@ export function createBuildingPicker(g, { cell_m = 64 } = {}) {
         const b = cellItems[k];
         if (stamp[b] === epoch) continue;
         stamp[b] = epoch;
-        const box = rayBoxSpan(o, dir, [bbox[4 * b], 0, bbox[4 * b + 1]], [bbox[4 * b + 2], heights[b], bbox[4 * b + 3]]);
+        const share = shareOf(b);
+        if (share <= 0) continue;
+        origin[1] = o[1] / share;
+        direction[1] = dir[1] / share;
+        const box = rayBoxSpan(origin, direction, [bbox[4 * b], 0, bbox[4 * b + 1]], [bbox[4 * b + 2], heights[b], bbox[4 * b + 3]]);
         if (!box || box[0] > best) continue;
         for (let f = g.triStart[b]; f < g.triStart[b + 1]; f++) {
-          const t = rayTriangle(o, dir, g.positions, g.indices[3 * f], g.indices[3 * f + 1], g.indices[3 * f + 2]);
+          const t = rayTriangle(origin, direction, g.positions, g.indices[3 * f], g.indices[3 * f + 1], g.indices[3 * f + 2]);
           if (t > 0 && t < best) { best = t; bestB = b; bestFace = f; }
         }
       }

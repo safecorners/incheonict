@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { THEME } from '../theme.js';
 import { oklchToLinear } from '../color/oklab.js';
 import { YEAR_BASE } from './surface-code.js';
+import { UNKNOWN_YEAR_PLATE_M } from './growth.js';
 import {
   GROWTH_VERTEX,
   GROWTH_VERTEX_DECLARATIONS,
@@ -33,7 +34,6 @@ export const SURFACE_ANCHORS = {
 
 const EVERYONE_STANDS = { year: YEAR_BASE + 10000, span_years: 1 };
 const UNLIMITED_HEIGHT_M = 100000;
-const UNKNOWN_YEAR_PLATE_M = 0.5;
 const PENCIL_REACH_M = 1500;
 
 const papersOf = (face) => [TONE.oldest, TONE.newest, TONE.unknown].map((paper) => new THREE.Vector3(...oklchToLinear(paper[face])));
