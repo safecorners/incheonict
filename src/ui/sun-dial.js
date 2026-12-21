@@ -2,6 +2,8 @@ import { DEFAULT_SUN_MINUTES, DEFAULT_SUN_TIME, SUN_DAY } from '../geo/sun.js';
 
 export const FIRST_YEAR = 1900;
 const TIME_STEP_MIN = 10;
+export const WHOLE_DAY_NOTICE = '08~16시 하루 노출 · 지형 미반영 · 일조권 판정에 쓸 수 없음';
+const DAY_UNAVAILABLE_TEXT = '그림자와 현상을 켜야 쓸 수 있습니다';
 const PLAY_TEXT = '자라는 도시 재생';
 const SKIPPED_TEXT = '움직임 줄이기 설정이라 애니메이션을 건너뜁니다';
 const DATE_TEXT = `${DEFAULT_SUN_TIME.month}월 ${DEFAULT_SUN_TIME.day}일`;
@@ -56,16 +58,36 @@ function dialRow({ id, name, valueClass, min, max, step, value, onInput }) {
   return { slider, head, shown };
 }
 
+function checkRow(className, text, { checked, onChange }) {
+  const box = el('input');
+  Object.assign(box, { type: 'checkbox', checked });
+  box.addEventListener('change', () => onChange(box.checked));
+  const label = el('label', className);
+  label.append(box, el('span', '', text));
+  return { box, label };
+}
+
+function wholeDayControls({ onWholeDay }) {
+  const { box, label } = checkRow('whole-day', '하루 노출 (08~16시 볕을 한 장에)', { checked: false, onChange: onWholeDay });
+  box.dataset.sun = 'whole-day';
+  const why = el('p', 'day-note', DAY_UNAVAILABLE_TEXT);
+  why.hidden = true;
+  return {
+    nodes: [label, why],
+    allow(on) {
+      box.disabled = !on;
+      why.hidden = on;
+    },
+  };
+}
+
 function growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay }) {
   const button = el('button', 'grow-play', PLAY_TEXT);
   button.type = 'button';
   let playing = false;
   button.addEventListener('click', () => onPlay(!playing));
-  const box = el('input');
-  Object.assign(box, { type: 'checkbox', checked: autoPlay });
-  box.addEventListener('change', () => onAutoPlay(box.checked));
-  const label = el('label', 'grow-auto');
-  label.append(box, el('span', '', '열 때마다 재생'));
+  const { box, label } = checkRow('grow-auto', '열 때마다 재생', { checked: autoPlay, onChange: onAutoPlay });
+  box.dataset.sun = 'grow-auto';
   const row = el('div', 'grow');
   row.append(button, label);
   return {
@@ -80,7 +102,7 @@ function growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay }) {
 
 const ignore = () => {};
 
-export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false, skipsMotion = false, onPlay = ignore, onAutoPlay = ignore }) {
+export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false, skipsMotion = false, onPlay = ignore, onAutoPlay = ignore, onWholeDay = ignore }) {
   const lastYear = lastYearOf(years);
   const chosen = (value) => (value === lastYear ? null : value);
 
@@ -116,12 +138,14 @@ export function createSunDial(root, { years, onMinutes, onYear, autoPlay = false
     skyline.style.setProperty('--at', `${(((value ?? lastYear) - FIRST_YEAR) / (lastYear - FIRST_YEAR)) * 100}%`);
   }
 
+  const day = wholeDayControls({ onWholeDay });
   const grow = growthControls({ autoPlay, skipsMotion, onPlay, onAutoPlay });
   describeTime(DEFAULT_SUN_MINUTES);
   describeYear(null);
-  root.replaceChildren(el('h2', '', '해와 연도'), time.head, time.slider, year.head, skyline, year.slider, note, ...grow.nodes);
+  root.replaceChildren(el('h2', '', '해와 연도'), time.head, time.slider, ...day.nodes, year.head, skyline, year.slider, note, ...grow.nodes);
 
   return {
+    allowWholeDay: day.allow,
     showPlaying: grow.showPlaying,
     showYear(value) {
       year.slider.value = value ?? lastYear;

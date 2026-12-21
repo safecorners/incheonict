@@ -89,6 +89,34 @@ describe('createSunlight (시각에 맞춘 해와 하늘의 세기)', () => {
     }
   });
 
+  test('하루 노출이 아니면 모든 표본이 고른 시각의 빛이다', () => {
+    const { sunlight } = setup();
+    sunlight.setMinutes(840);
+    for (const i of [0, 7, 63]) assert.equal(sunlight.sampleMoment(i), sunlight.now());
+  });
+
+  test('하루 노출을 켜면 표본 64장이 08~16시 전체에 고르게 퍼진다', () => {
+    const { sunlight } = setup();
+    sunlight.setWholeDay(true);
+    const azimuths = Array.from({ length: 64 }, (_, i) => sunlight.sampleMoment(i).direction).map(([x, , z]) => (Math.atan2(x, -z) * 180) / Math.PI).map((deg) => (deg + 360) % 360).sort((a, b) => a - b);
+    const azimuthAt = (minutes) => solarPosition({ month: 10, day: 20, hour: Math.floor(minutes / 60), minute: minutes % 60 }).azimuth_deg;
+    assert.ok(Math.abs(azimuths[0] - azimuthAt(SUN_DAY.from_min)) < 2 && Math.abs(azimuths.at(-1) - azimuthAt(SUN_DAY.to_min)) < 2);
+    azimuths.slice(1).forEach((deg, i) => assert.ok(deg - azimuths[i] < 3, `${azimuths[i]}° 다음 ${deg}°`));
+    sunlight.setWholeDay(false);
+    assert.equal(sunlight.sampleMoment(5), sunlight.now());
+  });
+
+  test('표본의 빛을 비추면 해·하늘·조도판이 함께 그 시각이 되고, 고른 시각은 그대로 남는다', () => {
+    const { sun, hemisphere, sunlight } = setup();
+    const morning = sunlight.at(480);
+    sunlight.shine(morning);
+    assert.deepEqual([sun.intensity, hemisphere.intensity], [morning.lights.sunIntensity, morning.lights.skyIntensity]);
+    assert.deepEqual(sunlight.plateColorFor(morning.direction), groundPlateColor(morning.lights, morning.direction));
+    assert.equal(sunlight.minutes(), DEFAULT_SUN_MINUTES);
+    sunlight.shine(sunlight.now());
+    near(sun.intensity, THEME.lights.sunIntensity, 1e-9);
+  });
+
   test('조도판은 지금 비추는 빛에 맞춰, 볕 받는 바닥의 색을 늘 그대로 둔다', () => {
     const { sunlight } = setup();
     for (const minutes of EVERY_TEN_MINUTES) {

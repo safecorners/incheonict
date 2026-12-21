@@ -19,6 +19,14 @@ export const pixelPoint = (index) => r2Point(index + 1);
 export const sunPoint = (index) => r2Point((index + 1) * SUN_STRIDE);
 export const skyPoint = (index) => r2Point((index + 1) * SKY_STRIDE);
 
+function mirroredBits(index) {
+  let mirrored = 0;
+  for (let rest = index, share = 0.5; rest > 0; rest = Math.floor(rest / 2), share /= 2) mirrored += (rest % 2) * share;
+  return mirrored;
+}
+
+export const dayPoint = (index) => mirroredBits(index) + 0.5 / SAMPLE_COUNT;
+
 export const subpixelOffset = (index) => pixelPoint(index).map((v) => v - 0.5);
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

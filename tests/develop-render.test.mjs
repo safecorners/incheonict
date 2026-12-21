@@ -51,7 +51,9 @@ function setup({ camera = new PerspectiveCamera(), programs = [{ isReady: () => 
   const sunShadow = createSunShadow({ renderer, sun, casters: { setShadows() {} }, ground: { center: [0, 0], width_m: 100, depth_m: 100 }, plateColorFor: () => [1, 1, 1] });
   sunShadow.setEnabled(true);
   let moment = { direction: unit(SUN), lights: { skyIntensity: 2.1 } };
-  const sunlight = { now: () => moment };
+  const shone = [];
+  const sunlight = { now: () => moment, sampleMoment: (index) => dayMoments?.[index] ?? moment, shine: (next) => shone.push(next) };
+  let dayMoments = null;
   const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight, sunRadius_deg: 0.5 });
   const sky = scene.children.find((o) => o instanceof DirectionalLight && o !== sun);
   function lightsNow() {
@@ -81,7 +83,7 @@ function setup({ camera = new PerspectiveCamera(), programs = [{ isReady: () => 
   develop.setEnabled(true);
   develop.prepare(camera);
   journal.length = 0;
-  return { renderer, scene, camera, sun, sky, hemisphere, sunShadow, develop, frame, frames, untilDeveloping, settle, size, journal, lightsNow, setMoment: (next) => { moment = next; } };
+  return { renderer, scene, camera, sun, sky, hemisphere, sunShadow, develop, frame, frames, untilDeveloping, settle, size, journal, lightsNow, setMoment: (next) => { moment = next; }, setDay: (moments) => { dayMoments = moments; }, shone, now: () => moment };
 }
 const isScene = (e) => e.object instanceof Scene;
 const ofCanvas = (entries) => entries.filter((e) => e.object && e.target === null);
@@ -228,6 +230,32 @@ describe('createDevelop: 해 다이얼을 따른다', () => {
     const towardsEvening = lights.sunFrom.reduce((sum, v, i) => sum + v * evening.direction[i], 0);
     assert.ok(towardsEvening > Math.cos((0.6 * Math.PI) / 180), String(towardsEvening));
     assert.ok(Math.abs(sky.intensity - 2.9 * SKY_LIGHT_PER_HEMISPHERE) < 1e-9);
+  });
+});
+
+describe('createDevelop: 하루 노출', () => {
+  const hours = Array.from({ length: SAMPLE_COUNT }, (_, i) => ({ direction: unit([Math.cos((i / 63) * Math.PI), 0.6, 0.5]), lights: { skyIntensity: 2 + i / 63 } }));
+
+  test('표본마다 그 시각의 빛을 비추고, 그 시각의 해 방향으로 그림자를 맞춘다', () => {
+    const { untilDeveloping, frame, setDay, shone, sky } = setup();
+    setDay(hours);
+    untilDeveloping();
+    shone.length = 0;
+    for (const hour of hours.slice(0, 12)) {
+      const [{ lights }] = frame().filter(isScene);
+      assert.equal(shone.at(-1), hour);
+      assert.ok(lights.sunFrom.reduce((sum, v, i) => sum + v * hour.direction[i], 0) > Math.cos((0.6 * Math.PI) / 180));
+      assert.ok(Math.abs(sky.intensity - hour.lights.skyIntensity * SKY_LIGHT_PER_HEMISPHERE) < 1e-9);
+    }
+  });
+
+  test('모형으로 돌아가면 고른 시각의 빛을 다시 비춘다', () => {
+    const { untilDeveloping, frame, setDay, shone, now } = setup();
+    setDay(hours);
+    untilDeveloping();
+    frame();
+    frame({ moving: true });
+    assert.equal(shone.at(-1), now());
   });
 });
 

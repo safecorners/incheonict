@@ -19,7 +19,7 @@ import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
 import { createNotices } from './ui/notices.js';
-import { createSunDial, lastYearOf, yearNotice } from './ui/sun-dial.js';
+import { WHOLE_DAY_NOTICE, createSunDial, lastYearOf, yearNotice } from './ui/sun-dial.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './data/decode.js';
@@ -599,6 +599,7 @@ function growBuildings(growth) {
 
 const lastYear = lastYearOf(buildingLayer.years);
 let shownYear = null;
+let wantsWholeDay = false;
 function showYear(year) {
   shownYear = year;
   notices.set('year', year === null ? null : yearNotice(buildingLayer.years, year));
@@ -646,7 +647,29 @@ const sunDial = createSunDial(document.getElementById('sun'), {
     stopGrowing();
     standUpTo(year);
   },
+  onWholeDay(on) {
+    wantsWholeDay = on;
+    applyWholeDay();
+  },
 });
+
+function applyWholeDay() {
+  const available = techniques.shadow && techniques.develop;
+  const on = wantsWholeDay && available;
+  sunlight.setWholeDay(on);
+  sunDial.allowWholeDay(available);
+  notices.set('day', on ? WHOLE_DAY_NOTICE : null);
+  redevelop();
+}
+for (const id of ['shadow', 'develop']) {
+  const apply = runtimeTechniques[id];
+  runtimeTechniques[id] = (on) => {
+    apply(on);
+    applyWholeDay();
+  };
+}
+applyWholeDay();
+
 growthPlayer = createGrowthPlayer({
   lastYear,
   duration_ms: reducedMotion ? 0 : GROWTH_PLAY_MS,

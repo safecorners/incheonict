@@ -26,13 +26,16 @@ export function createDevelopLights({ renderer, scene, hemisphere, sunShadow, su
       hemisphere.groundColor.copy(wallFill);
     },
     aim(index, view) {
-      const { direction, lights } = sunlight.now();
+      const moment = sunlight.sampleMoment(index);
+      const { direction, lights } = moment;
+      sunlight.shine(moment);
       sky.intensity = lights.skyIntensity * SKY_LIGHT_PER_HEMISPHERE;
       sunShadow.update({ ...view, sunPosition: sunSample(index, direction, sunRadius_deg) });
       aimShadowLight(sky, fitSunShadow({ ...view, sunPosition: skySample(index), mapSize: SKY_SHADOW_MAP_SIZE }));
       renderer.shadowMap.needsUpdate = true;
     },
     leave() {
+      sunlight.shine(sunlight.now());
       sky.visible = false;
       hemisphere.color.copy(model.sky);
       hemisphere.groundColor.copy(model.ground);

@@ -2,7 +2,7 @@ import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { FIRST_YEAR, clockText, createSunDial, lastYearOf, skylineShape, standingBy, yearNotice } from '../src/ui/sun-dial.js';
+import { FIRST_YEAR, WHOLE_DAY_NOTICE, clockText, createSunDial, lastYearOf, skylineShape, standingBy, yearNotice } from '../src/ui/sun-dial.js';
 import { DEFAULT_SUN_MINUTES, SUN_DAY } from '../src/geo/sun.js';
 import { FakeElement, installFakeDocument } from './fixtures/fake-dom.mjs';
 
@@ -127,7 +127,7 @@ describe('createSunDial: 자라는 도시', () => {
     const calls = [];
     const dial = createSunDial(root, { years: YEARS, onMinutes() {}, onYear() {}, onPlay: (on) => calls.push(['play', on]), onAutoPlay: (on) => calls.push(['auto', on]), ...options });
     const button = root.descendants().find((e) => e.className === 'grow-play');
-    const box = root.descendants().find((e) => e.type === 'checkbox');
+    const box = root.descendants().find((e) => e.dataset.sun === 'grow-auto');
     return { root, calls, dial, button, box };
   }
 
@@ -156,6 +156,52 @@ describe('createSunDial: 자라는 도시', () => {
     const skipped = '움직임 줄이기 설정이라 애니메이션을 건너뜁니다';
     assert.ok(!setup().root.textContent.includes(skipped));
     assert.ok(setup({ skipsMotion: true }).root.textContent.includes(skipped));
+  });
+});
+
+describe('createSunDial: 하루 노출', () => {
+  function setup() {
+    installFakeDocument();
+    const root = new FakeElement('section');
+    const calls = [];
+    const dial = createSunDial(root, { years: YEARS, onMinutes() {}, onYear() {}, onWholeDay: (on) => calls.push(on) });
+    const box = root.descendants().find((e) => e.dataset.sun === 'whole-day');
+    return { root, calls, dial, box };
+  }
+
+  test('처음에는 꺼져 있고, 바꾸면 알린다', () => {
+    const { calls, box } = setup();
+    assert.equal(box.checked, false);
+    box.click();
+    box.click();
+    assert.deepEqual(calls, [true, false]);
+  });
+
+  test('현상이나 그림자가 꺼져 있으면 고를 수 없고, 까닭을 적는다', () => {
+    const { root, dial, box } = setup();
+    dial.allowWholeDay(false);
+    assert.equal(box.disabled, true);
+    const why = root.descendants().find((e) => e.className === 'day-note');
+    assert.equal(why.hidden, false);
+    assert.equal(why.textContent, '그림자와 현상을 켜야 쓸 수 있습니다');
+    dial.allowWholeDay(true);
+    assert.deepEqual([box.disabled, why.hidden], [false, true]);
+  });
+
+  test('고지는 지형을 넣지 않았고 일조권 판정에 쓸 수 없다고 밝힌다', () => {
+    assert.match(WHOLE_DAY_NOTICE, /지형 미반영 · 일조권 판정에 쓸 수 없음/);
+    assert.match(WHOLE_DAY_NOTICE, /08~16시/);
+  });
+});
+
+describe('app.js 연결 (하루 노출)', () => {
+  test('켜져 있는 동안에만 고지를 보이고, 켜고 끌 때 현상을 처음부터 다시 한다', () => {
+    const body = appSource.match(/function applyWholeDay\(\) \{[\s\S]*?\n\}/)[0];
+    for (const line of [/const on = wantsWholeDay && available;/, /sunlight\.setWholeDay\(on\);/, /notices\.set\('day', on \? WHOLE_DAY_NOTICE : null\);/, /redevelop\(\);/]) assert.match(body, line);
+  });
+
+  test('그림자나 현상을 끄면 하루 노출도 함께 물러난다', () => {
+    assert.match(appSource, /for \(const id of \['shadow', 'develop'\]\)[\s\S]*?applyWholeDay\(\);/);
   });
 });
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   DEVELOP_FADE_MS, FIRST_SHOWN_SAMPLES, LOWEST_SKY_ELEVATION_DEG, MOVING, SAMPLE_COUNT, STILL_BEFORE_DEVELOP_MS, WALL_FILL_PER_SKY,
-  SKY_LIGHT_PER_HEMISPHERE, advanceDevelop, pixelPoint, sampleWeight, skyPoint, skySample, subpixelOffset, sunPoint, sunSample,
+  SKY_LIGHT_PER_HEMISPHERE, advanceDevelop, dayPoint, pixelPoint, sampleWeight, skyPoint, skySample, subpixelOffset, sunPoint, sunSample,
 } from '../src/techniques/develop.js';
 import { hexToLinear, luminance, surfaceLight } from '../src/techniques/exposure.js';
 import { DEFAULT_SUN_TIME, solarPosition, sunDirection } from '../src/geo/sun.js';
@@ -35,6 +35,31 @@ describe('표본열 (R2 준난수열)', () => {
     const axes = [pixelPoint, sunPoint, skyPoint].map((pointOf) => [0, 1].map((axis) => SAMPLES.map((i) => pointOf(i)[axis])));
     for (const [first, second] of [[0, 1], [0, 2], [1, 2]]) {
       for (const a of axes[first]) for (const b of axes[second]) assert.ok(Math.abs(correlation(a, b)) < 0.3);
+    }
+  });
+});
+
+describe('dayPoint (하루 노출: 표본마다 다른 시각)', () => {
+  const cellsOf = (count) => new Set(SAMPLES.slice(0, count).map((i) => Math.floor(dayPoint(i) * count)));
+
+  test('64장이 하루를 64칸으로 나눠 칸마다 정확히 하나씩, 칸의 한가운데에 든다', () => {
+    assert.equal(cellsOf(64).size, 64);
+    for (const i of SAMPLES) assert.ok(Math.abs((dayPoint(i) * 64) % 1 - 0.5) < 1e-9);
+  });
+
+  test('화면에 처음 내는 8장도 08~16시의 한 시간에 하나씩이라, 쌓는 도중에도 한쪽 시각으로 쏠리지 않는다', () => {
+    for (const count of [8, 16, 32]) assert.equal(cellsOf(count).size, count);
+  });
+
+  test('시각은 픽셀 위치와도, 하늘 방향과도 상관이 거의 없다', () => {
+    const centered = (values) => values.map((v) => v - mean(values));
+    const day = centered(SAMPLES.map(dayPoint));
+    for (const pointOf of [pixelPoint, skyPoint]) {
+      for (const axis of [0, 1]) {
+        const other = centered(SAMPLES.map((i) => pointOf(i)[axis]));
+        const correlation = mean(day.map((v, i) => v * other[i])) / Math.sqrt(mean(day.map((v) => v * v)) * mean(other.map((v) => v * v)));
+        assert.ok(Math.abs(correlation) < 0.3, String(correlation));
+      }
     }
   });
 });

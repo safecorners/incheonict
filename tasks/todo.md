@@ -508,8 +508,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 현상의 해 표본을 08~16시 전체에서 뽑는다.
 
 **수용 기준:**
-- [ ] 해 표본이 시간대 전체에 고르게 퍼진다.
-- [ ] «지형 미반영 · 일조권 판정에 쓸 수 없음» 고지가 켜져 있는 동안 보인다.
+- [x] 해 표본이 시간대 전체에 고르게 퍼진다.
+- [x] «지형 미반영 · 일조권 판정에 쓸 수 없음» 고지가 켜져 있는 동안 보인다.
 
 **검증:** `node --test tests/develop.test.mjs tests/sun-dial.test.mjs`
 
