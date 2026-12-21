@@ -34,7 +34,7 @@ function applyBox(geometry, box) {
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
 }
 
-function createFaceMeshes({ paper, depth }) {
+function createFaceMeshes({ paper, depth, matchPixelRatio }) {
   const made = new Set();
   let shadows = false;
   const applyShadows = (mesh) => {
@@ -45,6 +45,7 @@ function createFaceMeshes({ paper, depth }) {
     make(geometry) {
       const mesh = new THREE.Mesh(geometry, paper);
       mesh.customDepthMaterial = depth;
+      mesh.onBeforeRender = matchPixelRatio;
       mesh.raycast = ignoreRaycast;
       applyShadows(mesh);
       made.add(mesh);
@@ -300,6 +301,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     updateLod: (eye, matters = () => true) => lod.update(eye, matters),
     setShadows: (on) => faces.setShadows(on),
     shapeNormals: surface.shapeNormals,
+    setStrata: surface.setStrata,
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);

@@ -6,6 +6,32 @@ float standing( float yearCode, float growthYear, float growthSpan ) {
 float roofHeight( float fullHeight, float yearCode, float stands, float unknownHeight ) {
   if ( yearCode < 0.5 ) return min( fullHeight, unknownHeight );
   return fullHeight * stands;
+}
+float standingFloors( float floors, float yearCode, float stands, float unknownHeight ) {
+  if ( yearCode < 0.5 ) return floors * step( 1000.0, unknownHeight );
+  return floors * stands;
+}`;
+
+export const STRATA_FUNCTIONS = `
+float layerLine( float heightFraction, float floors, float perPixel ) {
+  float floorPixels = 1.0 / ( max( floors, 1.0 ) * perPixel );
+  float level = heightFraction * floors;
+  float boundary = floor( level + 0.5 );
+  float isInside = step( 0.5, boundary ) * step( boundary, floors - 0.5 );
+  float offsetPixels = min( fract( level ), 1.0 - fract( level ) ) * floorPixels;
+  return isInside * ( 1.0 - smoothstep( 0.25, 0.75, offsetPixels ) ) * smoothstep( 3.0, 8.0, floorPixels );
+}
+float topFold( float heightFraction, float perPixel, float isWall ) {
+  float belowTopPixels = ( 1.0 - heightFraction ) / perPixel;
+  return isWall * ( 1.0 - smoothstep( 0.35, 0.85, belowTopPixels ) ) * smoothstep( 2.0, 6.0, 1.0 / perPixel );
+}
+float paperGrain( float noise, float amount ) {
+  return 1.0 + amount * ( noise / 63.5 - 1.0 );
+}
+float strataLight( float heightFraction, float floors, float noise, float perPixel, float isWall, float lineDark, float foldLight, float grain, float enabled ) {
+  float lined = 1.0 - lineDark * layerLine( heightFraction, floors, perPixel );
+  float folded = 1.0 + foldLight * topFold( heightFraction, perPixel, isWall );
+  return mix( 1.0, lined * folded * paperGrain( noise, grain ), enabled );
 }`;
 
 export const GROWTH_VERTEX_DECLARATIONS = `
@@ -21,14 +47,26 @@ transformed.y = mix( transformed.y, roofHeight( transformed.y, surfaceCode.g, su
 transformed *= step( 0.0001, surfaceStands );`;
 
 export const PAPER_VERTEX_DECLARATIONS = `
-varying float vHeightFraction;`;
+varying float vHeightFraction;
+varying vec2 vPaper;`;
 
 export const PAPER_VERTEX = `
-vHeightFraction = surfaceIsTop;`;
+vHeightFraction = surfaceIsTop;
+vPaper = vec2( floor( surfaceCode.r * 0.5 ), standingFloors( surfaceCode.b, surfaceCode.g, surfaceStands, uUnknownHeight ) );`;
 
 export const PAPER_FRAGMENT_DECLARATIONS = `
 uniform float uWallBase;
-varying float vHeightFraction;`;
+uniform float uDpr;
+uniform float uStrata;
+uniform float uLayerLine;
+uniform float uTopFold;
+uniform float uGrain;
+varying float vHeightFraction;
+varying vec2 vPaper;
+${STRATA_FUNCTIONS}`;
 
 export const PAPER_FRAGMENT = `
-diffuseColor.rgb *= mix( uWallBase, 1.0, vHeightFraction );`;
+float surfaceStep = fwidth( vHeightFraction ) * uDpr;
+float surfaceIsWall = step( 0.00001, surfaceStep );
+diffuseColor.rgb *= mix( uWallBase, 1.0, vHeightFraction );
+diffuseColor.rgb *= strataLight( vHeightFraction, vPaper.y, vPaper.x, max( surfaceStep, 0.00001 ), surfaceIsWall, uLayerLine, uTopFold, uGrain, uStrata );`;

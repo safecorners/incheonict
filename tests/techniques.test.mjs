@@ -195,6 +195,13 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('?stream=off', TECHNIQUES).state.stream, false);
   });
 
+  test('켜와 선(strata)은 켬·끔이고 기본은 켬, ?strata=off로 끄며 실행 중에 바로 바뀐다(runtime)', () => {
+    const strata = TECHNIQUES.find((t) => t.id === 'strata');
+    assert.deepEqual([strata.default, strata.apply], [true, 'runtime']);
+    assert.equal(parseFlags('?strata=off', TECHNIQUES).state.strata, false);
+    assert.equal(parseFlags('', TECHNIQUES).state.strata, true);
+  });
+
   test('현상(develop)은 켬·끔이고 기본은 켬, ?develop=off로 끄며 실행 중에 바로 바뀐다(runtime)', () => {
     const develop = TECHNIQUES.find((t) => t.id === 'develop');
     assert.deepEqual([develop.default, develop.apply], [true, 'runtime']);

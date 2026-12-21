@@ -408,8 +408,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 벽에 층 선과 최상단 0.85 CSS px 하이라이트를 긋는다. 선 폭이 화면보다 좁아지면 연속으로 사라진다. `strata`로 등록한다.
 
 **수용 기준:**
-- [ ] 층수를 모르면 층 선이 없다. 먼 거리에서 선 농도가 0으로 간다.
-- [ ] `?strata=off`로 끌 수 있다.
+- [x] 층수를 모르면 층 선이 없다. 먼 거리에서 선 농도가 0으로 간다.
+- [x] `?strata=off`로 끌 수 있다.
 
 **검증:** `node --test tests/building-surface.test.mjs tests/techniques.test.mjs`
 

@@ -65,7 +65,18 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
     uGrowth: { value: new THREE.Vector2() },
     uUnknownHeight: { value: UNLIMITED_HEIGHT_M },
     uWallBase: { value: LOOK.wallBase },
+    uDpr: { value: 1 },
+    uStrata: { value: 1 },
+    uLayerLine: { value: LOOK.layerLine },
+    uTopFold: { value: LOOK.topFold },
+    uGrain: { value: LOOK.grain },
   };
+  const cssSize = new THREE.Vector2();
+
+  function matchPixelRatio(renderer) {
+    const target = renderer.getRenderTarget();
+    uniforms.uDpr.value = target ? target.width / renderer.getSize(cssSize).x : renderer.getPixelRatio();
+  }
 
   function setGrowth(growth) {
     const { year, span_years } = growth ?? EVERYONE_STANDS;
@@ -79,5 +90,7 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
     depth: patchMaterial(new THREE.MeshDepthMaterial(), 'building-depth', uniforms, growOnly),
     shapeNormals: (normalMaterial) => patchMaterial(normalMaterial, 'building-normal', uniforms, growOnly),
     setGrowth,
+    setStrata(on) { uniforms.uStrata.value = on ? 1 : 0; },
+    matchPixelRatio,
   };
 }

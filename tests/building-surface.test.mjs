@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { THEME } from '../src/theme.js';
 import { scalarFunctions } from './fixtures/glsl.mjs';
-import { GROWTH_FUNCTIONS } from '../src/layers/surface-glsl.js';
+import { GROWTH_FUNCTIONS, STRATA_FUNCTIONS } from '../src/layers/surface-glsl.js';
 
 const { createBuildingSurface, SURFACE_ANCHORS } = await import('../src/layers/building-surface.js');
 const { ShaderLib } = await import('three');
@@ -161,5 +161,117 @@ describe('정점 변형 (GLSL을 그대로 계산)', () => {
     const { vertexShader } = compiled(createBuildingSurface().paper, 'lambert');
     assert.match(vertexShader, /transformed\.y = mix\( transformed\.y, roofHeight\([^;]+\), surfaceIsTop \);/);
     assert.equal(standing(0, 10, 1), 1);
+  });
+});
+
+describe('층 선과 윗선 (GLSL을 그대로 계산)', () => {
+  const { layerLine, topFold, paperGrain, strataLight } = scalarFunctions(STRATA_FUNCTIONS);
+  const perPixel = (wallHeight_px) => 1 / wallHeight_px;
+  const heights = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
+
+  test('층 경계마다 선이 하나씩 있고, 바닥과 옥상 경계에는 없다', () => {
+    const w = perPixel(200);
+    for (const boundary of [1, 2, 3, 4]) assert.equal(layerLine(boundary / 5, 5, w), 1, `${boundary}층`);
+    for (const edge of [0, 0.001, 0.999, 1]) assert.equal(layerLine(edge, 5, w), 0, String(edge));
+    for (const middle of [0.1, 0.3, 0.5, 0.7, 0.9]) assert.equal(layerLine(middle, 5, w), 0, String(middle));
+  });
+
+  test('층 선의 폭은 CSS 픽셀로 정해져 벽이 커 보여도 굵어지지 않는다', () => {
+    const widthOf = (wall_px) => heights(20000).filter((h) => h > 0.4 && h < 0.6 && layerLine(h, 2, perPixel(wall_px)) > 0.5).length / 20000 * wall_px;
+    assert.ok(Math.abs(widthOf(100) - widthOf(1000)) < 0.1, `${widthOf(100)} ${widthOf(1000)}`);
+    assert.ok(widthOf(1000) > 0.5 && widthOf(1000) < 1.5);
+  });
+
+  test('층수를 모르거나 1층이면 층 선이 없다', () => {
+    for (const floors of [0, 1]) for (const wall_px of [5, 50, 500]) for (const h of heights(200)) assert.equal(layerLine(h, floors, perPixel(wall_px)), 0);
+  });
+
+  test('한 층이 화면에서 3 px보다 낮으면 선 농도가 0이고, 멀어질수록 끊기지 않고 옅어진다 (모아레 차단)', () => {
+    const strongest = (floor_px) => Math.max(...heights(4000).map((h) => layerLine(h, 10, perPixel(10 * floor_px))));
+    assert.equal(strongest(0.4), 0);
+    assert.equal(strongest(3), 0);
+    let previous = 0;
+    for (let floor_px = 3; floor_px <= 9; floor_px += 0.05) {
+      const now = strongest(floor_px);
+      assert.ok(now >= previous - 1e-3 && now - previous < 0.05, `${floor_px}px: ${previous} → ${now}`);
+      previous = now;
+    }
+    assert.ok(previous > 0.99);
+  });
+
+  test('윗선은 벽 꼭대기에서 0.85 CSS px까지만 있다', () => {
+    const wall_px = 120;
+    const at = (below_px) => topFold(1 - below_px / wall_px, perPixel(wall_px), 1);
+    assert.equal(at(0), 1);
+    assert.ok(at(0.5) > 0 && at(0.5) < 1);
+    assert.equal(at(0.86), 0);
+    assert.equal(at(60), 0);
+  });
+
+  test('윗선은 옥상 면에는 없고, 벽이 화면에서 몇 px밖에 안 되면 사라진다', () => {
+    assert.equal(topFold(1, 1e-5, 0), 0);
+    assert.equal(topFold(1, perPixel(2), 1), 0);
+    assert.ok(topFold(1, perPixel(4), 1) > 0 && topFold(1, perPixel(4), 1) < 1);
+    assert.equal(topFold(1, perPixel(6), 1), 1);
+  });
+
+  test('종이 난수는 0~127을 ±1.5 % 명도로 고르게 편다', () => {
+    const { grain } = THEME.materials.buildingSurface;
+    assert.equal(grain, 0.015);
+    assert.ok(Math.abs(paperGrain(0, grain) - (1 - grain)) < 1e-12);
+    assert.ok(Math.abs(paperGrain(127, grain) - (1 + grain)) < 1e-12);
+  });
+
+  test('strata를 끄면 곱하는 값이 정확히 1이라 단계 3 화면과 같은 식이다', () => {
+    for (const h of heights(50)) for (const noise of [0, 64, 127]) assert.equal(strataLight(h, 12, noise, 0.004, 1, 0.1, 0.1, 0.015, 0), 1);
+  });
+
+  test('켜면 층 선은 어둡고 윗선은 밝다', () => {
+    const light = (h) => strataLight(h, 5, 63.5, perPixel(200), 1, 0.1, 0.12, 0.015, 1);
+    assert.ok(Math.abs(light(0.5) - 1) < 1e-9);
+    assert.ok(Math.abs(light(0.4) - 0.9) < 1e-9);
+    assert.ok(Math.abs(light(1) - 1.12) < 1e-9);
+  });
+});
+
+describe('createBuildingSurface: strata', () => {
+  test('기본으로 켜져 있고, uniform 하나로 끄고 켠다 (다시 컴파일하지 않는다)', () => {
+    const surface = createBuildingSurface();
+    const { uniforms } = compiled(surface.paper, 'lambert');
+    assert.equal(uniforms.uStrata.value, 1);
+    surface.setStrata(false);
+    assert.equal(uniforms.uStrata.value, 0);
+    surface.setStrata(true);
+    assert.equal(uniforms.uStrata.value, 1);
+  });
+
+  test('선의 세기는 테마에서 온다', () => {
+    const { uniforms } = compiled(createBuildingSurface().paper, 'lambert');
+    const { layerLine, topFold, grain } = THEME.materials.buildingSurface;
+    assert.deepEqual([uniforms.uLayerLine.value, uniforms.uTopFold.value, uniforms.uGrain.value], [layerLine, topFold, grain]);
+  });
+
+  test('선 폭은 max(fwidth(vHeightFraction) * dpr, 1e-5)로 잰다', () => {
+    const { fragmentShader } = compiled(createBuildingSurface().paper, 'lambert');
+    assert.match(fragmentShader, /float surfaceStep = fwidth\( vHeightFraction \) \* uDpr;/);
+    assert.match(fragmentShader, /max\( surfaceStep, 0\.00001 \)/);
+  });
+
+  test('자라는 동안 층 간격이 눌리지 않게 보이는 층수를 높이와 함께 줄이고, 자리만 남은 건물은 층 선이 없다', () => {
+    const { standingFloors } = scalarFunctions(GROWTH_FUNCTIONS);
+    assert.equal(standingFloors(10, 185, 1, 100000), 10);
+    assert.equal(standingFloors(10, 185, 0.5, 100000), 5);
+    assert.equal(standingFloors(10, 0, 1, 100000), 10);
+    assert.equal(standingFloors(10, 0, 1, 0.5), 0);
+  });
+
+  test('그리는 버퍼의 픽셀 비율을 따른다 (움직일 때 1.5, 현상과 화면은 원래 비율)', () => {
+    const surface = createBuildingSurface();
+    const { uniforms } = compiled(surface.paper, 'lambert');
+    const renderer = (target) => ({ getRenderTarget: () => target, getPixelRatio: () => 2, getSize: (v) => v.set(800, 600) });
+    surface.matchPixelRatio(renderer(null));
+    assert.equal(uniforms.uDpr.value, 2);
+    surface.matchPixelRatio(renderer({ width: 1200, height: 900 }));
+    assert.equal(uniforms.uDpr.value, 1.5);
   });
 });

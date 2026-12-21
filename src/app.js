@@ -338,6 +338,7 @@ const chunkIds = buildingIndex.chunks.map(({ id }) => id);
 const attributeDecoders = new Array(chunkIds.length).fill(null);
 const attributesOf = (k) => (attributeDecoders[k] ??= decodeBuildingAttributes(JSON.parse(document.getElementById(chunkIds[k]).textContent)));
 const buildingLayer = createBuildingLayer({ mesh: techniques.mesh, attributesOf, count: buildingIndex.meta.count, chunkCount: chunkIds.length });
+buildingLayer.setStrata(techniques.strata);
 scene.add(buildingLayer.object3d);
 
 const markStage3 = markAfterRenderOnce('stage-3');
@@ -575,6 +576,7 @@ for (const p of obstacleCandidates) new ResizeObserver(measureObstacles).observe
 
 runtimeTechniques.lod = (distance_m) => buildingLayer.setLod(distance_m);
 runtimeTechniques.lodShape = (shape) => buildingLayer.setLodShape(shape);
+runtimeTechniques.strata = (on) => buildingLayer.setStrata(on);
 buildingLayer.setLod(techniques.lod);
 buildingLayer.setLodShape(techniques.lodShape);
 onReadyFrame = {

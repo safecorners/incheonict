@@ -224,6 +224,15 @@ describe('createBuildingLayer: 표면 코드 속성', () => {
     });
   }
 
+  test('면은 그리기 직전에 버퍼의 픽셀 비율을 알려 선 폭을 CSS 픽셀로 맞춘다', async () => {
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: 2 });
+    await layer.fill(twoChunks());
+    const asked = [];
+    const renderer = { getRenderTarget: () => { asked.push('target'); return null; }, getPixelRatio: () => 2 };
+    for (const face of named(layer.object3d, 'buildings-chunk-')) face.onBeforeRender(renderer);
+    assert.equal(asked.length, 2);
+  });
+
   test('GTAO 법선 재질을 건물 모양에 맞추는 함수를 내준다', () => {
     const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: 2 });
     const normal = {};

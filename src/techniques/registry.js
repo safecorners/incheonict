@@ -27,6 +27,7 @@ export const TECHNIQUES = [
   },
   { id: 'shadow', label: '그림자', apply: 'runtime', default: true },
   { id: 'develop', label: '현상 (멈추면 64장 누적)', apply: 'runtime', default: true },
+  { id: 'strata', label: '켜와 선 (층 선·윗선·연필선)', apply: 'runtime', default: true },
   { id: 'ao', label: 'AO 해상도 (GTAO)', apply: 'runtime', range: [25, 100], step: 5, unit: '%', default: 100 },
   {
     id: 'dpr',
