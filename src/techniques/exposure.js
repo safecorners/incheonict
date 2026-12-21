@@ -23,3 +23,12 @@ export function shadeRatio(lights, sunDirection) {
   const shaded = surfaceLight(lights, sunDirection, UP, { sunlit: false });
   return illuminated(shaded, groundPlateColor(lights, sunDirection));
 }
+
+const sunlitGround = (lights, sunDirection) => luminance(surfaceLight(lights, sunDirection, UP));
+
+export function daylightAt(lights, usualDirection, sunDirection) {
+  const sunIntensity = lights.sunIntensity * Math.min(1, Math.sqrt(sunDirection[1] / usualDirection[1]));
+  const bySun = sunlitGround({ ...lights, sunIntensity, skyIntensity: 0 }, sunDirection);
+  const byUnitSky = sunlitGround({ ...lights, sunIntensity: 0, skyIntensity: 1 }, sunDirection);
+  return { ...lights, sunIntensity, skyIntensity: (sunlitGround(lights, usualDirection) - bySun) / byUnitSky };
+}

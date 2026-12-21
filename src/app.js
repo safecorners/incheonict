@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { toLocal, setOrigin } from './geo/project.js';
-import { DEFAULT_SUN_TIME, solarPosition, sunDirection } from './geo/sun.js';
 import { createBaseLayers } from './layers/base.js';
 import { wireSegments } from './layers/base-data.js';
 import { cameraOffset, fitDistance, SCENE_FLAG, VIEW_FLAG, ISO_TURN_MS, isAtScene, isoTurnForKey, sceneCamera } from './camera-fit.js';
@@ -33,6 +32,7 @@ import { createFullscreenToggle, documentFullscreenApi } from './ui/fullscreen.j
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
 import { THEME } from './theme.js';
 import { createSunShadow } from './render/sun-shadow.js';
+import { createSunlight } from './render/sunlight.js';
 import { createCameraViews } from './render/camera-views.js';
 import { createAo } from './render/ao.js';
 import { createDevelop } from './render/develop.js';
@@ -41,7 +41,7 @@ import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
 import { createMotionWatch, samePose } from './techniques/motion.js';
 import { LIGHT_UP_MS, createRamp } from './techniques/ramp.js';
-import { groundPlateColor, hexToLinear } from './techniques/exposure.js';
+import { hexToLinear } from './techniques/exposure.js';
 
 function readBuildMeta() {
   const content = document.querySelector('meta[name="build"]')?.content;
@@ -166,16 +166,15 @@ const scene = new THREE.Scene();
 const hemisphere = new THREE.HemisphereLight(THEME.scene.lights.sky, THEME.scene.lights.ground, THEME.lights.hemisphereIntensity);
 scene.add(hemisphere);
 const sun = new THREE.DirectionalLight(THEME.scene.lights.sun, THEME.lights.sunIntensity);
-const sunPosition = sunDirection(solarPosition(DEFAULT_SUN_TIME));
-sun.position.set(...sunPosition);
 scene.add(sun);
-const skylight = {
+const sunlight = createSunlight({ sun, hemisphere, lights: {
   sunColor: hexToLinear(THEME.scene.lights.sun),
   skyColor: hexToLinear(THEME.scene.lights.sky),
   bounceColor: hexToLinear(THEME.scene.lights.ground),
   sunIntensity: THEME.lights.sunIntensity,
   skyIntensity: THEME.lights.hemisphereIntensity,
-};
+} });
+sun.position.set(...sunlight.now().direction);
 
 const boundary = await readData('data-boundary');
 
@@ -389,11 +388,11 @@ const shadowCasters = {
 };
 
 function createFinish() {
-  const sunShadow = createSunShadow({ renderer, sun, casters: shadowCasters, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
+  const sunShadow = createSunShadow({ renderer, sun, casters: shadowCasters, ground: groundOf(base.extent), plateColorFor: sunlight.plateColorFor });
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao, shapeNormals: buildingLayer.shapeNormals });
   ao.setCamera(views.camera);
-  const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg: THEME.develop.sunRadius_deg });
+  const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight, sunRadius_deg: THEME.develop.sunRadius_deg });
   const sampleTimer = stillRun ? timeSamples({ develop, drawInfo: renderer.info.render, finishGpu: gpuWaiter(renderer.getContext()) }) : null;
   const lightUp = createRamp({
     duration_ms: reducedMotion ? 0 : LIGHT_UP_MS,
@@ -417,7 +416,7 @@ function createFinish() {
     view,
     update() {
       const now = view();
-      sunShadow.update({ ...now, sunPosition });
+      sunShadow.update({ ...now, sunPosition: sunlight.now().direction });
       ao.update(now.viewDistance_m);
     },
     allowDevelop() {

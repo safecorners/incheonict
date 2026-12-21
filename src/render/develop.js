@@ -59,8 +59,8 @@ function createTargets(renderer) {
   };
 }
 
-export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg }) {
-  const lights = createDevelopLights({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg });
+export function createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight, sunRadius_deg }) {
+  const lights = createDevelopLights({ renderer, scene, hemisphere, sunShadow, sunlight, sunRadius_deg });
   const fittedTargets = createTargets(renderer);
   const accumulate = fullScreenPass(COPY_FRAGMENT, ['tImage'], {
     blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, transparent: true,

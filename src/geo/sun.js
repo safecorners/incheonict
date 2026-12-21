@@ -6,6 +6,8 @@ const DAYS_PER_CENTURY = 36525;
 
 export const INCHEON = Object.freeze({ lat: 37.485, lon: 126.66 });
 export const DEFAULT_SUN_TIME = Object.freeze({ month: 10, day: 20, hour: 10, minute: 0 });
+export const SUN_DAY = Object.freeze({ from_min: 8 * 60, to_min: 16 * 60 });
+export const DEFAULT_SUN_MINUTES = DEFAULT_SUN_TIME.hour * 60 + DEFAULT_SUN_TIME.minute;
 const DEFAULT_YEAR = 2026;
 
 const wrap360 = (deg) => ((deg % 360) + 360) % 360;
@@ -45,4 +47,9 @@ export function solarPosition({ year = DEFAULT_YEAR, month, day, hour, minute = 
 export function sunDirection({ elevation_deg, azimuth_deg }) {
   const horizontal = cosDeg(elevation_deg);
   return [horizontal * sinDeg(azimuth_deg), sinDeg(elevation_deg), -horizontal * cosDeg(azimuth_deg)];
+}
+
+export function sunDirectionAt(minutes) {
+  const { month, day } = DEFAULT_SUN_TIME;
+  return sunDirection(solarPosition({ month, day, hour: Math.floor(minutes / 60), minute: minutes % 60 }));
 }

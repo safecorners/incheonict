@@ -37,6 +37,11 @@ export function createSunShadow({ renderer, sun, casters, ground, plateColorFor 
     plate.material.color.setRGB(...plateColorFor(fit.sunDirection));
   }
 
+  function pointSun([dx, dy, dz]) {
+    const { x, y, z } = sun.target.position;
+    sun.position.set(x + dx, y + dy, z + dz);
+  }
+
   return {
     object3d: plate,
     setEnabled(on) {
@@ -54,7 +59,10 @@ export function createSunShadow({ renderer, sun, casters, ground, plateColorFor 
       stale = true;
     },
     update(view) {
-      if (!enabled) return false;
+      if (!enabled) {
+        pointSun(view.sunPosition);
+        return false;
+      }
       const fit = fitSunShadow(view);
       const refit = !sameFit(fit, fitted);
       if (refit) {

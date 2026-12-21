@@ -50,7 +50,9 @@ function setup({ camera = new PerspectiveCamera(), programs = [{ isReady: () => 
   scene.add(hemisphere, sun);
   const sunShadow = createSunShadow({ renderer, sun, casters: { setShadows() {} }, ground: { center: [0, 0], width_m: 100, depth_m: 100 }, plateColorFor: () => [1, 1, 1] });
   sunShadow.setEnabled(true);
-  const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosition: SUN, sunRadius_deg: 0.5 });
+  let moment = { direction: unit(SUN), lights: { skyIntensity: 2.1 } };
+  const sunlight = { now: () => moment };
+  const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunlight, sunRadius_deg: 0.5 });
   const sky = scene.children.find((o) => o instanceof DirectionalLight && o !== sun);
   function lightsNow() {
     return { hemisphereSky: rgb(hemisphere.color), hemisphereGround: rgb(hemisphere.groundColor), skyShown: sky.visible, sunFrom: unit([sun.position.x - sun.target.position.x, sun.position.y, sun.position.z - sun.target.position.z]) };
@@ -79,7 +81,7 @@ function setup({ camera = new PerspectiveCamera(), programs = [{ isReady: () => 
   develop.setEnabled(true);
   develop.prepare(camera);
   journal.length = 0;
-  return { renderer, scene, camera, sun, sky, hemisphere, sunShadow, develop, frame, frames, untilDeveloping, settle, size, journal, lightsNow };
+  return { renderer, scene, camera, sun, sky, hemisphere, sunShadow, develop, frame, frames, untilDeveloping, settle, size, journal, lightsNow, setMoment: (next) => { moment = next; } };
 }
 const isScene = (e) => e.object instanceof Scene;
 const ofCanvas = (entries) => entries.filter((e) => e.object && e.target === null);
@@ -213,6 +215,19 @@ describe('createDevelop: 표본 한 장', () => {
     lights.hemisphereGround.forEach((v, i) => assert.ok(Math.abs(v - ([0.6, 0.5, 0.4][i] + WALL_FILL_PER_SKY * [0.7, 0.8, 0.9][i])) < 1e-12));
     assert.deepEqual(rgb(sky.color), [0.7, 0.8, 0.9]);
     assert.ok(Math.abs(sky.intensity - 2.1 * SKY_LIGHT_PER_HEMISPHERE) < 1e-12);
+  });
+});
+
+describe('createDevelop: 해 다이얼을 따른다', () => {
+  test('시각을 바꾸면 다음 현상의 해 방향과 하늘빛 세기가 그 시각을 따른다', () => {
+    const { untilDeveloping, frame, setMoment, sky } = setup();
+    const evening = { direction: unit([-0.7, 0.3, 0.5]), lights: { skyIntensity: 2.9 } };
+    setMoment(evening);
+    untilDeveloping();
+    const [{ lights }] = frame().filter(isScene);
+    const towardsEvening = lights.sunFrom.reduce((sum, v, i) => sum + v * evening.direction[i], 0);
+    assert.ok(towardsEvening > Math.cos((0.6 * Math.PI) / 180), String(towardsEvening));
+    assert.ok(Math.abs(sky.intensity - 2.9 * SKY_LIGHT_PER_HEMISPHERE) < 1e-9);
   });
 });
 

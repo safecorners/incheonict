@@ -96,6 +96,14 @@ describe('createSunShadow (해 그림자 켜고 끄기)', () => {
     assert.equal(shadow.update(view({ sunPosition: [-0.5, 0.6, 0.62] })), false);
   });
 
+  test('그림자를 꺼도 해 방향은 따라간다 (해 다이얼로 시각을 바꿀 수 있다)', () => {
+    const { renderer, sun, shadow } = setup();
+    shadow.setEnabled(false);
+    shadow.update(view({ sunPosition: [-0.5, 0.6, 0.62] }));
+    assert.ok(sun.position.x < sun.target.position.x);
+    assert.equal(renderer.shadowMap.needsUpdate, false);
+  });
+
   test('해를 옮겨 맞춰도 빛 방향은 받은 해 방향 그대로다', () => {
     const { sun, shadow } = setup();
     shadow.setEnabled(true);
