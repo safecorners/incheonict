@@ -57,6 +57,7 @@ describe('planRuns (측정 목록 → 실행 목록)', () => {
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', vsync: 'maybe' }] })), /a: vsync/);
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', view: 'far' }] })), /a: view/);
     assert.equal(planRuns(plan({ runs: [{ name: 'a', view: 'iso', flags: 'scene=guwol' }] })).runs[0].view, 'iso');
+    assert.equal(planRuns(plan({ runs: [{ name: 'a', view: 'still' }] })).runs[0].view, 'still');
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', repeat: 0 }] })), /a: repeat/);
     assert.throws(() => planRuns(plan({ runs: [{ name: 'a', load: 'cdn' }] })), /a: load/);
   });

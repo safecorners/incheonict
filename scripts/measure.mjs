@@ -106,8 +106,9 @@ export function resultLine({ perf, url, condition, build, flags, run, env, conso
     condition,
     env: { ...env, webglRenderer: perf.webgl?.renderer ?? null, webglVendor: perf.webgl?.vendor ?? null, display: perf.display ?? null },
     run,
-    rotation: perf.rotation,
+    rotation: perf.rotation ?? null,
     firstLap: perf.firstLap ?? null,
+    still: perf.still ?? null,
     loading: perf.loading,
     renderer: perf.renderer,
     buildings: perf.buildings ?? null,
@@ -198,6 +199,18 @@ async function measureOnce(o, url, run) {
 
 const fmt = (v, d = 1) => (typeof v === 'number' ? v.toFixed(d) : '—');
 
+const rotationSummary = (r) => `회전 평균 ${fmt(r.avg_ms, 2)} ms (${fmt(r.avgFps)} fps), p95 ${fmt(r.p95_ms, 2)} ms, 최대 ${fmt(r.max_ms, 1)} ms, 50 ms 초과 ${r.slowFrames}`;
+const stillSummary = (s) => `표본 중앙값 ${fmt(s.sample_ms.median, 2)} ms, p95 ${fmt(s.sample_ms.p95, 2)} ms, 멈춘 뒤 ${fmt(s.developed_ms, 0)} ms에 완성 (현상 ${fmt(s.developing_ms, 0)} ms), 완성 뒤 렌더 ${fmt(s.settledSceneRenders, 0)}회`;
+
+export function runSummary({ condition, loading: l, env, rotation, still, consoleErrors }, run) {
+  return [
+    `#${run} ${condition.load}${condition.throttle ? ` ${condition.throttle.preset}` : ''} vsync ${condition.vsync}: stage-1 ${fmt(l.stages['stage-1'], 0)} ms, 마지막 블록 ${fmt(l.lastBlock_ms, 0)} ms, ready ${fmt(l.stages.ready, 0)} ms`,
+    `유휴 프레임 ${fmt(env.display?.idleFrame_ms, 2)} ms`,
+    still ? stillSummary(still) : rotationSummary(rotation),
+    `콘솔 오류 ${consoleErrors}`,
+  ].join(' · ');
+}
+
 async function measureRepeated(o, url) {
   await mkdir(dirname(o.out), { recursive: true });
   const lines = [];
@@ -205,10 +218,7 @@ async function measureRepeated(o, url) {
     const line = await measureOnce(o, url, run);
     lines.push(line);
     await appendFile(o.out, `${JSON.stringify(line)}\n`);
-    const { rotation: r, loading: l } = line;
-    console.log(`#${run} ${line.condition.load}${line.condition.throttle ? ` ${line.condition.throttle.preset}` : ''} vsync ${o.vsync}: `
-      + `stage-1 ${fmt(l.stages['stage-1'], 0)} ms, 마지막 블록 ${fmt(l.lastBlock_ms, 0)} ms, ready ${fmt(l.stages.ready, 0)} ms · `
-      + `유휴 프레임 ${fmt(line.env.display?.idleFrame_ms, 2)} ms · 회전 평균 ${fmt(r.avg_ms, 2)} ms (${fmt(r.avgFps)} fps), p95 ${fmt(r.p95_ms, 2)} ms, 최대 ${fmt(r.max_ms, 1)} ms, 50 ms 초과 ${r.slowFrames} · 콘솔 오류 ${line.consoleErrors}`);
+    console.log(runSummary(line, run));
   }
   if (o.repeat > 1) {
     await appendFile(o.out, `${JSON.stringify(medianLine(lines))}\n`);

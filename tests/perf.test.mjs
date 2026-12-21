@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch, runPerf, runIsoPerf, viewToOpen, ISO_PERF_TURNS, ISO_PERF_INTERVAL_MS } from '../src/perf.js';
+import { summarizeFrames, rotateSpeedFor, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, medianInterval, perfRequest, NEAR_VIEW_DISTANCE_M, createStopwatch, runPerf, runIsoPerf, viewToOpen, ISO_PERF_TURNS, ISO_PERF_INTERVAL_MS, PERF_VIEWS, perfHash, runStillPerf, timeSamples, gpuWaiter, STILL_PERF_ROUNDS } from '../src/perf.js';
 import { ISO_TURN_MS } from '../src/camera-fit.js';
 
 describe('summarizeFrames (rAF 시각 → 통계)', () => {
@@ -252,5 +252,171 @@ describe('runPerf (정지 → 첫 바퀴 → 측정 바퀴)', () => {
     await frames.runUntilSettled(running);
     await running;
     assert.deepEqual(controls, { autoRotate: false, autoRotateSpeed: 2 });
+  });
+});
+
+describe('#perf:still (멈춘 화면이 완성되기까지)', () => {
+  const FRAME_MS = 10;
+
+  function appWithDevelop({ samples = 4, waitFrames = 3, sample_ms = () => 6, available = true, leak = false } = {}) {
+    let now = 0;
+    let pending = [];
+    let still = 0;
+    let taken = 0;
+    let phase = 'moving';
+    let renders = 0;
+    const sampleTimes = [];
+    const wakes = [];
+    const develop = { phase: () => phase, samples: () => taken };
+    function drawFrame() {
+      if (!available) return;
+      if (phase === 'settled') {
+        if (leak) renders++;
+        return;
+      }
+      renders++;
+      if (phase === 'moving') {
+        if (still++ >= waitFrames) phase = 'developing';
+        return;
+      }
+      if (taken < samples) sampleTimes.push(sample_ms(sampleTimes.length, taken++));
+      else phase = 'settled';
+    }
+    return {
+      wakes,
+      options: {
+        develop,
+        redevelop() {
+          wakes.push(now);
+          [phase, taken, still] = ['moving', 0, 0];
+        },
+        sampleTimes,
+        renderCount: () => renders,
+        warmup_ms: 100,
+        watch_ms: 50,
+        limit_ms: 400,
+        requestFrame: (fn) => pending.push(fn),
+      },
+      async run(promise) {
+        let done = false;
+        promise.then(() => { done = true; });
+        while (!done) {
+          now += FRAME_MS;
+          drawFrame();
+          const due = pending;
+          pending = [];
+          for (const fn of due) fn(now);
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        return promise;
+      },
+    };
+  }
+
+  const measure = (over) => {
+    const app = appWithDevelop(over);
+    return app.run(runStillPerf(app.options)).then((result) => ({ app, result }));
+  };
+
+  test('주소 #perf:still은 still 측정이고, 원근 화면에서 잰다', () => {
+    assert.deepEqual(perfRequest('#perf:still'), { view: 'still' });
+    assert.deepEqual(PERF_VIEWS, ['fit', 'near', 'iso', 'still']);
+    assert.equal(perfHash('still'), '#perf:still');
+    assert.equal(viewToOpen('iso', { view: 'still' }), 'perspective');
+  });
+
+  test('한 번 데운 뒤 정한 횟수만큼 다시 현상시킨다', async () => {
+    const { app, result } = await measure();
+    assert.equal(app.wakes.length, 1 + STILL_PERF_ROUNDS);
+    assert.equal(result.still.rounds, STILL_PERF_ROUNDS);
+  });
+
+  test('완성 시간은 멈춘 프레임부터 완성된 프레임까지, 현상 시간은 현상이 시작된 프레임부터 잰다', async () => {
+    const { result } = await measure({ samples: 4, waitFrames: 3 });
+    const untilDeveloping = 4;
+    const untilSettled = untilDeveloping + 4 + 1;
+    assert.equal(result.still.developed_ms, untilSettled * FRAME_MS);
+    assert.equal(result.still.developing_ms, (untilSettled - untilDeveloping) * FRAME_MS);
+  });
+
+  test('표본당 ms는 데우는 동안의 표본을 뺀 중앙값과 p95다', async () => {
+    const samples = 4;
+    const { result } = await measure({ samples, sample_ms: (order, index) => (order < samples * 2 ? 500 : [4, 5, 6, 20][index]) });
+    assert.deepEqual(result.still.sample_ms, { median: 5.5, p95: 20 });
+  });
+
+  test('완성된 뒤 지켜보는 동안 렌더 호출이 없으면 0, 새면 그 횟수를 모두 센다', async () => {
+    assert.equal((await measure()).result.still.settledSceneRenders, 0);
+    assert.ok((await measure({ leak: true })).result.still.settledSceneRenders >= STILL_PERF_ROUNDS * 4);
+  });
+
+  test('회전하지 않으므로 회전 지표는 null이고, 모니터 주기는 남긴다', async () => {
+    const { result } = await measure();
+    assert.deepEqual(Object.keys(result), ['rotation', 'firstLap', 'idleFrame_ms', 'still']);
+    assert.equal(result.rotation, null);
+    assert.equal(result.firstLap, null);
+    assert.equal(result.idleFrame_ms, FRAME_MS);
+  });
+
+  test('현상이 꺼져 있으면 한 번만 기다려 보고 값을 null로 끝낸다', async () => {
+    const { app, result } = await measure({ available: false });
+    assert.equal(app.wakes.length, 1);
+    assert.deepEqual(result.still, { rounds: 0, sample_ms: { median: null, p95: null }, developed_ms: null, developing_ms: null, settledSceneRenders: null });
+  });
+
+  describe('timeSamples (표본 한 장을 GPU가 끝낼 때까지)', () => {
+    function timed(script) {
+      let clock = 0;
+      let samples = 0;
+      const log = [];
+      const develop = {
+        phase: () => script.phase,
+        samples: () => samples,
+        frame(options) {
+          log.push(['frame', options]);
+          clock += 3;
+          samples = script.samples;
+        },
+      };
+      const drawInfo = { calls: 14, triangles: 200 };
+      const timer = timeSamples({ develop, drawInfo, finishGpu: () => { log.push(['gpu']); clock += 4; }, now: () => clock });
+      return { timer, log, drawInfo };
+    }
+
+    test('표본을 뜬 프레임은 GPU가 끝날 때까지 재고, 앞서 밀린 GPU 일은 빼고 잰다', () => {
+      const { timer, log } = timed({ phase: 'developing', samples: 1 });
+      timer.frame('options');
+      assert.deepEqual(log, [['gpu'], ['frame', 'options'], ['gpu']]);
+      assert.deepEqual(timer.sampleTimes, [7]);
+    });
+
+    test('표본을 뜨지 않은 프레임은 재지 않고, 움직이거나 완성된 프레임은 GPU를 기다리지도 않는다', () => {
+      for (const phase of ['moving', 'settled']) {
+        const { timer, log } = timed({ phase, samples: 0 });
+        timer.frame();
+        assert.deepEqual(timer.sampleTimes, []);
+        assert.deepEqual(log.map(([what]) => what), ['frame']);
+      }
+    });
+
+    test('완성되면 그릴 것이 없으므로 draw call과 삼각형은 마지막 표본의 것을 남긴다', () => {
+      const { timer, drawInfo } = timed({ phase: 'developing', samples: 1 });
+      assert.equal(timer.lastDrawn(), null);
+      timer.frame();
+      Object.assign(drawInfo, { calls: 0, triangles: 0 });
+      assert.deepEqual(timer.lastDrawn(), { calls: 14, triangles: 200 });
+    });
+  });
+
+  test('gpuWaiter는 화면의 픽셀 하나를 읽어 GPU가 끝나기를 기다린다', () => {
+    const reads = [];
+    const gl = { RGBA: 'rgba', UNSIGNED_BYTE: 'u8', readPixels: (...args) => reads.push(args) };
+    const wait = gpuWaiter(gl);
+    wait();
+    wait();
+    assert.equal(reads.length, 2);
+    assert.deepEqual(reads[0].slice(0, 6), [0, 0, 1, 1, 'rgba', 'u8']);
+    assert.equal(reads[0][6].length, 4);
+    assert.equal(reads[0][6], reads[1][6]);
   });
 });

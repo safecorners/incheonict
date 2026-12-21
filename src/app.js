@@ -22,10 +22,11 @@ import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './da
 import { prepareChunkText } from './data/building-chunk.js';
 import { createChunkPreparer, prepareAllChunks } from './techniques/worker.js';
 import { createUploadQueue, UPLOAD_BUDGET_BYTES } from './loader/upload-queue.js';
-import { runPerf, runIsoPerf, viewToOpen, ISO_PERF_TURNS, PERF_TARGET_FPS, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch, FIRST_LAP_S } from './perf.js';
+import { runPerf, runIsoPerf, runStillPerf, timeSamples, gpuWaiter, viewToOpen, loadingMetrics, summarizeLongTasks, gpuBufferBytes, perfRequest, createStopwatch } from './perf.js';
 import { TECHNIQUES, pageFlagsFor } from './techniques/registry.js';
 import { parseFlags, panelRows, reloadHref } from './techniques/flags.js';
 import { createTechniquePanel } from './ui/technique-panel.js';
+import { perfResultCard, perfWaitTitle } from './ui/perf-card.js';
 import { connectMenu, labelObstacleIds } from './ui/menu.js';
 import { createFullscreenToggle, documentFullscreenApi } from './ui/fullscreen.js';
 import { techniquesFromBuild, variantLink } from './techniques/codec.js';
@@ -51,6 +52,7 @@ function readBuildMeta() {
 }
 const buildMeta = readBuildMeta();
 const perfRun = perfRequest(window.location.hash);
+const stillRun = perfRun?.view === 'still';
 const pageFlags = pageFlagsFor(perfRun);
 const { state: techniques, unknown: unknownFlags } = parseFlags(window.location.search, pageFlags, techniquesFromBuild(buildMeta));
 function linkForTechnique(row) {
@@ -278,7 +280,7 @@ renderer.setAnimationLoop((now) => {
     renderer.render(scene, views.camera);
   } else if (!finish.compiling) {
     const lightingUp = finish.lightUp.update(now);
-    finish.develop.frame({
+    finish.drawFrame({
       camera: views.camera,
       view: finish.view(),
       now_ms: now,
@@ -388,6 +390,7 @@ function createFinish() {
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
   ao.setCamera(views.camera);
   const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg: THEME.develop.sunRadius_deg });
+  const sampleTimer = stillRun ? timeSamples({ develop, drawInfo: renderer.info.render, finishGpu: gpuWaiter(renderer.getContext()) }) : null;
   const lightUp = createRamp({
     duration_ms: reducedMotion ? 0 : LIGHT_UP_MS,
     apply(strength) {
@@ -403,6 +406,8 @@ function createFinish() {
     sunShadow,
     ao,
     develop,
+    sampleTimer,
+    drawFrame: sampleTimer?.frame ?? develop.frame,
     lightUp,
     compiling: false,
     view,
@@ -414,7 +419,7 @@ function createFinish() {
     allowDevelop() {
       const on = techniques.develop && techniques.shadow;
       ao.keep(on ? ['light'] : ['full', 'light']);
-      develop.setEnabled(on && !perfRun);
+      develop.setEnabled(on && (!perfRun || stillRun));
     },
   };
 }
@@ -595,17 +600,21 @@ function moveCameraToDistance(distance_m) {
   controls.update();
 }
 
+function runPerfView() {
+  if (perfRun.view === 'iso') return runIsoPerf({ turn: turnView });
+  if (!stillRun) return runPerf({ controls });
+  const { develop, sampleTimer } = finish;
+  return runStillPerf({ develop, redevelop, sampleTimes: sampleTimer.sampleTimes, renderCount: () => renderer.info.render.frame });
+}
+
 if (perfRun) {
   for (const box of document.querySelectorAll('#layers input[type=checkbox]')) {
     if (!box.checked) box.click();
   }
   if (perfRun.view === 'near') moveCameraToDistance(perfRun.distance_m);
-  card.show({ kind: '성능 측정 (#perf)', title: perfRun.view === 'iso' ? `측정 중… (첫 바퀴 + 90° 회전 ${ISO_PERF_TURNS}회)` : `측정 중… (첫 바퀴 ${FIRST_LAP_S}초 + 10초 자동 회전)`, rows: [] }, { pin: true });
-  const isoRun = perfRun.view === 'iso';
-  const running = isoRun ? runIsoPerf({ turn: turnView }) : runPerf({ controls });
-  running.then(({ rotation: r, firstLap, idleFrame_ms }) => {
-    const info = renderer.info.render;
-    const fmt = (v, d = 1) => v.toFixed(d);
+  card.show({ kind: '성능 측정 (#perf)', title: perfWaitTitle(perfRun.view), rows: [] }, { pin: true });
+  runPerfView().then(({ rotation, firstLap, idleFrame_ms, still }) => {
+    const info = finish.sampleTimer?.lastDrawn() ?? renderer.info.render;
     const gl = renderer.getContext();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const objects = [];
@@ -613,8 +622,9 @@ if (perfRun) {
     const marks = performance.getEntriesByType('mark');
     const loading = loadingMetrics(marks);
     const result = {
-      rotation: r,
+      rotation,
       firstLap,
+      ...(still && { still }),
       loading: {
         ...loading,
         longTasks: summarizeLongTasks(window.__boot?.longTasks, loading.stages.ready),
@@ -636,12 +646,12 @@ if (perfRun) {
       buildings: { mode: buildingLayer.mode, built: buildingLayer.built.built, total: buildingLayer.built.total, cutoff: buildingLayer.built.cutoff, preparedIn },
     };
     window.__incheonMap.perf = result;
+    const { title, rows } = perfResultCard({ view: perfRun.view, rotation, still });
     card.show({
       kind: '성능 측정 (#perf)',
-      title: `평균 ${fmt(r.avgFps)} fps · ${r.pass ? '통과' : '미달'} (기준 ${PERF_TARGET_FPS} fps)`,
+      title,
       rows: [
-        ['측정', `${fmt(r.duration_s)}초 ${isoRun ? `아이소메트릭 90° 회전 ${ISO_PERF_TURNS}회` : '자동 회전 360°'}, ${r.frames}프레임`],
-        ['프레임 시간', `p95 ${fmt(r.p95_ms)} ms · 최대 ${fmt(r.max_ms)} ms · 50 ms 초과 ${r.slowFrames}회`],
+        ...rows,
         ['draw call', String(result.renderer.calls)],
         ['삼각형', result.renderer.triangles.toLocaleString('ko-KR')],
         ['화면', `${result.viewport.join('×')} · 픽셀 비율 ${result.pixelRatio}`],

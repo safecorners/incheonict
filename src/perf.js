@@ -3,20 +3,33 @@ import { ISO_TURN_MS } from './camera-fit.js';
 export const PERF_TARGET_FPS = 50;
 const SLOW_FRAME_MS = 50;
 
+const intervals = (times) => times.slice(1).map((t, i) => t - times[i]);
+const ascending = (values) => [...values].sort((a, b) => a - b);
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = ascending(values);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function p95(values) {
+  if (!values.length) return null;
+  return ascending(values)[Math.min(values.length - 1, Math.ceil(values.length * 0.95) - 1)];
+}
+
 export function summarizeFrames(times) {
   if (times.length < 2) throw new Error('프레임이 2개 이상 있어야 잴 수 있습니다');
-  const dt = [];
-  for (let i = 1; i < times.length; i++) dt.push(times[i] - times[i - 1]);
+  const dt = intervals(times);
   const total_ms = times.at(-1) - times[0];
-  const sorted = [...dt].sort((a, b) => a - b);
   const avgFps = (dt.length * 1000) / total_ms;
   return {
     frames: dt.length,
     duration_s: total_ms / 1000,
     avgFps,
     avg_ms: total_ms / dt.length,
-    p95_ms: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)],
-    max_ms: sorted.at(-1),
+    p95_ms: p95(dt),
+    max_ms: ascending(dt).at(-1),
     slowFrames: dt.filter((d) => d > SLOW_FRAME_MS).length,
     pass: avgFps >= PERF_TARGET_FPS,
   };
@@ -26,29 +39,25 @@ export function rotateSpeedFor(duration_s) {
   return 60 / duration_s;
 }
 
-export function medianInterval(times) {
-  const dt = [];
-  for (let i = 1; i < times.length; i++) dt.push(times[i] - times[i - 1]);
-  if (!dt.length) return null;
-  dt.sort((a, b) => a - b);
-  const mid = Math.floor(dt.length / 2);
-  return dt.length % 2 ? dt[mid] : (dt[mid - 1] + dt[mid]) / 2;
-}
+export const medianInterval = (times) => median(intervals(times));
 
 export const FIRST_LAP_S = 2;
 
-function recordFrames(duration_ms, requestFrame, onFrame = () => {}) {
+function recordUntil(finished, requestFrame, onFrame = () => {}) {
   return new Promise((resolve) => {
     const times = [];
     const step = (now) => {
       times.push(now);
-      onFrame(now - times[0]);
-      if (now - times[0] < duration_ms) requestFrame(step);
-      else resolve(times);
+      const elapsed_ms = now - times[0];
+      onFrame(elapsed_ms);
+      if (finished(elapsed_ms)) resolve(times);
+      else requestFrame(step);
     };
     requestFrame(step);
   });
 }
+
+const recordFrames = (duration_ms, requestFrame, onFrame) => recordUntil((elapsed_ms) => elapsed_ms >= duration_ms, requestFrame, onFrame);
 
 const nextFrameOf = (fn) => requestAnimationFrame(fn);
 const IDLE_WARMUP_MS = 1500;
@@ -83,6 +92,77 @@ export async function runIsoPerf({ turn, warmup_ms = IDLE_WARMUP_MS, requestFram
   const firstLap = await recordTurns(TURNS_PER_LAP);
   const measured = await recordTurns(ISO_PERF_TURNS);
   return { rotation: summarizeFrames(measured), firstLap: summarizeFrames(firstLap), idleFrame_ms: medianInterval(idle) };
+}
+
+export const STILL_PERF_ROUNDS = 5;
+const SETTLED_WATCH_MS = 1000;
+const DEVELOP_LIMIT_MS = 15000;
+
+async function developOnce({ develop, redevelop, limit_ms, requestFrame }) {
+  let developingFrom_ms = null;
+  const settled = () => develop.phase() === 'settled';
+  const times = await recordUntil((elapsed_ms) => settled() || elapsed_ms >= limit_ms, requestFrame, (elapsed_ms) => {
+    if (elapsed_ms === 0) redevelop();
+    if (develop.phase() === 'developing') developingFrom_ms ??= elapsed_ms;
+  });
+  const developed_ms = times.at(-1) - times[0];
+  return settled() ? { developed_ms, developing_ms: developed_ms - developingFrom_ms } : null;
+}
+
+export async function runStillPerf({
+  develop, redevelop, sampleTimes, renderCount,
+  warmup_ms = IDLE_WARMUP_MS, watch_ms = SETTLED_WATCH_MS, limit_ms = DEVELOP_LIMIT_MS, requestFrame = nextFrameOf,
+}) {
+  const idle = await recordFrames(warmup_ms, requestFrame);
+  const nextDevelop = () => developOnce({ develop, redevelop, limit_ms, requestFrame });
+  const works = await nextDevelop();
+  const warmupSamples = sampleTimes.length;
+  const rounds = [];
+  let settledSceneRenders = works ? 0 : null;
+  while (works && rounds.length < STILL_PERF_ROUNDS) {
+    rounds.push(await nextDevelop());
+    const before = renderCount();
+    await recordFrames(watch_ms, requestFrame);
+    settledSceneRenders += renderCount() - before;
+  }
+  const measured = sampleTimes.slice(warmupSamples);
+  const medianOf = (key) => median(rounds.filter(Boolean).map((round) => round[key]));
+  return {
+    rotation: null,
+    firstLap: null,
+    idleFrame_ms: medianInterval(idle),
+    still: {
+      rounds: rounds.length,
+      sample_ms: { median: median(measured), p95: p95(measured) },
+      developed_ms: medianOf('developed_ms'),
+      developing_ms: medianOf('developing_ms'),
+      settledSceneRenders,
+    },
+  };
+}
+
+export function timeSamples({ develop, drawInfo, finishGpu, now = () => performance.now() }) {
+  const sampleTimes = [];
+  let lastDrawn = null;
+  return {
+    sampleTimes,
+    lastDrawn: () => lastDrawn,
+    frame(options) {
+      if (develop.phase() === 'developing') finishGpu();
+      const taken = develop.samples();
+      const start = now();
+      develop.frame(options);
+      if (develop.samples() <= taken) return;
+      finishGpu();
+      sampleTimes.push(now() - start);
+      lastDrawn = { calls: drawInfo.calls, triangles: drawInfo.triangles };
+    },
+  };
+}
+
+export function gpuWaiter(gl) {
+  const pixel = new Uint8Array(4);
+  return () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
 }
 
 export function loadingMetrics(marks) {
@@ -135,12 +215,13 @@ export function gpuBufferBytes(objects) {
 
 export const NEAR_VIEW_DISTANCE_M = 2000;
 
-export const PERF_VIEWS = ['fit', 'near', 'iso'];
+export const PERF_VIEWS = ['fit', 'near', 'iso', 'still'];
 
 export function perfRequest(hash) {
   if (hash === '#perf') return { view: 'fit' };
   if (hash === '#perf:near') return { view: 'near', distance_m: NEAR_VIEW_DISTANCE_M };
   if (hash === '#perf:iso') return { view: 'iso' };
+  if (hash === '#perf:still') return { view: 'still' };
   return null;
 }
 

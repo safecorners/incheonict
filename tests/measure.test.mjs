@@ -1,15 +1,16 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, resultLine, perfUrl } from '../scripts/measure.mjs';
+import { parseMeasureArgs, THROTTLE, chromeArgs, conditionOf, medianLine, resultLine, perfUrl, runSummary } from '../scripts/measure.mjs';
 import { createCdpClient } from '../scripts/lib/cdp.mjs';
 
 describe('parseMeasureArgs --view', () => {
-  test('기본은 첫 화면(fit), near와 iso를 받고 그 밖은 거부한다', () => {
+  test('기본은 첫 화면(fit), near와 iso, still을 받고 그 밖은 거부한다', () => {
     assert.equal(parseMeasureArgs([]).view, 'fit');
     assert.equal(parseMeasureArgs(['--view', 'near']).view, 'near');
     assert.equal(parseMeasureArgs(['--view', 'iso']).view, 'iso');
-    assert.throws(() => parseMeasureArgs(['--view', 'far']), /--view는 fit \| near \| iso 중 하나/);
+    assert.equal(parseMeasureArgs(['--view', 'still']).view, 'still');
+    assert.throws(() => parseMeasureArgs(['--view', 'far']), /--view는 fit \| near \| iso \| still 중 하나/);
   });
 });
 
@@ -117,6 +118,34 @@ describe('resultLine', () => {
     const withBuildings = resultLine({ perf: { ...perf, buildings: { mode: 'chunk', built: 397, total: 397, cutoff: null, preparedIn: 'worker' } }, url: 'file:///x.html', condition: null, build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: '' });
     assert.equal(withBuildings.buildings.preparedIn, 'worker');
     assert.equal(line.buildings, null);
+  });
+
+  describe('멈춘 화면 측정(#perf:still)', () => {
+    const still = { rounds: 5, sample_ms: { median: 8.25, p95: 11.5 }, developed_ms: 1250, developing_ms: 1084, settledSceneRenders: 0 };
+    const stillLine = resultLine({ perf: { ...perf, rotation: null, firstLap: null, still }, url: 'file:///x.html', condition: conditionOf('file:///x.html', 'none', 'on'), build: null, flags: '', run: 1, env: {}, consoleErrors: 0, at: '' });
+
+    test('현상 지표를 남기고, 회전 측정의 줄에서는 null이다', () => {
+      assert.deepEqual(stillLine.still, still);
+      assert.equal(stillLine.rotation, null);
+      assert.equal(line.still, null);
+    });
+
+    test('요약 한 줄은 회전 대신 표본당 ms, 완성 시간, 완성 뒤 렌더 횟수를 보여 준다', () => {
+      const text = runSummary(stillLine, 1);
+      assert.match(text, /표본 중앙값 8\.25 ms, p95 11\.50 ms/);
+      assert.match(text, /멈춘 뒤 1250 ms에 완성 \(현상 1084 ms\)/);
+      assert.match(text, /완성 뒤 렌더 0회/);
+      assert.doesNotMatch(text, /회전/);
+    });
+
+    test('회전 측정의 요약은 그대로다', () => {
+      assert.match(runSummary(line, 2), /^#2 file vsync on: stage-1 50 ms, 마지막 블록 800 ms, ready 900 ms · 유휴 프레임 8\.33 ms · 회전 평균 16\.60 ms \(60\.0 fps\), p95 17\.00 ms, 최대 30\.0 ms, 50 ms 초과 0 · 콘솔 오류 0$/);
+    });
+
+    test('여러 번 재면 현상 지표도 중앙값으로 묶는다', () => {
+      const slower = { ...stillLine, still: { ...still, sample_ms: { median: 10.25, p95: 13.5 } } };
+      assert.deepEqual(medianLine([stillLine, slower]).still.sample_ms, { median: 9.25, p95: 12.5 });
+    });
   });
 
   test('앱이 실제로 잰 시점(view)을 남기고, 예전 빌드는 null이다', () => {

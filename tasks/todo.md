@@ -349,11 +349,11 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 멈춘 화면을 여러 번 다시 현상시켜 표본당 ms, 완성까지 걸린 시간, 완성 뒤 장면 렌더 횟수를 잰다.
 
 **수용 기준:**
-- [ ] 결과에 `sample_ms`(중앙값·p95), `developed_ms`, `settledSceneRenders`가 있다.
-- [ ] `#perf`, `#perf:near`의 결과 형식은 바뀌지 않는다.
+- [x] 결과에 `sample_ms`(중앙값·p95), `developed_ms`, `settledSceneRenders`가 있다.
+- [x] `#perf`, `#perf:near`의 결과 형식은 바뀌지 않는다.
 
 **검증:**
-- [ ] `node --test tests/perf.test.mjs`
+- [x] `node --test tests/perf.test.mjs`
 
 **의존:** Task 17
 
