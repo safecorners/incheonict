@@ -1,7 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, FIRST_SCREEN, LAYER_LIST, NEAR_VIEW_M } from '../scripts/lib/smoke-ui.mjs';
+import { parseSmokeArgs, firstScreenProblems, menuProblems, overlappingPairs, opensUpwardProblems, infoWithPanelProblems, layerListProblems, markerPxProblems, FIRST_SCREEN, LAYER_LIST, MENU_STEPS, NEAR_VIEW_M } from '../scripts/lib/smoke-ui.mjs';
+import { MENU_PANELS } from '../src/ui/menu.js';
 import { LAYER_ORDER } from '../src/layers/order.js';
 
 const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
@@ -22,6 +23,13 @@ describe('parseSmokeArgs', () => {
   test('잘못된 크기와 모르는 옵션은 멈춘다', () => {
     assert.throws(() => parseSmokeArgs(['--viewport', 'big']), /--viewport/);
     assert.throws(() => parseSmokeArgs(['--zoom', '2']), /--zoom/);
+  });
+});
+
+describe('MENU_STEPS (차례로 눌러 볼 버튼)', () => {
+  test('메뉴의 패널을 하나씩 다 눌러 본 뒤 Esc로 닫는다', () => {
+    assert.deepEqual(MENU_STEPS.filter((s) => s.click).map((s) => s.click), MENU_PANELS.map((p) => p.button));
+    assert.deepEqual(MENU_STEPS.at(-1), { name: 'Esc', key: 'Escape', expect: { open: null, focus: MENU_PANELS.at(-1).button } });
   });
 });
 

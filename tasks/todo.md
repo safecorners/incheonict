@@ -484,8 +484,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `input type="range"` 기반 다이얼로 하루 시각과 연도를 바꾼다. 연도에는 히스토그램을 붙인다.
 
 **수용 기준:**
-- [ ] 키보드로 조작되고 값이 글로 읽힌다(`aria-valuetext`).
-- [ ] 연도 조작 때 «XXXX년까지 지어져 지금도 서 있는 건물»과 «연도 모름 73,836동»이 함께 나온다.
+- [x] 키보드로 조작되고 값이 글로 읽힌다(`aria-valuetext`).
+- [x] 연도 조작 때 «XXXX년까지 지어져 지금도 서 있는 건물»과 «연도 모름 73,836동»이 함께 나온다.
 
 **검증:** `node --test tests/sun-dial.test.mjs`
 

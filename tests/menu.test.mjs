@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 
 import { MENU_PANELS, initialMenu, pressMenuButton, closeMenu, menuAriaExpanded, openPanels, labelObstacleIds, menuBodyClass } from '../src/ui/menu.js';
 
-describe('메뉴 상태 (레이어·기법 패널, 한 번에 하나)', () => {
-  test('패널은 레이어와 기법 두 개이고 버튼 id와 짝이 있다', () => {
-    assert.deepEqual(MENU_PANELS.map((p) => [p.panel, p.button]), [['layers', 'menu-layers'], ['techniques', 'menu-techniques']]);
+describe('메뉴 상태 (레이어·기법·해 패널, 한 번에 하나)', () => {
+  test('패널은 레이어, 기법, 해와 연도 세 개이고 버튼 id와 짝이 있다', () => {
+    assert.deepEqual(MENU_PANELS.map((p) => [p.panel, p.button]), [['layers', 'menu-layers'], ['techniques', 'menu-techniques'], ['sun', 'menu-sun']]);
   });
 
   test('처음에는 아무 패널도 열려 있지 않다', () => {
@@ -39,16 +39,16 @@ describe('메뉴 상태 (레이어·기법 패널, 한 번에 하나)', () => {
   });
 
   test('버튼마다 aria-expanded 값은 그 패널이 열렸는지다', () => {
-    assert.deepEqual(menuAriaExpanded(initialMenu()), { 'menu-layers': 'false', 'menu-techniques': 'false' });
-    assert.deepEqual(menuAriaExpanded(pressMenuButton(initialMenu(), 'techniques')), { 'menu-layers': 'false', 'menu-techniques': 'true' });
+    assert.deepEqual(menuAriaExpanded(initialMenu()), { 'menu-layers': 'false', 'menu-techniques': 'false', 'menu-sun': 'false' });
+    assert.deepEqual(menuAriaExpanded(pressMenuButton(initialMenu(), 'techniques')), { 'menu-layers': 'false', 'menu-techniques': 'true', 'menu-sun': 'false' });
   });
 });
 
 describe('측정 틀(#perf)에서는 두 패널을 펼친다', () => {
-  test('측정 요청이 있으면 처음부터 레이어·기법 패널이 둘 다 열려 있다 (V2 측정 조건)', () => {
+  test('측정 요청이 있으면 처음부터 레이어·기법 패널만 열려 있다 (V2 측정 조건이라 해 패널은 더하지 않는다)', () => {
     const state = initialMenu({ expandAll: true });
     assert.deepEqual(openPanels(state), ['layers', 'techniques']);
-    assert.deepEqual(menuAriaExpanded(state), { 'menu-layers': 'true', 'menu-techniques': 'true' });
+    assert.deepEqual(menuAriaExpanded(state), { 'menu-layers': 'true', 'menu-techniques': 'true', 'menu-sun': 'false' });
   });
 
   test('측정 요청이 없으면 둘 다 닫혀 있다', () => {

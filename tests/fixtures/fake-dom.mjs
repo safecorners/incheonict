@@ -59,6 +59,12 @@ export class FakeElement {
     }
   }
 
+  prepend(...nodes) {
+    const rest = this.children;
+    this.children = [];
+    this.append(...nodes, ...rest);
+  }
+
   replaceChildren(...nodes) {
     this.children = [];
     this.text = null;

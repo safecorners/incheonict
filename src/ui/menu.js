@@ -1,14 +1,17 @@
 export const MENU_PANELS = [
   { panel: 'layers', button: 'menu-layers' },
   { panel: 'techniques', button: 'menu-techniques' },
+  { panel: 'sun', button: 'menu-sun' },
 ];
+
+const PANELS_WHILE_MEASURING = ['layers', 'techniques'];
 
 const buttonOf = (panel) => MENU_PANELS.find((p) => p.panel === panel)?.button ?? null;
 
 export const initialMenu = ({ expandAll = false } = {}) => ({ open: null, all: expandAll });
 
 export function openPanels(state) {
-  if (state.all) return MENU_PANELS.map((p) => p.panel);
+  if (state.all) return PANELS_WHILE_MEASURING;
   return state.open ? [state.open] : [];
 }
 

@@ -54,15 +54,15 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.doesNotMatch(html, /left-column/);
   });
 
-  test('오른쪽 위 버튼 줄에 레이어, 기법, 전체 화면 순으로 원형 버튼 세 개가 있다', () => {
+  test('오른쪽 위 버튼 줄에 레이어, 기법, 해와 연도, 전체 화면 순으로 원형 버튼 네 개가 있다', () => {
     const row = html.match(/<nav id="menu"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
-    assert.deepEqual([...row.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]), ['menu-layers', 'menu-techniques', 'menu-fullscreen']);
+    assert.deepEqual([...row.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]), ['menu-layers', 'menu-techniques', 'menu-sun', 'menu-fullscreen']);
     assert.match(ruleBody('#menu') ?? '', /top:\s*16px/);
     assert.match(ruleBody('#menu') ?? '', /right:\s*16px/);
   });
 
   test('버튼마다 글자 없이 aria-label·title·인라인 SVG 아이콘을 가진다', () => {
-    for (const id of ['menu-layers', 'menu-techniques', 'menu-fullscreen']) {
+    for (const id of ['menu-layers', 'menu-techniques', 'menu-sun', 'menu-fullscreen']) {
       const b = buttonBlock(id);
       assert.match(b, /\baria-label="[^"]+"/, id);
       assert.match(b, /\btitle="[^"]+"/, id);
@@ -75,7 +75,8 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
   test('패널 버튼은 aria-controls로 패널을 가리키고 처음엔 aria-expanded="false", 전체 화면 버튼은 aria-pressed="false"다', () => {
     assert.match(tagOf('menu-layers'), /aria-controls="layers"/);
     assert.match(tagOf('menu-techniques'), /aria-controls="techniques"/);
-    for (const id of ['menu-layers', 'menu-techniques']) assert.match(tagOf(id), /aria-expanded="false"/, id);
+    assert.match(tagOf('menu-sun'), /aria-controls="sun"/);
+    for (const id of ['menu-layers', 'menu-techniques', 'menu-sun']) assert.match(tagOf(id), /aria-expanded="false"/, id);
     assert.match(tagOf('menu-fullscreen'), /aria-pressed="false"/);
   });
 
@@ -86,10 +87,10 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(round, /border-radius:\s*50%/);
   });
 
-  test('레이어·기법 패널은 처음에 닫혀(hidden) 있고, 버튼 줄 아래에서 열린다', () => {
-    for (const id of ['layers', 'techniques']) assert.match(tagOf(id), /\bhidden\b/, id);
+  test('레이어·기법·해 패널은 처음에 닫혀(hidden) 있고, 버튼 줄 아래에서 열린다', () => {
+    for (const id of ['layers', 'techniques', 'sun']) assert.match(tagOf(id), /\bhidden\b/, id);
     const panels = html.match(/<div id="panels"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
-    assert.match(panels, /<section id="layers"[\s\S]*<section id="techniques"/);
+    assert.match(panels, /<section id="layers"[\s\S]*<section id="techniques"[\s\S]*<section id="sun"/);
     assert.match(ruleBody('#panels') ?? '', /right:\s*16px/);
     assert.match(ruleBody('#panels > .card[hidden]') ?? '', /display:\s*none/);
   });
@@ -138,9 +139,29 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     return mediaBody(max_px).match(new RegExp(`(?:^|[\\s}])${escaped}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? null;
   };
 
-  test('아주 좁은 화면(360 px 미만)에서는 제목 글자를 22 px로 줄이고 아이콘 간격을 좁혀 버튼 줄과 닿지 않는다 (폭 320: 제목 끝 약 152 px < 버튼 줄 164 px)', () => {
-    assert.match(narrowRule('#title h1', 359) ?? '', /font-size:\s*22px/);
-    assert.match(narrowRule('#title', 359) ?? '', /column-gap:\s*2px/);
+  const TITLE_WIDTH_PER_FONT_PX = 4.64;
+  const REPO_ICON_PX = 32;
+  const NARROW_WIDTHS_PX = [320, 344, 359, 360, 375, 390, 429, 430, 480, 599];
+  const lastPx = (selector, property, width_px) => {
+    const rules = [ruleBody(selector), ...[599, 429, 359].filter((max_px) => width_px <= max_px).map((max_px) => narrowRule(selector, max_px))];
+    const values = rules.map((rule) => rule?.match(new RegExp(`(?:^|[\\s;])${property}:\\s*([\\d.]+)px`))?.[1]).filter(Boolean);
+    return Number(values.at(-1));
+  };
+
+  test('좁은 화면 어느 폭에서도 제목과 아이콘이 네 버튼의 줄과 닿지 않는다', () => {
+    const stacked = (width_px) => width_px <= 429 && /flex-direction:\s*column/.test(narrowRule('#title', 429) ?? '');
+    for (const width_px of NARROW_WIDTHS_PX) {
+      const heading_px = lastPx('#title h1', 'font-size', width_px) * TITLE_WIDTH_PER_FONT_PX;
+      const icon_px = stacked(width_px) ? 0 : lastPx('#title', 'column-gap', width_px) + REPO_ICON_PX;
+      const titleEnd_px = lastPx('#title', 'left', width_px) + heading_px + icon_px;
+      const menuStart_px = width_px - lastPx('#menu', 'right', width_px) - 4 * 44 - 3 * lastPx('#menu', 'gap', width_px);
+      assert.ok(titleEnd_px + 6 <= menuStart_px, `${width_px}: 제목 끝 ${titleEnd_px} px, 버튼 줄 시작 ${menuStart_px} px`);
+    }
+  });
+
+  test('세로로 쌓은 제목과 아이콘은 정보 카드·패널이 열리는 96 px 위에서 끝난다', () => {
+    const title_px = lastPx('#title', 'top', 375) + lastPx('#title h1', 'font-size', 375) + REPO_ICON_PX;
+    assert.ok(title_px <= 96, String(title_px));
   });
 
   test('좁은 화면(600 px 미만)에서 열린 패널은 좌우 여백만 빼고 화면 폭으로 제목 아래에 열린다', () => {

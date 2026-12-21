@@ -17,8 +17,8 @@ const BOXES_EXPRESSION = `JSON.stringify(Object.fromEntries(${JSON.stringify(TOP
 })))`;
 
 const MENU_EXPRESSION = `JSON.stringify({
-  expanded: Object.fromEntries(['menu-layers', 'menu-techniques'].map((id) => [id, document.getElementById(id).getAttribute('aria-expanded')])),
-  open: ['layers', 'techniques'].filter((id) => !document.getElementById(id).hidden),
+  expanded: Object.fromEntries(['menu-layers', 'menu-techniques', 'menu-sun'].map((id) => [id, document.getElementById(id).getAttribute('aria-expanded')])),
+  open: ['layers', 'techniques', 'sun'].filter((id) => !document.getElementById(id).hidden),
   focus: document.activeElement?.id || document.activeElement?.tagName.toLowerCase(),
 })`;
 

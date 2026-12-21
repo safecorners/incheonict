@@ -10,12 +10,15 @@ import { createSchoolzoneLayer } from './layers/schoolzones.js';
 import { createStationLayer } from './layers/stations.js';
 import { createNearest, createRedThread } from './layers/red-thread.js';
 import { createBuildingLayer, triangulate, wireUploadBytes } from './layers/buildings.js';
+import { standsUpTo } from './layers/growth.js';
 import { facilityMarkerRadii, markerRadius } from './layers/facility-data.js';
 import { sortLayers } from './layers/order.js';
 import { DEFAULT_LAYER_MODE, LAYER_MODES } from './layers/layer-mode.js';
 import { createLayerPanel } from './ui/panel.js';
 import { createInfoCard } from './ui/card.js';
 import { createCreditsPanel } from './ui/credits.js';
+import { createNotices } from './ui/notices.js';
+import { createSunDial, yearNotice } from './ui/sun-dial.js';
 import { createLabelLayer } from './layers/labels.js';
 import { roadLabelCandidates, stationLabelCandidates } from './layers/label-data.js';
 import { decodeRoads, decodeBuildingAttributes, decodeFacilityBlock } from './data/decode.js';
@@ -568,13 +571,45 @@ function markerScreenPx() {
 }
 
 createCreditsPanel(document.getElementById('source'), credits);
+const notices = createNotices(document.getElementById('source'));
+
+function followSelectedBuilding() {
+  const building = selected?.card.building;
+  if (!building) return;
+  if (!buildingLayer.stands(building)) {
+    select(null, true);
+    return;
+  }
+  selected = { ...selected, card: { ...selected.card, thread: buildingLayer.threadOf(building) } };
+  showSelection(selected, { pinned: true });
+}
+
+function growBuildings(growth) {
+  buildingLayer.setGrowth(growth);
+  followSelectedBuilding();
+  finish.sunShadow.invalidate();
+  redevelop();
+}
+
+createSunDial(document.getElementById('sun'), {
+  years: buildingLayer.years,
+  onMinutes(minutes) {
+    sunlight.setMinutes(minutes);
+    redevelop();
+  },
+  onYear(year) {
+    growBuildings(year === null ? null : standsUpTo(year));
+    notices.set('year', year === null ? null : yearNotice(buildingLayer.years, year));
+  },
+});
+menu.addCloseButton('sun');
 
 const layerById = Object.fromEntries(layers.map((l) => [l.id, l]));
 const labelCandidates = [...stationLabelCandidates(data.stations.stations), ...roadLabelCandidates(roadNet.roads, roadNet.nodes)];
 const labels = createLabelLayer(document.getElementById('labels'), labelCandidates, {
   isShown: (kind) => (kind === 'station' ? layerById.stations : layerById.roads).object3d.visible,
 });
-const obstacleCandidates = ['title', 'menu', 'layers', 'techniques', 'info', 'source'].map((id) => document.getElementById(id));
+const obstacleCandidates = ['title', 'menu', 'layers', 'techniques', 'sun', 'info', 'source'].map((id) => document.getElementById(id));
 let obstacles = [];
 function measureObstacles() {
   obstacles = labelObstacleIds(menu.state()).map((id) => document.getElementById(id)).filter((p) => !p.hidden).map((p) => {

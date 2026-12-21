@@ -9,7 +9,8 @@ export const TOP_LEVEL = ['title', 'menu', 'panels', 'info', 'source'];
 export const MENU_STEPS = [
   { name: '레이어 누름', click: 'menu-layers', expect: { open: 'layers', focus: 'menu-layers' } },
   { name: '기법 누름', click: 'menu-techniques', expect: { open: 'techniques', focus: 'menu-techniques' } },
-  { name: 'Esc', key: 'Escape', expect: { open: null, focus: 'menu-techniques' } },
+  { name: '해와 연도 누름', click: 'menu-sun', expect: { open: 'sun', focus: 'menu-sun' } },
+  { name: 'Esc', key: 'Escape', expect: { open: null, focus: 'menu-sun' } },
 ];
 
 export function parseSmokeArgs(args) {
