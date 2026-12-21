@@ -1,7 +1,7 @@
 const INK = '#2b2f36';
 const INK_MUTED = '#52575f';
-const LABEL_MUTED = '#6b7079';
 const WHITE = '#ffffff';
+const PAPER = '#ece8df';
 const GRID_INK = '64, 96, 128';
 const SHADOW_INK = '20, 24, 31';
 
@@ -42,43 +42,41 @@ export const THEME_A = {
     'grid-minor': `rgba(${GRID_INK}, .07)`,
     'progress-track': `rgba(${GRID_INK}, .14)`,
     'progress-fill': INK,
-    finish: WHITE,
-    'label-station': '#b51d16',
+    finish: PAPER,
+    'label-station': '#ad1a13',
     'label-road-major': '#3d424a',
-    'label-road-mid': '#555b64',
-    'label-road-minor': LABEL_MUTED,
+    'label-road-mid': '#4b5059',
+    'label-road-minor': '#555a63',
     'label-halo': WHITE,
   },
   scene: {
-    finish: WHITE,
+    finish: PAPER,
     stage1Wire: '#56606e',
     map: {
-      ground: WHITE,
-      outside: '#f1f2f4',
+      ground: PAPER,
       boundary: '#4a4f57',
-      water: '#dbe6ef',
-      waterLine: '#c3d4e3',
-      road: { major: '#9aa0a8', mid: '#b3b7be', minor: '#c9ccd1' },
+      water: '#cfdade',
+      waterLine: '#c4d1d6',
+      road: { major: '#d4d0c7', mid: '#dad6cd', minor: '#e0dcd3' },
+      roadSwatch: '#83888f',
     },
-    buildings: { face: '#f5f5f3', swatch: '#b9bec6', wire: '#7b8594', select: INK },
+    buildings: { face: '#f9f9f7', swatch: '#b9bec6', wire: '#7b8594', select: INK },
     facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00' },
     halo: INK,
-    shadow: '#24303f',
-    lights: { sky: WHITE, ground: '#e6e8ec', sun: WHITE },
+    lights: { sky: '#dfe8f2', ground: '#dfd8cb', sun: '#fff1dc' },
   },
   materials: {
     selectFill: { opacity: 0.16 },
     halo: { opacity: 0.85 },
     schoolzoneFill: { opacity: 0.16 },
     schoolzoneLine: { opacity: 0.85 },
-    shadowReceiver: { opacity: 0.22 },
   },
   post: {
     ao: { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 },
   },
   lights: {
-    hemisphereIntensity: 1.2,
-    sunIntensity: 1.6,
+    hemisphereIntensity: 2.1,
+    sunIntensity: 2.6,
   },
 };
 

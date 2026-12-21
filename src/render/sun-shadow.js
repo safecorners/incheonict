@@ -1,32 +1,31 @@
 import * as THREE from 'three';
 
 import { fitSunShadow, SHADOW_MAP_SIZE } from '../techniques/shadow.js';
-import { THEME } from '../theme.js';
 
-const SHADOW_RECEIVER_ORDER = -42;
+const PLATE_ORDER = -42;
 const ignoreRaycast = () => {};
 
 const sameVector = (a, b) => a.every((v, i) => v === b[i]);
 const sameFit = (a, b) => b !== null && a.halfSize_m === b.halfSize_m && sameVector(a.target, b.target) && sameVector(a.sunDirection, b.sunDirection);
 
-function createShadowReceiver({ center: [x, z], width_m, depth_m }) {
-  const receiver = new THREE.Mesh(
+function createIlluminancePlate({ center: [x, z], width_m, depth_m }) {
+  const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(width_m, depth_m).rotateX(-Math.PI / 2),
-    new THREE.ShadowMaterial({ color: THEME.scene.shadow, transparent: true, ...THEME.materials.shadowReceiver, depthWrite: false }),
+    new THREE.MeshLambertMaterial({ color: new THREE.Color(), blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false }),
   );
-  receiver.name = 'shadow-receiver';
-  receiver.position.set(x, 0, z);
-  receiver.receiveShadow = true;
-  receiver.renderOrder = SHADOW_RECEIVER_ORDER;
-  receiver.raycast = ignoreRaycast;
-  receiver.visible = false;
-  return receiver;
+  plate.name = 'illuminance-plate';
+  plate.position.set(x, 0, z);
+  plate.receiveShadow = true;
+  plate.renderOrder = PLATE_ORDER;
+  plate.raycast = ignoreRaycast;
+  plate.visible = false;
+  return plate;
 }
 
-export function createSunShadow({ renderer, sun, casters, ground }) {
+export function createSunShadow({ renderer, sun, casters, ground, plateColorFor }) {
   renderer.shadowMap.enabled = true;
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-  const receiver = createShadowReceiver(ground);
+  const plate = createIlluminancePlate(ground);
   let enabled = false;
   let fitted = null;
 
@@ -43,15 +42,16 @@ export function createSunShadow({ renderer, sun, casters, ground }) {
     camera.far = fit.far;
     camera.updateProjectionMatrix();
     sun.shadow.normalBias = fit.normalBias_m;
+    plate.material.color.setRGB(...plateColorFor(fit.sunDirection));
   }
 
   return {
-    object3d: receiver,
+    object3d: plate,
     setEnabled(on) {
       enabled = on;
       fitted = null;
       sun.castShadow = on;
-      receiver.visible = on;
+      plate.visible = on;
       casters.setShadows(on);
     },
     update(view) {

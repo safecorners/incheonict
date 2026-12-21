@@ -1,5 +1,4 @@
 export const FLAT_ORDER = Object.freeze({
-  outside: -50,
   ground: -49,
   water: -48,
   waterLine: -47,

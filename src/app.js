@@ -34,6 +34,7 @@ import { createCameraViews } from './render/camera-views.js';
 import { createAo } from './render/ao.js';
 import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
+import { groundPlateColor, hexToLinear } from './techniques/exposure.js';
 
 function readBuildMeta() {
   const content = document.querySelector('meta[name="build"]')?.content;
@@ -154,6 +155,13 @@ const sun = new THREE.DirectionalLight(THEME.scene.lights.sun, THEME.lights.sunI
 const sunPosition = sunDirection(solarPosition(DEFAULT_SUN_TIME));
 sun.position.set(...sunPosition);
 scene.add(sun);
+const skylight = {
+  sunColor: hexToLinear(THEME.scene.lights.sun),
+  skyColor: hexToLinear(THEME.scene.lights.sky),
+  bounceColor: hexToLinear(THEME.scene.lights.ground),
+  sunIntensity: THEME.lights.sunIntensity,
+  skyIntensity: THEME.lights.hemisphereIntensity,
+};
 
 const boundary = await readData('data-boundary');
 
@@ -303,7 +311,7 @@ for (const layer of facilityLayers) scene.add(layer.object3d);
 await buildingLayer.fill(preparedChunks, { queue: uploadQueue, onFirstFace: markAfterRenderOnce('stage-4') });
 
 const layers = sortLayers([
-  { id: 'roads', label: '도로', color: THEME.scene.map.road.major, object3d: base.roads, count: base.counts.roads },
+  { id: 'roads', label: '도로', color: THEME.scene.map.roadSwatch, object3d: base.roads, count: base.counts.roads },
   ...facilityLayers,
   buildingLayer,
 ]);
@@ -314,7 +322,7 @@ function groundOf({ x0, z0, x1, z1 }) {
 }
 
 function createFinish() {
-  const sunShadow = createSunShadow({ renderer, sun, casters: buildingLayer, ground: groundOf(base.extent) });
+  const sunShadow = createSunShadow({ renderer, sun, casters: buildingLayer, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
   ao.setCamera(views.camera);

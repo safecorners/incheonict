@@ -47,14 +47,14 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `src/techniques/exposure.js`가 조명 색·세기와 해 방향에서 수평면 조도와 «하늘빛만 남은» 비율을 계산한다. 테마의 조명·바닥·도로·물 색을 새 값으로 바꾸고, `outside` 사각형을 없앤다. 바닥 그림자를 `ShadowMaterial`에서 곱하기 조도판(`MeshLambertMaterial` + `MultiplyBlending`)으로 바꾼다.
 
 **수용 기준:**
-- [ ] 볕 받는 지붕의 휘도가 볕 받는 바닥보다 높다. 그늘진 지붕은 볕 받는 바닥보다 어둡다.
-- [ ] 볕 받는 바닥에서 조도판은 바닥색을 바꾸지 않는다(채널마다 1 ± 0.001). 그늘에서는 하늘빛 비율만큼만 남는다.
-- [ ] 도로는 바닥보다 4~8% 어둡고, 물은 바닥보다 조금 차고 어둡다.
-- [ ] `outside` 메시와 색이 없다. 경계 밖은 페이지 바탕이다.
-- [ ] 글자 4.5:1, 아이콘 3:1 대비가 새 바탕에서 지켜진다.
+- [x] 볕 받는 지붕의 휘도가 볕 받는 바닥보다 높다. 그늘진 지붕은 볕 받는 바닥보다 어둡다.
+- [x] 볕 받는 바닥에서 조도판은 바닥색을 바꾸지 않는다(채널마다 1 ± 0.001). 그늘에서는 하늘빛 비율만큼만 남는다.
+- [x] 도로는 바닥보다 4~8% 어둡고, 물은 바닥보다 조금 차고 어둡다.
+- [x] `outside` 메시와 색이 없다. 경계 밖은 페이지 바탕이다.
+- [x] 글자 4.5:1, 아이콘 3:1 대비가 새 바탕에서 지켜진다.
 
 **검증:**
-- [ ] `node --test tests/exposure.test.mjs tests/theme.test.mjs tests/base-layers.test.mjs tests/sun-shadow.test.mjs`
+- [x] `node --test tests/exposure.test.mjs tests/theme.test.mjs tests/base-layers.test.mjs tests/sun-shadow.test.mjs`
 
 **의존:** Task 1
 

@@ -53,10 +53,6 @@ export function createBaseLayers({ window: win, boundary, water, roads, nodes })
   const [w, s, e, n] = win.bbox;
   const [x0, z0] = toLocal([w, n]);
   const [x1, z1] = toLocal([e, s]);
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), flatMaterial(COLORS.outside));
-  outside.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  outside.renderOrder = ORDER.outside;
-  group.add(outside);
 
   const aoiPolys = polygonsOf(boundary.geometry);
   group.add(flatShapeMesh(aoiPolys.map(toShape), flatMaterial(COLORS.ground), ORDER.ground));

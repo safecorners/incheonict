@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { fitSunShadow, SHADOW_MAP_SIZE } from '../src/techniques/shadow.js';
 
 const { createSunShadow } = await import('../src/render/sun-shadow.js');
-const { DirectionalLight } = await import('three');
+const { DirectionalLight, MeshLambertMaterial, MultiplyBlending } = await import('three');
 
 function setup() {
   const renderer = { shadowMap: { enabled: false } };
   const sun = new DirectionalLight();
   const casterCalls = [];
   const casters = { setShadows: (on) => casterCalls.push(on) };
-  const shadow = createSunShadow({ renderer, sun, casters, ground: { center: [100, -200], width_m: 30000, depth_m: 20000 } });
+  const plateColorFor = ([, sineOfElevation]) => [1 / sineOfElevation, 1, 0.5];
+  const shadow = createSunShadow({ renderer, sun, casters, ground: { center: [100, -200], width_m: 30000, depth_m: 20000 }, plateColorFor });
   return { renderer, sun, casterCalls, shadow };
 }
 const SUN = [0.56, 0.54, 0.63];
@@ -26,6 +27,23 @@ describe('createSunShadow (해 그림자 켜고 끄기)', () => {
     assert.equal(sun.castShadow, false);
     assert.equal(shadow.object3d.visible, false);
     assert.equal(shadow.object3d.receiveShadow, true);
+  });
+
+  test('받는 판은 바닥에 조도를 곱하는 조도판이다: 투명한 곱하기 합성이고 깊이를 쓰지 않는다', () => {
+    const { material } = setup().shadow.object3d;
+    assert.equal(material.constructor, MeshLambertMaterial);
+    assert.equal(material.blending, MultiplyBlending);
+    assert.deepEqual([material.premultipliedAlpha, material.transparent, material.depthWrite], [true, true, false]);
+  });
+
+  test('해 방향을 맞출 때 조도판 색도 그 해의 볕에 맞춘다', () => {
+    const { shadow } = setup();
+    shadow.setEnabled(true);
+    shadow.update(view({ sunPosition: [0, 1, 0] }));
+    const { r, g, b } = shadow.object3d.material.color;
+    assert.deepEqual([r, g, b], [1, 1, 0.5]);
+    shadow.update(view({ sunPosition: [Math.sqrt(0.75), 0.5, 0] }));
+    assert.ok(Math.abs(shadow.object3d.material.color.r - 2) < 1e-9);
   });
 
   test('켜고 끄면 해·받는 판·건물이 함께 바뀐다', () => {

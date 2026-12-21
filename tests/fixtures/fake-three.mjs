@@ -73,6 +73,19 @@ export class PlaneGeometry extends BufferGeometry {
   rotateX() { return this; }
 }
 
+export class Path {
+  constructor(points = []) { this.points = points; }
+}
+
+export class Shape extends Path {
+  constructor(points = []) { super(points); this.holes = []; }
+}
+
+export class ShapeGeometry extends BufferGeometry {
+  constructor(shapes) { super(); this.shapes = shapes; }
+  rotateX() { return this; }
+}
+
 export const HalfFloatType = 'HalfFloatType';
 export const UnsignedByteType = 'UnsignedByteType';
 export const RGBAFormat = 'RGBAFormat';
@@ -80,6 +93,7 @@ export const SRGBColorSpace = 'srgb';
 export const LinearFilter = 'LinearFilter';
 export const LinearMipmapLinearFilter = 'LinearMipmapLinearFilter';
 export const NormalBlending = 'NormalBlending';
+export const MultiplyBlending = 'MultiplyBlending';
 export const CustomBlending = 'CustomBlending';
 export const OneFactor = 'OneFactor';
 export const OneMinusSrcAlphaFactor = 'OneMinusSrcAlphaFactor';
@@ -196,6 +210,7 @@ export class DirectionalLight extends Object3D {
 export class Color {
   constructor(r = 1, g = r, b = r) { this.r = r; this.g = g; this.b = b; }
   setScalar(value) { this.r = value; this.g = value; this.b = value; return this; }
+  setRGB(r, g, b) { this.r = r; this.g = g; this.b = b; return this; }
 }
 
 class Material {
@@ -209,7 +224,6 @@ export class MeshBasicMaterial extends Material {
   }
 }
 export class LineBasicMaterial extends Material {}
-export class ShadowMaterial extends Material {}
 
 export const ShapeUtils = {
   triangulateShape: (contour) => contour.slice(2).map((_, i) => [0, i + 1, i + 2]),

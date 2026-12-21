@@ -83,7 +83,6 @@ const AREA_COLORS = () => [
   ...Object.values(THEME.scene.map.road),
   THEME.scene.map.water,
   THEME.scene.map.ground,
-  THEME.scene.map.outside,
   THEME.scene.buildings.face,
 ].map(hexRgb);
 const PANEL_TEXT = ['ink', 'ink-muted', 'warn', 'link'];
@@ -138,11 +137,31 @@ describe('패널 글자 대비 (WCAG AA 4.5:1)', () => {
 
 describe('큰 제목 글자 대비 (WCAG AA 4.5:1)', () => {
   test('제목(ink)은 지도 바탕(모눈종이, 완성 바탕, 땅, 바깥, 물, 건물 면) 어디 위에서도 4.5:1 이상이다', () => {
-    const grounds = [THEME.css.paper, THEME.css.finish, THEME.scene.map.ground, THEME.scene.map.outside, THEME.scene.map.water, THEME.scene.buildings.face];
+    const grounds = [THEME.css.paper, THEME.css.finish, THEME.scene.map.ground, THEME.scene.map.water, THEME.scene.buildings.face];
     for (const ground of grounds) {
       const ratio = contrast(hexRgb(THEME.css.ink), hexRgb(ground));
       assert.ok(ratio >= 4.5, `ink on ${ground}: ${ratio.toFixed(2)}`);
     }
+  });
+});
+
+describe('지도 위 라벨 대비 (WCAG AA 4.5:1)', () => {
+  const { road, ground, water } = THEME.scene.map;
+  const lying = { 'label-station': [], 'label-road-major': [road.major], 'label-road-mid': [road.mid], 'label-road-minor': [road.minor] };
+
+  test('라벨은 후광 없이도 땅·물·건물 면과 자기 도로 위에서 4.5:1 이상이다', () => {
+    for (const [name, roads] of Object.entries(lying)) {
+      for (const backdrop of [ground, water, THEME.scene.buildings.face, ...roads]) {
+        const ratio = contrast(hexRgb(THEME.css[name]), hexRgb(backdrop));
+        assert.ok(ratio >= 4.5, `${name} on ${backdrop}: ${ratio.toFixed(2)}`);
+      }
+    }
+  });
+});
+
+describe('레이어 패널 견본 대비 (WCAG 비글자 3:1)', () => {
+  test('도로 견본은 음각 도로색이 아니라 패널에서 보이는 색을 쓴다', () => {
+    assert.ok(contrast(hexRgb(THEME.scene.map.roadSwatch), hexRgb(THEME.css.card)) >= 3);
   });
 });
 

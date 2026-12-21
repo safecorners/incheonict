@@ -1,3 +1,5 @@
+import { BufferGeometry, Mesh } from './fake-three.mjs';
+
 export const composers = [];
 
 export class EffectComposer {
@@ -62,4 +64,16 @@ export class GTAOPass {
 
 export class OutputPass {
   setSize() {}
+}
+
+export class LineSegmentsGeometry extends BufferGeometry {
+  setPositions(array) { this.positions = array; return this; }
+}
+
+export class LineMaterial {
+  constructor(params = {}) { Object.assign(this, params); }
+}
+
+export class LineSegments2 extends Mesh {
+  constructor(geometry, material) { super(geometry, material); this.isLineSegments2 = true; }
 }
