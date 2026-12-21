@@ -33,6 +33,7 @@ export function createHydrantLayer({ hydrants }) {
     object3d: group,
     count: hydrants.length,
     setMarkerScale: (radii) => markers.setScale(radii.hydrant),
+    setShadows: (on) => markers.setShadows(on),
     setMode(next) {
       mode = next;
       head.material = mode === FIRE ? colored : paper;

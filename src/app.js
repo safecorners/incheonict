@@ -330,8 +330,14 @@ function groundOf({ x0, z0, x1, z1 }) {
   return { center: [(x0 + x1) / 2, (z0 + z1) / 2], width_m: x1 - x0, depth_m: z1 - z0 };
 }
 
+const shadowCasters = {
+  setShadows(on) {
+    for (const layer of layers) layer.setShadows?.(on);
+  },
+};
+
 function createFinish() {
-  const sunShadow = createSunShadow({ renderer, sun, casters: buildingLayer, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
+  const sunShadow = createSunShadow({ renderer, sun, casters: shadowCasters, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
   ao.setCamera(views.camera);
@@ -413,10 +419,12 @@ function setLayerMode(mode) {
   layerMode = mode;
   for (const layer of layers) layer.setMode?.(mode);
   labels.setMode(mode);
+  finish.sunShadow.invalidate();
 }
 
 layerPanel = createLayerPanel(document.getElementById('layers'), layers, {
   onToggle: (layer, on) => {
+    finish.sunShadow.invalidate();
     if (!on && selected?.layer === layer) select(null, true);
   },
   mode: { options: LAYER_MODES, value: DEFAULT_LAYER_MODE, onChange: setLayerMode },
@@ -464,9 +472,9 @@ renderer.domElement.addEventListener('pointerleave', () => { renderer.domElement
 let markerRadii = { shared: 0, hydrant: 0 };
 function updateMarkerScale() {
   const radii = facilityMarkerRadii(views.distance_m(), { fov_deg: camera.fov, viewportH_px: container.clientHeight, fit_m: dist_m });
-  if (radii.shared === markerRadii.shared && radii.hydrant === markerRadii.hydrant) return;
+  if (radii.shared === markerRadii.shared && radii.hydrant === markerRadii.hydrant) return false;
   markerRadii = radii;
-  for (const layer of layers) layer.setMarkerScale?.(radii);
+  return layers.map((layer) => layer.setMarkerScale?.(radii)).some(Boolean);
 }
 function markerScreenPx() {
   const distance_m = views.distance_m();
@@ -499,9 +507,12 @@ buildingLayer.setLod(techniques.lod);
 buildingLayer.setLodShape(techniques.lodShape);
 onReadyFrame = {
   before: () => {
-    updateMarkerScale();
-    for (const layer of layers) layer.setViewDistance?.(views.distance_m());
-    buildingLayer.updateLod(views.lodEye());
+    const castersChanged = [
+      updateMarkerScale(),
+      ...layers.map((layer) => layer.setViewDistance?.(views.distance_m())),
+      buildingLayer.updateLod(views.lodEye()),
+    ].some(Boolean);
+    if (castersChanged) finish.sunShadow.invalidate();
   },
   after: ({ moving, now_ms }) => labels.update(views.camera, views.distance_m(), { width: container.clientWidth, height: container.clientHeight, obstacles, moving, now_ms }),
 };

@@ -130,12 +130,14 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
     });
   });
 
-  test('합성 프레임에서는 그림자 지도를 첫 패스에서만 갱신하고, 끝나면 자동 갱신으로 돌려놓는다', () => {
+  test('그림자 지도를 언제 그릴지는 건드리지 않는다 (바뀐 쪽이 알린다)', () => {
     const { renderer, ao } = setup();
     ao.setEnabled(true);
+    renderer.shadowMap = { autoUpdate: false, needsUpdate: false };
     ao.render();
-    assert.deepEqual(composers[0].frames[0].shadowMap, { autoUpdate: false, needsUpdate: true });
-    assert.equal(renderer.shadowMap.autoUpdate, true);
+    ao.render();
+    assert.deepEqual(composers[0].frames.map((f) => f.shadowMap), [{ autoUpdate: false, needsUpdate: false }, { autoUpdate: false, needsUpdate: false }]);
+    assert.deepEqual(renderer.shadowMap, { autoUpdate: false, needsUpdate: false });
   });
 
   test('화면 선(LineSegments2)은 주 카메라에는 보이고 AO 법선 패스에서는 빠진다', () => {

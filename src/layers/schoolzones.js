@@ -65,6 +65,7 @@ export function createSchoolzoneLayer({ zones }) {
     object3d: group,
     count: zones.length,
     setMarkerScale: (radii) => signs.setScale(schoolzoneSignRadius(radii.shared)),
+    setShadows: (on) => signs.setShadows(on),
     setMode(mode) {
       pools.showAll(mode === CHILDREN);
       head.material = mode === CHILDREN ? colored : paper;

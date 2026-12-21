@@ -200,12 +200,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 매 프레임 `needsUpdate = true`를 없앤다. 맞춤·해 방향·LOD·레이어 가시성·표식 크기가 바뀔 때만 그림자 맵을 다시 그린다.
 
 **수용 기준:**
-- [ ] 시점이 그대로면 두 번째 프레임부터 그림자 맵을 그리지 않는다.
-- [ ] 다시 맞추거나, LOD가 바뀌거나, 건물 레이어를 켜고 끄면 다음 프레임에 한 번 그린다.
-- [ ] GTAO의 법선 패스는 그림자 맵을 다시 그리지 않는다.
+- [x] 시점이 그대로면 두 번째 프레임부터 그림자 맵을 그리지 않는다.
+- [x] 다시 맞추거나, LOD가 바뀌거나, 건물 레이어를 켜고 끄면 다음 프레임에 한 번 그린다.
+- [x] GTAO의 법선 패스는 그림자 맵을 다시 그리지 않는다.
 
 **검증:**
-- [ ] `node --test tests/ao-render.test.mjs tests/sun-shadow.test.mjs tests/buildings-layer.test.mjs`
+- [x] `node --test tests/ao-render.test.mjs tests/sun-shadow.test.mjs tests/buildings-layer.test.mjs`
 
 **의존:** Task 3
 

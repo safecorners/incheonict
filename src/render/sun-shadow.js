@@ -24,10 +24,12 @@ function createIlluminancePlate({ center: [x, z], width_m, depth_m }) {
 
 export function createSunShadow({ renderer, sun, casters, ground, plateColorFor }) {
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   const plate = createIlluminancePlate(ground);
   let enabled = false;
   let fitted = null;
+  let stale = false;
 
   function aimSun(fit) {
     sun.position.set(...fit.position);
@@ -57,13 +59,20 @@ export function createSunShadow({ renderer, sun, casters, ground, plateColorFor 
     setStrength(value) {
       sun.shadow.intensity = value;
     },
+    invalidate() {
+      stale = true;
+    },
     update(view) {
       if (!enabled) return false;
       const fit = fitSunShadow(view);
-      if (sameFit(fit, fitted)) return false;
-      fitted = fit;
-      aimSun(fit);
-      return true;
+      const refit = !sameFit(fit, fitted);
+      if (refit) {
+        fitted = fit;
+        aimSun(fit);
+      }
+      if (refit || stale) renderer.shadowMap.needsUpdate = true;
+      stale = false;
+      return refit;
     },
   };
 }

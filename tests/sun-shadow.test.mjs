@@ -8,7 +8,7 @@ const { createSunShadow } = await import('../src/render/sun-shadow.js');
 const { DirectionalLight, MeshLambertMaterial, MultiplyBlending } = await import('three');
 
 function setup() {
-  const renderer = { shadowMap: { enabled: false } };
+  const renderer = { shadowMap: { enabled: false, autoUpdate: true, needsUpdate: false } };
   const sun = new DirectionalLight();
   const casterCalls = [];
   const casters = { setShadows: (on) => casterCalls.push(on) };
@@ -103,5 +103,67 @@ describe('createSunShadow (해 그림자 켜고 끄기)', () => {
     const d = [sun.position.x - sun.target.position.x, sun.position.y - sun.target.position.y, sun.position.z - sun.target.position.z];
     d.forEach((v, i) => assert.ok(Math.abs(v / Math.hypot(...d) - SUN[i] / Math.hypot(...SUN)) < 1e-9));
     assert.ok(sun.target.matrixWorldUpdates > 0);
+  });
+});
+
+describe('그림자 지도 조건부 갱신 (바뀌었을 때만 다시 그린다)', () => {
+  const draw = (renderer) => {
+    const drawn = renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.needsUpdate = false;
+    return drawn;
+  };
+
+  test('three의 매 프레임 자동 갱신을 끈다', () => {
+    assert.equal(setup().renderer.shadowMap.autoUpdate, false);
+  });
+
+  test('켠 뒤 첫 프레임에 한 번 그리고, 시점이 그대로면 다시 그리지 않는다', () => {
+    const { renderer, shadow } = setup();
+    shadow.setEnabled(true);
+    const drawn = [];
+    for (let frame = 0; frame < 5; frame++) {
+      shadow.update(view());
+      drawn.push(draw(renderer));
+    }
+    assert.deepEqual(drawn, [true, false, false, false, false]);
+  });
+
+  test('맞춤이나 해 방향이 바뀌면 그 프레임에 한 번 그린다', () => {
+    const { renderer, shadow } = setup();
+    shadow.setEnabled(true);
+    const drawnAt = (over) => {
+      shadow.update(view(over));
+      return draw(renderer);
+    };
+    assert.deepEqual([drawnAt(), drawnAt({ viewDistance_m: 1000 }), drawnAt({ viewDistance_m: 1000 }), drawnAt({ viewDistance_m: 1000, sunPosition: [1, 1, 0] })], [true, true, false, true]);
+  });
+
+  test('시점이 같아도 건물이 바뀌었다고 알리면 다음 프레임에 한 번 그린다', () => {
+    const { renderer, shadow } = setup();
+    shadow.setEnabled(true);
+    shadow.update(view());
+    draw(renderer);
+    shadow.invalidate();
+    shadow.update(view());
+    assert.equal(draw(renderer), true);
+    shadow.update(view());
+    assert.equal(draw(renderer), false);
+  });
+
+  test('꺼져 있으면 알려도 그리지 않는다', () => {
+    const { renderer, shadow } = setup();
+    shadow.invalidate();
+    shadow.update(view());
+    assert.equal(draw(renderer), false);
+  });
+
+  test('세기만 바뀌면(점등) 다시 그리지 않는다', () => {
+    const { renderer, shadow } = setup();
+    shadow.setEnabled(true);
+    shadow.update(view());
+    draw(renderer);
+    shadow.setStrength(0.5);
+    shadow.update(view());
+    assert.equal(draw(renderer), false);
   });
 });

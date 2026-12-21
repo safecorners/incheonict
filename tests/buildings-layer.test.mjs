@@ -123,6 +123,27 @@ describe('createBuildingLayer: lod (먼 조각 단순화)', () => {
     assert.equal(simple[0].visible, false);
   });
 
+  test('보이는 메시가 바뀐 때만 참을 돌려준다 (그림자 지도를 다시 그릴 때를 안다)', async () => {
+    const chunks = twoChunks();
+    const layer = await lodLayer(chunks);
+    const [x, z] = centerOf(chunks[0], 0);
+    assert.equal(layer.updateLod({ x, y: 50, z }), true);
+    assert.equal(layer.updateLod({ x: x + 1, y: 50, z }), false);
+    assert.equal(layer.updateLod(far), true);
+    assert.equal(layer.updateLod(far), false);
+    layer.setLodShape('roof');
+    assert.equal(layer.updateLod(far), true);
+    assert.equal(layer.updateLod(far), false);
+    layer.setLod(false);
+    assert.equal(layer.updateLod(far), true);
+  });
+
+  test('단순화할 조각이 없으면 아무것도 바뀌지 않는다', async () => {
+    const layer = createBuildingLayer({ mesh: 'merge', attributesOf, count: 2, chunkCount: 2 });
+    await layer.fill(twoChunks());
+    assert.equal(layer.updateLod(far), false);
+  });
+
   test('roof는 원래 조각의 위치·색 버퍼를 함께 쓰고, 형상을 바꿀 때 그 버퍼는 놓지 않는다', async () => {
     const chunks = twoChunks();
     const layer = await lodLayer(chunks);

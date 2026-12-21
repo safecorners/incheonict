@@ -145,6 +145,7 @@ function createChunkLod(faces) {
   let distance_m = false;
   let shape = 'box';
   let simplified = [];
+  let simplifiedDiscarded = false;
 
   function simplifiedMesh(k) {
     if (!simplified[k]) {
@@ -162,6 +163,7 @@ function createChunkLod(faces) {
       faces.forget(mesh);
       disposeSimplified(mesh, shape);
     }
+    simplifiedDiscarded ||= simplified.some(Boolean);
     simplified = [];
   }
 
@@ -178,14 +180,18 @@ function createChunkLod(faces) {
       shape = value;
     },
     update(eye) {
-      if (!full) return;
+      if (!full) return false;
       const far = farChunks(boxes, [eye.x, eye.y, eye.z], distance_m);
+      let changed = simplifiedDiscarded;
+      simplifiedDiscarded = false;
       for (let k = 0; k < full.length; k++) {
         const simplify = far[k] === 1;
+        changed ||= full[k].visible === simplify;
         full[k].visible = !simplify;
         if (simplify) simplifiedMesh(k).visible = true;
         else if (simplified[k]) simplified[k].visible = false;
       }
+      return changed;
     },
   };
 }

@@ -65,12 +65,6 @@ const newCameraLike = (camera) => (camera.isOrthographicCamera ? new THREE.Ortho
 
 export function createAo({ renderer, scene, camera, look }) {
   keepScreenLinesOutOfAo(scene, camera);
-  const renderShadowMapOnlyInFirstPass = (renderPasses) => {
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true;
-    renderPasses();
-    renderer.shadowMap.autoUpdate = true;
-  };
   const aoCameras = new Map();
   const aoCameraFor = (source) => {
     const kind = source.isOrthographicCamera ? 'orthographic' : 'perspective';
@@ -143,7 +137,7 @@ export function createAo({ renderer, scene, camera, look }) {
         return;
       }
       syncAoCamera();
-      renderShadowMapOnlyInFirstPass(() => post.composer.render());
+      post.composer.render();
     },
     compileTarget: () => (enabled ? post.composer.readBuffer : null),
     setSize(width, height) {

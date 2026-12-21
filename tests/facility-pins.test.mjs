@@ -103,3 +103,20 @@ describe('소방서 핀 (쉬는 화면의 유일한 유채색)', () => {
     assert.deepEqual(heads.map((object) => layer.pick({ object, instanceId: 0 }).title), ['남동소방서', '구월119안전센터']);
   });
 });
+
+describe('핀 그림자', () => {
+  test('그림자를 켜면 핀도 그림자를 드리운다 (흰 바닥 위 흰 핀이 보이게)', () => {
+    for (const layer of [setup(createHydrantLayer, HYDRANTS), setup(createStationLayer, STATIONS)]) {
+      layer.setShadows(true);
+      assert.ok(meshesOf(layer).every((m) => m.castShadow));
+      layer.setShadows(false);
+      assert.ok(meshesOf(layer).every((m) => !m.castShadow));
+    }
+  });
+
+  test('핀 크기가 바뀐 때만 참을 돌려준다', () => {
+    const layer = setup(createStationLayer, STATIONS);
+    assert.equal(layer.setMarkerScale({ shared: 3 }), true);
+    assert.equal(layer.setMarkerScale({ shared: 3 }), false);
+  });
+});

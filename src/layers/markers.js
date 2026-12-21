@@ -28,7 +28,7 @@ export function createMarkers({ name, coords, parts }) {
   let current = 0;
 
   function setScale(radius_m) {
-    if (radius_m === current) return;
+    if (radius_m === current) return false;
     current = radius_m;
     s.set(radius_m, radius_m, radius_m);
     positions.forEach((p, i) => meshes[0].setMatrixAt(i, m.compose(p, q, s)));
@@ -37,6 +37,7 @@ export function createMarkers({ name, coords, parts }) {
       mesh.computeBoundingSphere();
       mesh.computeBoundingBox();
     }
+    return true;
   }
   setScale(10);
 
@@ -46,6 +47,9 @@ export function createMarkers({ name, coords, parts }) {
     positions,
     setScale,
     scale: () => current,
+    setShadows(on) {
+      for (const mesh of meshes) mesh.castShadow = on;
+    },
     pickedIndex: (hit) => (meshes.includes(hit.object) && hit.instanceId != null ? hit.instanceId : null),
   };
 }

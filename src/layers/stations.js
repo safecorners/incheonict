@@ -28,7 +28,8 @@ export function createStationLayer({ stations }) {
     object3d: group,
     count: stations.length,
     countByKind: Object.fromEntries(parts.map((p) => [p.kind, p.items.length])),
-    setMarkerScale(radii) { for (const p of parts) p.markers.setScale(stationMarkerRadius(radii.shared)); },
+    setMarkerScale: (radii) => parts.map((p) => p.markers.setScale(stationMarkerRadius(radii.shared))).some(Boolean),
+    setShadows(on) { for (const p of parts) p.markers.setShadows(on); },
     pick(hit) {
       const part = parts.find((p) => p.markers.pickedIndex(hit) !== null);
       if (!part) return null;
