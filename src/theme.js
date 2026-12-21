@@ -73,6 +73,7 @@ export const THEME_A = {
   post: {
     ao: { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 },
   },
+  develop: { sunRadius_deg: 0.5 },
   lights: {
     hemisphereIntensity: 2.1,
     sunIntensity: 2.6,

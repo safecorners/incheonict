@@ -96,7 +96,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 - [ ] M3 Pro에서 `#perf`, `#perf:near`, `#perf:iso` 모두 평균 50 fps 이상, p95 33 ms 이하
 
 #### 단계 3: 현상
-- [ ] Task 15: 표본열과 상태 전이 (`src/techniques/develop.js`)
+- [x] Task 15: 표본열과 상태 전이 (`src/techniques/develop.js`)
 - [ ] Task 16: 누적 렌더러 (`src/render/develop.js`)
 - [ ] Task 17: 앱 연결, `?develop=off`, 선택 덧칠
 - [ ] Task 18: `#perf:still` 측정 훅
