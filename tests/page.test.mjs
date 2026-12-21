@@ -165,6 +165,20 @@ describe('index.html (단계 0 화면과 완성 전환)', () => {
     assert.match(narrowRule('#source') ?? '', /max-height:\s*45vh/);
   });
 
+  test('좁은 화면에서 열린 패널과 펼친 출처는 닿지 않는다 (375×812, 320×568에서 패널 아래 끝 < 출처 위 끝)', () => {
+    const px = (rule, property) => Number(rule.match(new RegExp(`(?:^|[\\s;])${property}:\\s*(\\d+)px`))?.[1]);
+    const share = (rule) => rule.match(/max-height:\s*(?:calc\()?(\d+)vh(?: - (\d+)px)?/).slice(1).map((v) => Number(v ?? 0));
+    const panels = narrowRule('#panels') ?? '';
+    const source = narrowRule('#source') ?? '';
+    const [panelShare, panelLess_px] = share(panels);
+    const [sourceShare, sourceLess_px] = share(source);
+    for (const viewportH_px of [812, 568]) {
+      const panelsEnd_px = px(panels, 'top') + (panelShare / 100) * viewportH_px - panelLess_px;
+      const sourceStart_px = viewportH_px - px(ruleBody('#source') ?? '', 'bottom') - ((sourceShare / 100) * viewportH_px - sourceLess_px);
+      assert.ok(panelsEnd_px < sourceStart_px, `${viewportH_px}: 패널 끝 ${panelsEnd_px} px, 출처 시작 ${sourceStart_px} px`);
+    }
+  });
+
   test('출처 접힌 줄은 화면 폭 안에서 말줄임한다', () => {
     assert.match(ruleBody('#source') ?? '', /max-width:\s*calc\(100vw - \d+px\)/);
     const toggle = ruleBody('#source .source-toggle') ?? '';
