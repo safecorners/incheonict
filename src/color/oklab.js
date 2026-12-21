@@ -10,10 +10,7 @@ function linearToSrgbByte(linear) {
   return Math.min(BYTE_MAX, Math.max(0, Math.round(c * BYTE_MAX)));
 }
 
-export function srgbToOklab([red, green, blue]) {
-  const r = srgbByteToLinear(red);
-  const g = srgbByteToLinear(green);
-  const b = srgbByteToLinear(blue);
+export function linearToOklab([r, g, b]) {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -24,15 +21,23 @@ export function srgbToOklab([red, green, blue]) {
   ];
 }
 
-export function oklabToSrgb([lightness, a, b]) {
+function oklabToLinear([lightness, a, b]) {
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
   return [
-    linearToSrgbByte(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    linearToSrgbByte(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    linearToSrgbByte(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ];
+}
+
+export const srgbToOklab = (color) => linearToOklab(color.map(srgbByteToLinear));
+export const oklabToSrgb = (lab) => oklabToLinear(lab).map(linearToSrgbByte);
+
+export function oklchToLinear([lightness, chroma, hue_deg]) {
+  const hue = (hue_deg * Math.PI) / 180;
+  return oklabToLinear([lightness, chroma * Math.cos(hue), chroma * Math.sin(hue)]);
 }
 
 function median(values) {

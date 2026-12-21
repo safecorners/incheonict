@@ -72,6 +72,11 @@ export const THEME_A = {
     pencil: { opacity: 0.3 },
     buildingSurface: { wallBase: 196 / 255, layerLine: 0.1, topFold: 0.12, grain: 0.015 },
   },
+  paperTone: {
+    oldest: { year: 1960, wall: [0.9, 0.022, 80], roof: [0.955, 0.022, 80] },
+    newest: { year: 2020, wall: [0.97, 0.004, 250], roof: [0.985, 0.004, 250] },
+    unknown: { wall: [0.94, 0, 0], roof: [0.97, 0, 0] },
+  },
   post: {
     ao: { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 },
   },

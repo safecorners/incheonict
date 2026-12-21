@@ -46,6 +46,11 @@ float surfaceStands = standing( surfaceCode.g, uGrowth.x, uGrowth.y );
 transformed.y = mix( transformed.y, roofHeight( transformed.y, surfaceCode.g, surfaceStands, uUnknownHeight ), surfaceIsTop );
 transformed *= step( 0.0001, surfaceStands );`;
 
+export const TONE_FUNCTIONS = `
+float toneAge( float yearCode, float oldestCode, float newestCode ) {
+  return clamp( ( yearCode - oldestCode ) / ( newestCode - oldestCode ), 0.0, 1.0 );
+}`;
+
 export const PENCIL_FUNCTIONS = `
 float pencilFade( float eyeDistance, float reach ) {
   return 1.0 - smoothstep( 0.6 * reach, reach, eyeDistance );
@@ -72,11 +77,11 @@ diffuseColor.a *= vPencilFade;`;
 
 export const PAPER_VERTEX_DECLARATIONS = `
 varying float vHeightFraction;
-varying vec2 vPaper;`;
+varying vec3 vPaper;`;
 
 export const PAPER_VERTEX = `
 vHeightFraction = surfaceIsTop;
-vPaper = vec2( floor( surfaceCode.r * 0.5 ), standingFloors( surfaceCode.b, surfaceCode.g, surfaceStands, uUnknownHeight ) );`;
+vPaper = vec3( floor( surfaceCode.r * 0.5 ), standingFloors( surfaceCode.b, surfaceCode.g, surfaceStands, uUnknownHeight ), surfaceCode.g );`;
 
 export const PAPER_FRAGMENT_DECLARATIONS = `
 uniform float uWallBase;
@@ -85,12 +90,24 @@ uniform float uStrata;
 uniform float uLayerLine;
 uniform float uTopFold;
 uniform float uGrain;
+uniform float uTone;
+uniform vec2 uToneYears;
+uniform vec3 uToneWall[ 3 ];
+uniform vec3 uToneRoof[ 3 ];
 varying float vHeightFraction;
-varying vec2 vPaper;
-${STRATA_FUNCTIONS}`;
+varying vec3 vPaper;
+${STRATA_FUNCTIONS}
+${TONE_FUNCTIONS}
+vec3 agedPaper( vec3 oldest, vec3 newest, vec3 unknownYear, float yearCode ) {
+  if ( yearCode < 0.5 ) return unknownYear;
+  return mix( oldest, newest, toneAge( yearCode, uToneYears.x, uToneYears.y ) );
+}`;
 
 export const PAPER_FRAGMENT = `
 float surfaceStep = fwidth( vHeightFraction ) * uDpr;
 float surfaceIsWall = step( 0.00001, surfaceStep );
+vec3 surfaceWallPaper = agedPaper( uToneWall[ 0 ], uToneWall[ 1 ], uToneWall[ 2 ], vPaper.z );
+vec3 surfaceRoofPaper = agedPaper( uToneRoof[ 0 ], uToneRoof[ 1 ], uToneRoof[ 2 ], vPaper.z );
+diffuseColor.rgb = mix( diffuseColor.rgb, mix( surfaceRoofPaper, surfaceWallPaper, surfaceIsWall ), uTone );
 diffuseColor.rgb *= mix( uWallBase, 1.0, vHeightFraction );
 diffuseColor.rgb *= strataLight( vHeightFraction, vPaper.y, vPaper.x, max( surfaceStep, 0.00001 ), surfaceIsWall, uLayerLine, uTopFold, uGrain, uStrata );`;

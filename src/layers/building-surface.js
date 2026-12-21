@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { THEME } from '../theme.js';
+import { oklchToLinear } from '../color/oklab.js';
 import { YEAR_BASE } from './surface-code.js';
 import {
   GROWTH_VERTEX,
@@ -16,6 +17,7 @@ import {
 } from './surface-glsl.js';
 
 const LOOK = THEME.materials.buildingSurface;
+const TONE = THEME.paperTone;
 const DECLARATIONS = '#include <common>';
 const POSITION = '#include <begin_vertex>';
 const PROJECTION = '#include <project_vertex>';
@@ -33,6 +35,8 @@ const EVERYONE_STANDS = { year: YEAR_BASE + 10000, span_years: 1 };
 const UNLIMITED_HEIGHT_M = 100000;
 const UNKNOWN_YEAR_PLATE_M = 0.5;
 const PENCIL_REACH_M = 1500;
+
+const papersOf = (face) => [TONE.oldest, TONE.newest, TONE.unknown].map((paper) => new THREE.Vector3(...oklchToLinear(paper[face])));
 
 function requireAnchors(shaders) {
   for (const [shaderId, stages] of Object.entries(SURFACE_ANCHORS)) {
@@ -83,6 +87,10 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
     uLayerLine: { value: LOOK.layerLine },
     uTopFold: { value: LOOK.topFold },
     uGrain: { value: LOOK.grain },
+    uTone: { value: 1 },
+    uToneYears: { value: new THREE.Vector2(TONE.oldest.year - YEAR_BASE, TONE.newest.year - YEAR_BASE) },
+    uToneWall: { value: papersOf('wall') },
+    uToneRoof: { value: papersOf('roof') },
     uEye: { value: new THREE.Vector3() },
     uPencilReach: { value: PENCIL_REACH_M },
   };
@@ -107,6 +115,7 @@ export function createBuildingSurface({ shaders = THREE.ShaderLib } = {}) {
     pencilReach_m: PENCIL_REACH_M,
     shapeNormals: (normalMaterial) => patchMaterial(normalMaterial, 'building-normal', uniforms, growOnly),
     setGrowth,
+    setTone(on) { uniforms.uTone.value = on ? 1 : 0; },
     setStrata(on) { uniforms.uStrata.value = on ? 1 : 0; },
     setEye({ x, y, z }) { uniforms.uEye.value.set(x, y, z); },
     matchPixelRatio,

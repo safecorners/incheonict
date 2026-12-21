@@ -446,8 +446,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 1960년 이전의 따뜻한 종이색에서 2020년대의 차가운 종이색까지 연도로 잇는다. `tone`으로 등록한다.
 
 **수용 기준:**
-- [ ] 모든 연도에서 OKLCH `C ≤ 0.025`다. 연도를 모르면 무채색이다.
-- [ ] 볕 받는 지붕이 볕 받는 바닥보다 밝다는 관계가 모든 연도에서 지켜진다.
+- [x] 모든 연도에서 OKLCH `C ≤ 0.025`다. 연도를 모르면 무채색이다.
+- [x] 볕 받는 지붕이 볕 받는 바닥보다 밝다는 관계가 모든 연도에서 지켜진다.
 
 **검증:** `node --test tests/oklab.test.mjs tests/building-surface.test.mjs`
 

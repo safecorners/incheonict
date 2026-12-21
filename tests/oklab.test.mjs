@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { srgbToOklab, oklabToSrgb, medianColor, nearestPaletteIndex, wallTone, kMeansColors } from '../src/color/oklab.js';
+import { srgbToOklab, oklabToSrgb, medianColor, nearestPaletteIndex, wallTone, kMeansColors, oklchToLinear, linearToOklab } from '../src/color/oklab.js';
 
 const BLACK = [0, 0, 0];
 const WHITE = [255, 255, 255];
@@ -193,5 +193,26 @@ describe('kMeansColors (고정 시드 k-평균)', () => {
 
   test('점이 없으면 빈 배열이다', () => {
     assert.deepEqual(kMeansColors([], { k: 8, seed: 1 }), []);
+  });
+});
+
+describe('oklchToLinear · linearToOklab (8비트로 자르지 않는 변환)', () => {
+  test('명도 L의 무채색은 선형 값이 모두 L³이다', () => {
+    for (const lightness of [0.2, 0.9, 1]) for (const channel of oklchToLinear([lightness, 0, 0])) assert.ok(Math.abs(channel - lightness ** 3) < 1e-6);
+  });
+
+  test('명도, 채도, 색상각이 왕복한다', () => {
+    for (const [lightness, chroma, hue_deg] of [[0.9, 0.022, 80], [0.97, 0.004, 250], [0.6, 0.1, 320]]) {
+      const [l, a, b] = linearToOklab(oklchToLinear([lightness, chroma, hue_deg]));
+      assert.ok(Math.abs(l - lightness) < 1e-6);
+      assert.ok(Math.abs(Math.hypot(a, b) - chroma) < 1e-6);
+      assert.ok(Math.abs((((Math.atan2(b, a) * 180) / Math.PI + 360) % 360) - hue_deg) < 1e-2);
+    }
+  });
+
+  test('80°는 붉은 기가 많은 따뜻한 색, 250°는 푸른 기가 많은 차가운 색이다', () => {
+    const [warmRed, , warmBlue] = oklchToLinear([0.9, 0.022, 80]);
+    const [coldRed, , coldBlue] = oklchToLinear([0.97, 0.004, 250]);
+    assert.ok(warmRed > warmBlue && coldBlue > coldRed);
   });
 });

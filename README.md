@@ -1,6 +1,6 @@
 # 인천 내륙 3D 지도 — three.js 성능 탐험
 
-건물 214,581동이 든 인천 내륙(강화·옹진·영종 제외) 3D 지도를 **HTML 파일 하나**로 만들고, 그 파일이 열리며 모눈종이 위 와이어에서 완성된 지도로 쌓여 가는 과정이 **실제 로딩 그 자체**가 되게 했다. 기법 11개를 패널에서 켜고 끄며 같은 측정 틀로 쟀다. V5에서 더한 기법(`develop`, `strata`)은 아래 결과 표에 없다.
+건물 214,581동이 든 인천 내륙(강화·옹진·영종 제외) 3D 지도를 **HTML 파일 하나**로 만들고, 그 파일이 열리며 모눈종이 위 와이어에서 완성된 지도로 쌓여 가는 과정이 **실제 로딩 그 자체**가 되게 했다. 기법 11개를 패널에서 켜고 끄며 같은 측정 틀로 쟀다. V5에서 더한 기법(`develop`, `strata`, `tone`)은 아래 결과 표에 없다.
 
 - 지도: **https://safecorners.github.io/incheonict/** (JSON 빌드 변형: [`variants/incheon-map-codec-json.html`](https://safecorners.github.io/incheonict/variants/incheon-map-codec-json.html), 98 MiB)
 - 스펙: [SPEC.md](SPEC.md) · 계획: [tasks/plan.md](tasks/plan.md), [tasks/todo.md](tasks/todo.md) · 전 과정 기록: [docs/process-log.md](docs/process-log.md)
@@ -53,6 +53,7 @@ V3(2026-12-14)에서 지도가 화면의 주인공이 되도록 패널을 접었
 | `ao` AO 해상도 | [`src/render/ao.js`](src/render/ao.js), [`src/techniques/ao.js`](src/techniques/ao.js) | three 0.187.0 addons의 `GTAOPass`. 건물에 법선 속성이 없어 법선 패스도 `flatShading`으로 그린다. 슬라이더(25~100 %)는 GTAO 버퍼만 줄인다. 움직이는 동안은 미리 만들어 둔 픽셀 비율 1.5, GTAO 50 % 합성기로 바꿔 그린다 |
 | `develop` 현상 | [`src/render/develop.js`](src/render/develop.js), [`src/techniques/develop.js`](src/techniques/develop.js) | 멈춘 화면에서 프레임마다 표본 한 장을 HalfFloat 타깃에 쌓는다(픽셀 위치, 반지름 0.5° 해, 고도 15° 위의 하늘). 한 프레임이 멈추지 않도록 64장을 나눠 그리고, 8장부터 보여 준다. 그림자가 켜져 있어야 동작한다. 아직 재지 않았다 |
 | `strata` 켜와 선 | [`src/layers/building-surface.js`](src/layers/building-surface.js), [`src/layers/surface-glsl.js`](src/layers/surface-glsl.js) | 벽에 층 선과 꼭대기 0.85 px의 밝은 윗선을 긋고 건물마다 종이 명도를 ±1.5 % 흩는다. 정점 색 자리(Uint8×3)를 `surfaceCode`로 바꿔 써서 정점 버퍼는 그대로다. 선이 화면 픽셀보다 촘촘해지면 농도가 0으로 간다. 1.5 km 안의 조각에는 로딩 와이어 가운데 20° 이상 꺾인 모서리만 연필선으로 남긴다([`src/layers/wire-stage.js`](src/layers/wire-stage.js)) |
+| `tone` 흰색의 온도 | [`src/layers/building-surface.js`](src/layers/building-surface.js), [`src/color/oklab.js`](src/color/oklab.js) | 사용승인연도로 종이색을 잇는다. 1960년까지는 따뜻한 종이(OKLCH L 0.90, C 0.022, h 80), 2020년대는 차가운 종이(L 0.97, C 0.004, h 250)다. 연도를 모르면 무채색이다. 채도는 0.025를 넘지 않는다 |
 | `dpr` 픽셀 비율 | [`src/techniques/dpr.js`](src/techniques/dpr.js) | 1 / 1.5 / 2. 실제 비율은 `min(고른 값, 화면 devicePixelRatio)`다 |
 | `glass` 글래스 패널 | [`src/index.html`](src/index.html), [`src/theme.js`](src/theme.js) | 모든 패널에 `backdrop-filter: blur(18px) saturate(1.6)`. 미지원이면 불투명 바탕. 글자 대비는 지도에서 가장 어두운 면 색 위에서 WCAG AA 4.5:1을 테스트로 지킨다 |
 
@@ -193,6 +194,7 @@ URL 쿼리(새로고침 기법은 패널이 이 플래그를 바꿔 다시 연�
 | `?shadow=off` | 그림자 끔 |
 | `?ao=<25~100>`, `?ao=off` | AO 해상도(%) |
 | `?develop=off` | 멈춘 화면의 현상 끔 |
+| `?tone=off` | 지어진 해에 따른 종이색 끔(모두 같은 흰색) |
 | `?strata=off` | 층 선·윗선·연필선과 종이 명도 차이 끔 |
 | `?dpr=1`, `?dpr=1.5` | 픽셀 비율 (기본 2) |
 | `?glass=off` | 글래스 끔(불투명 카드) |

@@ -202,6 +202,13 @@ describe('TECHNIQUES (실제 등록 표)', () => {
     assert.equal(parseFlags('', TECHNIQUES).state.strata, true);
   });
 
+  test('흰색의 온도(tone)는 켬·끔이고 기본은 켬, ?tone=off로 끄며 실행 중에 바로 바뀐다(runtime)', () => {
+    const tone = TECHNIQUES.find((t) => t.id === 'tone');
+    assert.deepEqual([tone.default, tone.apply], [true, 'runtime']);
+    assert.equal(parseFlags('?tone=off', TECHNIQUES).state.tone, false);
+    assert.equal(parseFlags('', TECHNIQUES).state.tone, true);
+  });
+
   test('현상(develop)은 켬·끔이고 기본은 켬, ?develop=off로 끄며 실행 중에 바로 바뀐다(runtime)', () => {
     const develop = TECHNIQUES.find((t) => t.id === 'develop');
     assert.deepEqual([develop.default, develop.apply], [true, 'runtime']);

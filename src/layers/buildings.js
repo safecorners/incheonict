@@ -343,6 +343,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     },
     setShadows: (on) => faces.setShadows(on),
     shapeNormals: surface.shapeNormals,
+    setTone: surface.setTone,
     setStrata(on) {
       surface.setStrata(on);
       pencil.setEnabled(on);

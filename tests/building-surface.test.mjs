@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 
 import { THEME } from '../src/theme.js';
 import { scalarFunctions } from './fixtures/glsl.mjs';
-import { GROWTH_FUNCTIONS, PENCIL_FUNCTIONS, STRATA_FUNCTIONS } from '../src/layers/surface-glsl.js';
+import { linearToOklab } from '../src/color/oklab.js';
+import { hexToLinear, luminance } from '../src/techniques/exposure.js';
+import { GROWTH_FUNCTIONS, PENCIL_FUNCTIONS, STRATA_FUNCTIONS, TONE_FUNCTIONS } from '../src/layers/surface-glsl.js';
 
 const { createBuildingSurface, SURFACE_ANCHORS } = await import('../src/layers/building-surface.js');
 const { ShaderLib } = await import('three');
@@ -307,5 +309,78 @@ describe('연필선 재질', () => {
     assert.deepEqual({ ...uniforms.uEye.value }, { x: 10, y: 20, z: 30 });
     assert.equal(uniforms.uPencilReach.value, surface.pencilReach_m);
     assert.equal(surface.pencilReach_m, 1500);
+  });
+});
+
+describe('흰색의 온도 (tone)', () => {
+  const { toneAge } = scalarFunctions(TONE_FUNCTIONS);
+  const { uniforms } = compiled(createBuildingSurface().paper, 'lambert');
+  const [WALL, ROOF] = [0, 1];
+  const linear = ({ x, y, z }) => [x, y, z];
+  const paperOf = (year, face) => {
+    const [old, recent, unknown] = (face === WALL ? uniforms.uToneWall : uniforms.uToneRoof).value.map(linear);
+    if (year === 0) return unknown;
+    const { x: oldest, y: newest } = uniforms.uToneYears.value;
+    const age = toneAge(year - 1800, oldest, newest);
+    return old.map((c, i) => c * (1 - age) + recent[i] * age);
+  };
+  const oklch = (rgb) => {
+    const [lightness, a, b] = linearToOklab(rgb);
+    return { lightness, chroma: Math.hypot(a, b), warmth: b };
+  };
+  const YEARS = Array.from({ length: 2055 - 1801 + 1 }, (_, i) => 1801 + i);
+
+  test('벽은 1960년까지 L 0.90, C 0.022, h 80이고 2020년대는 L 0.97, C 0.004, h 250이다', () => {
+    for (const year of [1881, 1930, 1960]) {
+      const { lightness, chroma, warmth } = oklch(paperOf(year, WALL));
+      assert.ok(Math.abs(lightness - 0.9) < 1e-4 && Math.abs(chroma - 0.022) < 1e-4 && warmth > 0, String(year));
+    }
+    for (const year of [2020, 2026]) {
+      const { lightness, chroma, warmth } = oklch(paperOf(year, WALL));
+      assert.ok(Math.abs(lightness - 0.97) < 1e-4 && Math.abs(chroma - 0.004) < 1e-4 && warmth < 0, String(year));
+    }
+  });
+
+  test('모든 연도에서 벽과 지붕의 채도가 0.025 이하다', () => {
+    for (const year of YEARS) for (const face of [WALL, ROOF]) assert.ok(oklch(paperOf(year, face)).chroma <= 0.025, `${year} ${face}`);
+  });
+
+  test('새 건물일수록 밝고 덜 따뜻하다 (중간에 뒤집히지 않는다)', () => {
+    for (const face of [WALL, ROOF]) {
+      for (let k = 1; k < YEARS.length; k++) {
+        const [before, after] = [oklch(paperOf(YEARS[k - 1], face)), oklch(paperOf(YEARS[k], face))];
+        assert.ok(after.lightness >= before.lightness - 1e-12 && after.warmth <= before.warmth + 1e-12, String(YEARS[k]));
+      }
+    }
+  });
+
+  test('연도를 모르면 무채색이고 명도는 양 끝 사이다', () => {
+    for (const face of [WALL, ROOF]) {
+      const { lightness, chroma } = oklch(paperOf(0, face));
+      assert.ok(chroma < 1e-4);
+      assert.ok(lightness > oklch(paperOf(1960, face)).lightness && lightness < oklch(paperOf(2026, face)).lightness);
+    }
+  });
+
+  test('볕 받는 지붕은 모든 연도에서, 종이 난수가 가장 어두울 때도 볕 받는 바닥보다 밝다', () => {
+    const ground = luminance(hexToLinear(THEME.scene.map.ground));
+    const darkest = 1 - THEME.materials.buildingSurface.grain;
+    for (const year of [0, ...YEARS]) assert.ok(luminance(paperOf(year, ROOF)) * darkest > ground * 1.05, `${year}: ${luminance(paperOf(year, ROOF)) * darkest} ≤ ${ground}`);
+  });
+
+  test('지붕은 같은 해의 벽보다 밝고, 어떤 색도 1을 넘지 않는다', () => {
+    for (const year of [0, ...YEARS]) {
+      assert.ok(luminance(paperOf(year, ROOF)) > luminance(paperOf(year, WALL)), String(year));
+      for (const channel of [...paperOf(year, ROOF), ...paperOf(year, WALL)]) assert.ok(channel > 0 && channel <= 1);
+    }
+  });
+
+  test('기본으로 켜져 있고 uniform 하나로 끄면 원래 종이색을 쓴다', () => {
+    const surface = createBuildingSurface();
+    const patched = compiled(surface.paper, 'lambert');
+    assert.equal(patched.uniforms.uTone.value, 1);
+    surface.setTone(false);
+    assert.equal(patched.uniforms.uTone.value, 0);
+    assert.match(patched.fragmentShader, /diffuseColor\.rgb = mix\( diffuseColor\.rgb, [^;]+, uTone \);/);
   });
 });
