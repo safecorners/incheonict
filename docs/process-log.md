@@ -3114,3 +3114,15 @@ $ node scripts/smoke-ui.mjs --viewport 375x812
 - **확인**
   - 따로 확인: `node --test tests/` 1324개 통과.
   - iso photo·palette 두 장을 직접 열어 위 설명과 맞는지 봤다.
+
+### V4 마무리 및 결론: 흰 모형 유지, Arena로 V5 «두 개의 해» 방향 확정 (2026-12-21)
+
+- **사람 판정**: 원근·위에서·아이소메트릭 9장(`docs/perf/screens/v4/roof-*.png`)을 비교한 결과, 단순 압출 프리즘에 사실적·팔레트 색을 입히면 외벽·지붕 디테일의 부재가 도드라지고 2 m 래스터 바닥이 얼룩져 **«추상적인 흰 모형이 더 낫다»**고 판정해 채색을 기각했다.
+- **코드·데이터 정리**:
+  - 제거: `roof-color` 빌드 변형, `src/layers/roof-color.js`, `src/layers/ground-color.js`, 정사영상 정제·확인 그림 스크립트(`roof-colors.mjs`, `ground-colors.mjs`, `roof-overlay.mjs`, `ground-overlay.mjs`, `tiff.mjs`, `ngii-sheet.mjs`, `roof-sample.mjs`, `png.mjs`), `maps/processed/incheon/{roof,ground}-colors.json`, 관련 테스트.
+  - 보존(V5 재사용): `src/render/camera-views.js`, `src/camera-fit.js`(아이소메트릭·90° 회전), `src/render/ao.js` 직교 카메라 지원, `src/color/oklab.js`, `src/layers/flat-order.js`, `src/ui/panel.js` 보기 라디오, `tests/fixtures/fake-dom.mjs`, 비교 스크린샷(`docs/perf/screens/v4/`).
+  - 정리 후 검증: `node --test tests/` 974개 통과, `dist/incheon-map.html` 14.24 MiB(gzip 6.84 MiB), `verify.mjs` 통과.
+- **다음 방향 탐색 (Arena)**:
+  - «추상적 흰 모형 완성도 돌파»를 주제로 3개 모델 계열(Claude Opus 5.5, Codex GPT-6.3 Astra, Gemini) 독립 후보를 병렬 실행하고 타 벤더(Claude Sonnet 5.5)로 블라인드 교차 심사했다.
+  - 자체 채점과 교차 심사(24.5/25점) 모두 **«두 개의 해»**를 베이스로 선정했고, 나머지 두 후보에서 6개 항목(보호구역 반경 정직성·기호 피킹, `ao.js` 불필요 그림자 재렌더 제거 + iso 전용 `views.turn` 성능 측정, `fwidth` 연속 소멸 + 윗선 접힘, 저고도 `normalBias` 동적 보정, Stage 5 650 ms 램프업, 대표 동네 북마크 칩)을 통합했다.
+  - 사람이 «두 개의 해» 방향(특히 멈추면 사진처럼 현상되는 아이디어)과 V4 정리 → V5 스펙 순서를 승인했다.

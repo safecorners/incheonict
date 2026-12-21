@@ -184,8 +184,6 @@ URL 쿼리(새로고침 기법은 패널이 이 플래그를 바꿔 다시 연�
 | `?stream=off` | 와이어 없이 모든 조각을 받은 뒤 면을 한꺼번에 |
 | `?lod=<500~8000>`, `?lod=off` | 단순화 거리(m) |
 | `?roof` | 단순화 형상을 지붕면으로 (기본 `box`) |
-| `?roof=white\|photo\|palette` | `roof-color` 변형에서만: 처음 건물 색 (기본 `photo`). 기본 빌드에서는 모르는 플래그다 |
-| `?view=iso\|perspective` | `roof-color` 변형에서만: 처음 보기 (기본 `perspective`). `iso`는 직교 카메라 아이소메트릭이다. 기본 빌드에서는 모르는 플래그다 |
 | `?shadow=off` | 그림자 끔 |
 | `?ao=<25~100>`, `?ao=off` | AO 해상도(%) |
 | `?dpr=1`, `?dpr=1.5` | 픽셀 비율 (기본 2) |
@@ -195,38 +193,15 @@ URL 쿼리(새로고침 기법은 패널이 이 플래그를 바꿔 다시 연�
 
 플래그는 `?worker=off&ao=50#perf`처럼 섞어 쓴다. `codec`은 플래그가 아니라 빌드 변형이다.
 
-## 채색 실험 (V4, 로컬 빌드만)
+## 채색 실험 기록 (V4 — 기각, 흰 모형 유지)
 
-흰 모형을 사진에서 뽑은 지붕 색으로 칠해 보는 실험이다. 국토지리정보원 정사영상 두 도엽(37611005, 37611015, 2025 촬영, 25 cm)에서 건물 5,453동의 지붕 색을 뽑았다. 이 색은 빌드 변형 `roof-color`에만 들어가고, 공개 페이지와 기본 빌드는 그대로다.
+흰 모형을 국토지리정보원 정사영상(2025 촬영, 25 cm, 도엽 37611005·37611015)에서 뽑은 지붕 색과 2 m 바닥 분류 색으로 칠해 보는 실험을 진행했다. 원근(비스듬히·위에서)과 아이소메트릭(직교 35.26°) 세 시점에서 흰 모형·사진 색·팔레트 8색을 비교한 결과, 단순 평지붕 압출 기하에는 **추상적인 흰 모형이 가장 설득력 있다**고 결론 내려 채색을 기각했다. 실험용 `roof-color` 변형과 정사영상 정제 코드는 제거했고 비교 스크린샷과 아이소메트릭·OKLab 공용 모듈만 남겼다. 과정과 결정은 [docs/process-log.md](docs/process-log.md)와 [SPEC.md](SPEC.md) 부록 A·C에 있다.
 
-- **흰 모형**: 지금 화면
-- **1안 사진 색**: 지붕은 사진의 대표색이고, 벽은 그 색을 밝고 옅게 만든 톤이다
-- **2안 팔레트**: 사진 색을 일러스트 팔레트 8색 중 가까운 색으로 바꾼다
-
-변형은 차이나타운 가까운 시점으로 열린다. 레이어 패널의 «건물 색» 라디오나 `?roof=`로 세 안을 새로고침 없이 바꾼다. 세 안의 draw call과 삼각형 수는 같다.
-
-레이어 패널의 «보기» 라디오나 `?view=iso`로 아이소메트릭 보기(직교 카메라, 올려본 각 35.26°)로 바꾼다. 아이소메트릭에서는 끌면 옮기고, 휠로 확대하며, ⟲ ⟳ 버튼이나 `Q`/`E`로 90°씩 돌린다. 자유 회전은 원근 보기에 남긴다.
-
-| | 흰 모형 | 1안 사진 색 | 2안 팔레트 |
+| | 흰 모형 (유지) | 1안 사진 색 (기각) | 2안 팔레트 (기각) |
 |---|---|---|---|
+| 아이소메트릭 | ![](docs/perf/screens/v4/roof-iso-white.png) | ![](docs/perf/screens/v4/roof-iso-photo.png) | ![](docs/perf/screens/v4/roof-iso-palette.png) |
 | 비스듬히 | ![](docs/perf/screens/v4/roof-oblique-white.png) | ![](docs/perf/screens/v4/roof-oblique-photo.png) | ![](docs/perf/screens/v4/roof-oblique-palette.png) |
 | 위에서 | ![](docs/perf/screens/v4/roof-top-white.png) | ![](docs/perf/screens/v4/roof-top-photo.png) | ![](docs/perf/screens/v4/roof-top-palette.png) |
-
-다시 만들려면 정사영상 두 장을 사람이 받아 `maps/raw/manual/ngii-ortho/`에 둔다(방법은 [maps/raw/manual/README.md](maps/raw/manual/README.md)). 그다음 정제 → 변형 빌드 → 비교 스크린샷 순서로 돌린다. 지붕 색 결과 `maps/processed/incheon/roof-colors.json`은 저장소에 있으므로, 변형 빌드만 할 때는 원본이 없어도 된다.
-
-```bash
-node scripts/process.mjs --region incheon roofcolors
-```
-
-```bash
-node scripts/build.mjs --region incheon --variant roof-color
-```
-
-```bash
-node scripts/smoke-ui.mjs --url file://$PWD/dist/variants/incheon-map-roof-color.html --shots docs/perf/screens/v4
-```
-
-정합과 보안 처리 판정을 확인한 그림은 `node scripts/roof-overlay.mjs --area chinatown`(또는 `inner-harbor`, `--swatches`)로 만든다. 과정과 결정은 [docs/process-log.md](docs/process-log.md)의 «V4: 채색 실험»에 있다.
 
 ## 다시 만들기
 
