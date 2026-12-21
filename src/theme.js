@@ -61,15 +61,13 @@ export const THEME_A = {
       roadSwatch: '#83888f',
     },
     buildings: { face: '#f9f9f7', swatch: '#b9bec6', wire: '#7b8594', select: INK },
-    facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00' },
+    facilities: { hydrant: '#1f5fbf', station: '#d7261e', schoolzone: '#e89a00', paper: '#f9f9f7', stem: '#b7b4ad' },
     halo: INK,
     lights: { sky: '#dfe8f2', ground: '#dfd8cb', sun: '#fff1dc' },
   },
   materials: {
     selectFill: { opacity: 0.16 },
     halo: { opacity: 0.85 },
-    schoolzoneFill: { opacity: 0.16 },
-    schoolzoneLine: { opacity: 0.85 },
   },
   post: {
     ao: { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 },

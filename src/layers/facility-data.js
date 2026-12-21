@@ -14,6 +14,7 @@ const SHARED_MARKER_PX = 2.5;
 const HYDRANT_FAR_PX = 1;
 const MIN_MARKER_RADIUS_M = 1.5;
 const STATION_SIZE_FACTOR = 2.6;
+const SCHOOLZONE_SIGN_SIZE_FACTOR = 1.6;
 
 export function hydrantMarkerPx(distance_m, { near_m = 1500, fit_m }) {
   if (distance_m <= near_m) return SHARED_MARKER_PX;
@@ -30,6 +31,12 @@ export function facilityMarkerRadii(distance_m, { fov_deg, viewportH_px, fit_m }
 export function stationMarkerRadius(sharedRadius_m) {
   return sharedRadius_m * STATION_SIZE_FACTOR;
 }
+
+export function schoolzoneSignRadius(sharedRadius_m) {
+  return sharedRadius_m * SCHOOLZONE_SIGN_SIZE_FACTOR;
+}
+
+const exampleCircleNotice = (radius_m) => `위치 기준 ${radius_m} m 예시 원 · 실제 지정 경계 자료 없음`;
 
 const row = (label, value) => (value === undefined || value === null || value === '' ? null : [label, String(value)]);
 const compact = (rows) => rows.filter(Boolean);
@@ -62,7 +69,7 @@ export function schoolzoneCard(z) {
       row('주소', z.address),
       row('관할 경찰서', z.police),
       z.cctv === undefined ? null : row('CCTV', `${z.cctv}대`),
-      row('표시 반경', `${z.radius_m} m`),
+      row('표시 반경', exampleCircleNotice(z.radius_m)),
       row('관리기관', z.institution),
       row('기준일', z.referenceDate),
     ]),

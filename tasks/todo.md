@@ -106,12 +106,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 300 m 원을 상시 그리지 않는다. 시설 위치에 작은 모형 표지만 두고, 클릭과 마우스 오버는 그 표지 면에서만 잡는다. 카드의 «표시 반경 300 m» 줄을 고지 문구로 바꾼다.
 
 **수용 기준:**
-- [ ] 표지에서 100 m 떨어진 바닥을 눌러도 보호구역이 잡히지 않는다.
-- [ ] 카드에 «위치 기준 300 m 예시 원 · 실제 지정 경계 자료 없음»이 항상 있다.
-- [ ] 쉴 때 표지는 종이색이다(유채색 없음).
+- [x] 표지에서 100 m 떨어진 바닥을 눌러도 보호구역이 잡히지 않는다.
+- [x] 카드에 «위치 기준 300 m 예시 원 · 실제 지정 경계 자료 없음»이 항상 있다.
+- [x] 쉴 때 표지는 종이색이다(유채색 없음).
 
 **검증:**
-- [ ] `node --test tests/schoolzones.test.mjs tests/facility-data.test.mjs`
+- [x] `node --test tests/schoolzones.test.mjs tests/facility-data.test.mjs`
 
 **의존:** Task 2
 

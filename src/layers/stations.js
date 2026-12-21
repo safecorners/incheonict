@@ -15,8 +15,8 @@ export function createStationLayer({ stations }) {
     { kind: '안전센터', geometry: new THREE.CylinderGeometry(1, 1, 2.4, 20).translate(0, 1.2, 0) },
   ].map((p) => {
     const items = stations.filter((s) => s.kind === p.kind);
-    const markers = createMarkers({ name: `stations-${p.kind}`, coords: items.map((s) => s.coord), geometry: p.geometry, material });
-    group.add(markers.mesh);
+    const markers = createMarkers({ name: `stations-${p.kind}`, coords: items.map((s) => s.coord), parts: [{ geometry: p.geometry, material }] });
+    group.add(markers.object3d);
     return { ...p, items, markers };
   });
 
@@ -29,8 +29,8 @@ export function createStationLayer({ stations }) {
     countByKind: Object.fromEntries(parts.map((p) => [p.kind, p.items.length])),
     setMarkerScale(radii) { for (const p of parts) p.markers.setScale(stationMarkerRadius(radii.shared)); },
     pick(hit) {
-      const part = parts.find((p) => p.markers.mesh === hit.object);
-      if (!part || hit.instanceId == null) return null;
+      const part = parts.find((p) => p.markers.pickedIndex(hit) !== null);
+      if (!part) return null;
       const pos = part.markers.positions[hit.instanceId];
       return { ...stationCard(part.items[hit.instanceId]), at: [pos.x, pos.z], radius_m: part.markers.scale() };
     },

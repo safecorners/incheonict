@@ -73,6 +73,32 @@ export class PlaneGeometry extends BufferGeometry {
   rotateX() { return this; }
 }
 
+class ShapedGeometry extends BufferGeometry {
+  constructor(...parameters) { super(); this.parameters = parameters; this.offset = [0, 0, 0]; }
+  translate(x, y, z) { this.offset = [x, y, z]; return this; }
+  rotateX() { return this; }
+}
+
+export class BoxGeometry extends ShapedGeometry {}
+export class CircleGeometry extends ShapedGeometry {}
+export class ConeGeometry extends ShapedGeometry {}
+export class CylinderGeometry extends ShapedGeometry {}
+export class RingGeometry extends ShapedGeometry {}
+export class SphereGeometry extends ShapedGeometry {}
+
+export class Quaternion {}
+
+export class Matrix4 {
+  constructor() { this.position = null; this.scale = null; }
+  compose(position, quaternion, scale) {
+    this.position = [position.x, position.y, position.z];
+    this.scale = [scale.x, scale.y, scale.z];
+    return this;
+  }
+  copy(m) { this.position = m.position; this.scale = m.scale; this.version = m.version; return this; }
+  equals(m) { return this.version === m.version; }
+}
+
 export class Path {
   constructor(points = []) { this.points = points; }
 }
@@ -95,6 +121,7 @@ export const LinearMipmapLinearFilter = 'LinearMipmapLinearFilter';
 export const NormalBlending = 'NormalBlending';
 export const MultiplyBlending = 'MultiplyBlending';
 export const CustomBlending = 'CustomBlending';
+export const MinEquation = 'MinEquation';
 export const OneFactor = 'OneFactor';
 export const OneMinusSrcAlphaFactor = 'OneMinusSrcAlphaFactor';
 
@@ -167,6 +194,19 @@ export class Mesh extends Object3D {
 }
 
 export class LineSegments extends Mesh {}
+
+export class InstancedMesh extends Mesh {
+  constructor(geometry, material, count) {
+    super(geometry, material);
+    this.isInstancedMesh = true;
+    this.count = count;
+    this.instanceMatrix = { needsUpdate: false, matrices: new Array(count).fill(null) };
+  }
+  setMatrixAt(i, matrix) { this.instanceMatrix.matrices[i] = { position: matrix.position, scale: matrix.scale }; }
+  computeBoundingSphere() {}
+  computeBoundingBox() {}
+  raycast(raycaster, intersects) { intersects.push({ object: this, instanceId: 0 }); }
+}
 
 export class Scene extends Object3D {}
 

@@ -2,13 +2,26 @@ import * as THREE from 'three';
 
 import { toLocal } from '../geo/project.js';
 
-export function createMarkers({ name, coords, geometry, material, heightScale = 1 }) {
-  const mesh = new THREE.InstancedMesh(geometry, material, coords.length);
-  mesh.name = name;
+function raycastOnlyWhileShown(raycaster, intersects) {
+  if (this.visible) THREE.InstancedMesh.prototype.raycast.call(this, raycaster, intersects);
+}
+
+export function createMarkers({ name, coords, parts }) {
+  const group = new THREE.Group();
+  group.name = name;
   const positions = coords.map((c) => {
     const [x, z] = toLocal(c);
     return new THREE.Vector3(x, 0, z);
   });
+  const meshes = parts.map(({ geometry, material }) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, coords.length);
+    mesh.name = name;
+    mesh.raycast = raycastOnlyWhileShown;
+    group.add(mesh);
+    return mesh;
+  });
+  const [{ instanceMatrix: sharedMatrix }] = meshes;
+  for (const mesh of meshes) mesh.instanceMatrix = sharedMatrix;
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -17,13 +30,22 @@ export function createMarkers({ name, coords, geometry, material, heightScale = 
   function setScale(radius_m) {
     if (radius_m === current) return;
     current = radius_m;
-    s.set(radius_m, radius_m * heightScale, radius_m);
-    for (let i = 0; i < positions.length; i++) mesh.setMatrixAt(i, m.compose(positions[i], q, s));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    mesh.computeBoundingBox?.();
+    s.set(radius_m, radius_m, radius_m);
+    positions.forEach((p, i) => meshes[0].setMatrixAt(i, m.compose(p, q, s)));
+    sharedMatrix.needsUpdate = true;
+    for (const mesh of meshes) {
+      mesh.computeBoundingSphere();
+      mesh.computeBoundingBox();
+    }
   }
   setScale(10);
 
-  return { mesh, positions, setScale, scale: () => current };
+  return {
+    object3d: group,
+    meshes,
+    positions,
+    setScale,
+    scale: () => current,
+    pickedIndex: (hit) => (meshes.includes(hit.object) && hit.instanceId != null ? hit.instanceId : null),
+  };
 }
