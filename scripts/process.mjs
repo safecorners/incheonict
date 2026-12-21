@@ -5,10 +5,8 @@ import { processHydrants } from './process/hydrants.mjs';
 import { processSchoolzones } from './process/schoolzones.mjs';
 import { processStations } from './process/stations.mjs';
 import { processBuildings } from './process/buildings.mjs';
-import { processRoofColors } from './process/roof-colors.mjs';
-import { processGroundColors } from './process/ground-colors.mjs';
 
-const STEPS = { osm: processOsm, hydrants: processHydrants, schoolzones: processSchoolzones, stations: processStations, buildings: processBuildings, roofcolors: processRoofColors, groundcolors: processGroundColors };
+const STEPS = { osm: processOsm, hydrants: processHydrants, schoolzones: processSchoolzones, stations: processStations, buildings: processBuildings };
 
 runMain(async (args) => {
   const { region: id, rest } = parseRegionArgs(args);
