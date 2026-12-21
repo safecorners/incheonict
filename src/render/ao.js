@@ -36,7 +36,7 @@ function scaleBuffersWith(gtao, scaleNow) {
   return applyScale;
 }
 
-function createPost({ renderer, scene, camera, aoCamera, quality }) {
+function createPost({ renderer, scene, camera, aoCamera, quality, shapeNormals }) {
   const size = renderer.getSize(new THREE.Vector2());
   const pixelRatio = quality.pixelRatio();
   const target = new THREE.WebGLRenderTarget(size.x * pixelRatio, size.y * pixelRatio, { type: THREE.HalfFloatType, samples: COMPOSER_MSAA_SAMPLES });
@@ -47,6 +47,7 @@ function createPost({ renderer, scene, camera, aoCamera, quality }) {
   composer.addPass(scenePass);
   const gtao = new GTAOPass(scene, aoCamera, size.x * pixelRatio, size.y * pixelRatio);
   normalsFromFacesLikeBuildings(gtao.normalMaterial);
+  shapeNormals(gtao.normalMaterial);
   const applyResolution = scaleBuffersWith(gtao, quality.resolutionScale);
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
@@ -65,7 +66,7 @@ function pointPassesAt(post, camera, aoCamera) {
 
 const newCameraLike = (camera) => (camera.isOrthographicCamera ? new THREE.OrthographicCamera() : new THREE.PerspectiveCamera());
 
-export function createAo({ renderer, scene, camera, look }) {
+export function createAo({ renderer, scene, camera, look, shapeNormals = () => {} }) {
   keepScreenLinesOutOfAo(scene, camera);
   const aoCameras = new Map();
   const aoCameraFor = (source) => {
@@ -106,7 +107,7 @@ export function createAo({ renderer, scene, camera, look }) {
     if (!enabled) return;
     for (const kind of kept) {
       if (posts.has(kind)) continue;
-      const post = createPost({ renderer, scene, camera: viewCamera, aoCamera, quality: qualities[kind] });
+      const post = createPost({ renderer, scene, camera: viewCamera, aoCamera, quality: qualities[kind], shapeNormals });
       pointPassesAt(post, viewCamera, aoCamera);
       applyMaterial(post);
       applyStrength(post);

@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+
 let nextAttributeId = 1;
+
+export const { ShaderLib } = JSON.parse(readFileSync(new URL('./three-shaders.json', import.meta.url), 'utf8'));
 
 export const releasedByDispose = [];
 
@@ -302,6 +306,7 @@ class Material {
 }
 
 export class MeshLambertMaterial extends Material {}
+export class MeshDepthMaterial extends Material {}
 export class MeshBasicMaterial extends Material {
   constructor(params = {}) {
     super({ color: new Color(), opacity: 1, ...params });

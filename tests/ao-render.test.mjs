@@ -9,7 +9,7 @@ const { Scene, Group, PerspectiveCamera, OrthographicCamera, HalfFloatType } = a
 
 const LOOK = { radiusPerViewMeter: 0.004, minRadius_m: 3, maxRadius_m: 40, thicknessPerRadius: 2, distanceExponent: 1.5, scale: 1, blendIntensity: 0.9 };
 
-function setup() {
+function setup(options) {
   composers.length = 0;
   const direct = [];
   const renderer = {
@@ -25,7 +25,7 @@ function setup() {
   scene.add(roads);
   scene.add(buildings);
   const camera = new PerspectiveCamera();
-  const ao = createAo({ renderer, scene, camera, look: LOOK });
+  const ao = createAo({ renderer, scene, camera, look: LOOK, ...options });
   return { renderer, scene, camera, roads, buildings, direct, ao };
 }
 const bit = (layer) => 1 << layer;
@@ -55,6 +55,15 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
     assert.equal(direct.length, 1);
     ao.setEnabled(true);
     assert.equal(composers.length, 1);
+  });
+
+  test('합성기를 만들 때마다 그 GTAO의 법선 재질을 건물 모양에 맞춘다 (자란 높이와 법선이 어긋나지 않게)', () => {
+    const shaped = [];
+    const { ao } = setup({ shapeNormals: (material) => shaped.push(material) });
+    ao.keep(['full', 'light']);
+    ao.setEnabled(true);
+    assert.equal(composers.length, 2);
+    assert.deepEqual(shaped, composers.map((composer) => composer.passes.find((p) => p instanceof GTAOPass).normalMaterial));
   });
 
   test('합성 버퍼는 화면 픽셀 크기의 HalfFloat MSAA이고, 크기·픽셀 비율 변경을 따라간다', () => {

@@ -387,7 +387,7 @@ const shadowCasters = {
 function createFinish() {
   const sunShadow = createSunShadow({ renderer, sun, casters: shadowCasters, ground: groundOf(base.extent), plateColorFor: (direction) => groundPlateColor(skylight, direction) });
   scene.add(sunShadow.object3d);
-  const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
+  const ao = createAo({ renderer, scene, camera, look: THEME.post.ao, shapeNormals: buildingLayer.shapeNormals });
   ao.setCamera(views.camera);
   const develop = createDevelop({ renderer, scene, hemisphere, sunShadow, sunPosition, sunRadius_deg: THEME.develop.sunRadius_deg });
   const sampleTimer = stillRun ? timeSamples({ develop, drawInfo: renderer.info.render, finishGpu: gpuWaiter(renderer.getContext()) }) : null;

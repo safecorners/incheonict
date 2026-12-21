@@ -396,8 +396,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** `src/layers/building-surface.js`가 `onBeforeCompile`로 Lambert에 표면 코드를 넣는다. `customDepthMaterial`, `gtao.normalMaterial`과 정점 변형을 맞춘다.
 
 **수용 기준:**
-- [ ] three 0.187.0 셰이더에 앵커 문자열이 있는지 테스트한다. 없으면 원인 한 줄로 멈춘다.
-- [ ] 기능을 모두 끄면 단계 3의 화면과 같은 식이 된다.
+- [x] three 0.187.0 셰이더에 앵커 문자열이 있는지 테스트한다. 없으면 원인 한 줄로 멈춘다.
+- [x] 기능을 모두 끄면 단계 3의 화면과 같은 식이 된다.
 
 **검증:** `node --test tests/building-surface.test.mjs`
 

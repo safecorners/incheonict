@@ -34,7 +34,7 @@ function applyBox(geometry, box) {
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
 }
 
-function createFaceMeshes(material) {
+function createFaceMeshes({ paper, depth }) {
   const made = new Set();
   let shadows = false;
   const applyShadows = (mesh) => {
@@ -43,7 +43,8 @@ function createFaceMeshes(material) {
   };
   return {
     make(geometry) {
-      const mesh = new THREE.Mesh(geometry, material);
+      const mesh = new THREE.Mesh(geometry, paper);
+      mesh.customDepthMaterial = depth;
       mesh.raycast = ignoreRaycast;
       applyShadows(mesh);
       made.add(mesh);
@@ -241,7 +242,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
   for (const o of [selectFill, selectEdges]) { o.visible = false; o.raycast = ignoreRaycast; o.renderOrder = 5; group.add(o); }
   drawOverDeveloped(selectFill, selectEdges);
 
-  const faces = createFaceMeshes(surface.paper);
+  const faces = createFaceMeshes(surface);
   const lod = createChunkLod(faces);
   const wires = createWireStage({
     attach(k, c) {
@@ -298,6 +299,7 @@ export function createBuildingLayer({ mesh: meshMode = 'chunk', attributesOf, co
     setLodShape: (shape) => lod.setShape(shape),
     updateLod: (eye, matters = () => true) => lod.update(eye, matters),
     setShadows: (on) => faces.setShadows(on),
+    shapeNormals: surface.shapeNormals,
     async fill(prepared, { queue = null, onFirstFace = () => {} } = {}) {
       chunks = prepared;
       layer.triangleCount = prepared.reduce((s, c) => s + c.triangleCount, 0);

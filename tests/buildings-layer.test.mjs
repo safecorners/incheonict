@@ -213,13 +213,35 @@ describe('createBuildingLayer: 표면 코드 속성', () => {
     });
   }
 
-  test('상자로 단순화한 조각도 surfaceCode를 단다', async () => {
+  for (const mesh of Object.keys(FACES)) {
+    test(`${mesh}: 면의 그림자는 면과 같은 변형을 가진 깊이 재질 하나로 그린다`, async () => {
+      const layer = createBuildingLayer({ mesh, attributesOf, count: 2, chunkCount: 2 });
+      await layer.fill(twoChunks());
+      const faces = facesOf(layer, FACES[mesh]);
+      assert.equal(faces[0].customDepthMaterial.constructor.name, 'MeshDepthMaterial');
+      assert.equal(new Set(faces.map((f) => f.customDepthMaterial)).size, 1);
+      assert.equal(new Set(faces.map((f) => f.material)).size, 1);
+    });
+  }
+
+  test('GTAO 법선 재질을 건물 모양에 맞추는 함수를 내준다', () => {
+    const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: 2 });
+    const normal = {};
+    layer.shapeNormals(normal);
+    assert.equal(typeof normal.onBeforeCompile, 'function');
+  });
+
+  test('상자로 단순화한 조각도 surfaceCode를 달고 같은 깊이 재질을 쓴다', async () => {
     const chunks = twoChunks();
     const layer = createBuildingLayer({ mesh: 'chunk', attributesOf, count: 2, chunkCount: 2 });
     await layer.fill(chunks);
     layer.setLod(500);
     layer.updateLod({ x: 1e6, y: 1e5, z: 1e6 });
-    for (const box of named(layer.object3d, 'buildings-lod-')) assert.equal(box.geometry.getAttribute('surfaceCode').array.length, box.geometry.getAttribute('position').array.length);
+    const [face] = named(layer.object3d, 'buildings-chunk-');
+    for (const box of named(layer.object3d, 'buildings-lod-')) {
+      assert.equal(box.geometry.getAttribute('surfaceCode').array.length, box.geometry.getAttribute('position').array.length);
+      assert.equal(box.customDepthMaterial, face.customDepthMaterial);
+    }
   });
 });
 
