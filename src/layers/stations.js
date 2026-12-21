@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { createMarkers } from './markers.js';
+import { pinParts } from './pins.js';
 import { stationCard, stationMarkerRadius } from './facility-data.js';
 import { THEME } from '../theme.js';
 
@@ -11,11 +12,11 @@ export function createStationLayer({ stations }) {
   group.name = 'stations';
   const material = new THREE.MeshLambertMaterial({ color: STATION_COLOR });
   const parts = [
-    { kind: '소방서', geometry: new THREE.BoxGeometry(1.7, 3.2, 1.7).translate(0, 1.6, 0) },
-    { kind: '안전센터', geometry: new THREE.CylinderGeometry(1, 1, 2.4, 20).translate(0, 1.2, 0) },
+    { kind: '소방서', head: 'block' },
+    { kind: '안전센터', head: 'ball' },
   ].map((p) => {
     const items = stations.filter((s) => s.kind === p.kind);
-    const markers = createMarkers({ name: `stations-${p.kind}`, coords: items.map((s) => s.coord), parts: [{ geometry: p.geometry, material }] });
+    const markers = createMarkers({ name: `stations-${p.kind}`, coords: items.map((s) => s.coord), parts: pinParts(p.head, material) });
     group.add(markers.object3d);
     return { ...p, items, markers };
   });

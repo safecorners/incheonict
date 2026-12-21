@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { markerRadius, quantizeScale, hydrantCard, hydrantMarkerPx, facilityMarkerRadii, stationMarkerRadius } from '../src/layers/facility-data.js';
+import { markerRadius, quantizeScale, hydrantCard, hydrantMarkerPx, facilityMarkerRadii, stationMarkerRadius, STATION_SIZE_FACTOR } from '../src/layers/facility-data.js';
 
 describe('markerRadius', () => {
   test('화면에서 목표 픽셀 반경이 되도록 카메라 거리에 비례한다', () => {
@@ -66,8 +66,8 @@ describe('facilityMarkerRadii (시설 마커 반지름)', () => {
     for (const d of distances) assert.equal(facilityMarkerRadii(d, view).shared, v2SharedRadius(d), `${d} m`);
   });
 
-  test('소방서 반지름은 V2처럼 공유 반지름에 SIZE_FACTOR 2.6을 곱한다', () => {
-    for (const d of distances) assert.equal(stationMarkerRadius(facilityMarkerRadii(d, view).shared), v2SharedRadius(d) * 2.6, `${d} m`);
+  test('소방서 반지름은 공유 반지름에 정한 배수를 곱한다', () => {
+    for (const d of distances) assert.equal(stationMarkerRadius(facilityMarkerRadii(d, view).shared), v2SharedRadius(d) * STATION_SIZE_FACTOR, `${d} m`);
   });
 
   test('소화전 반지름은 hydrantMarkerPx로 계산하고 최소 1.5 m를 지킨다', () => {

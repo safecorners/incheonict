@@ -13,7 +13,8 @@ export function quantizeScale(v) {
 const SHARED_MARKER_PX = 2.5;
 const HYDRANT_FAR_PX = 1;
 const MIN_MARKER_RADIUS_M = 1.5;
-const STATION_SIZE_FACTOR = 2.6;
+export const STATION_SIZE_FACTOR = 1.8;
+export const QUIET_HYDRANT_DISTANCE_M = 1200;
 const SCHOOLZONE_SIGN_SIZE_FACTOR = 1.6;
 
 export function hydrantMarkerPx(distance_m, { near_m = 1500, fit_m }) {

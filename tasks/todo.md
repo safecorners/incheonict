@@ -142,12 +142,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 핀(가는 대 + 머리) 형상을 함께 쓴다. 소화전은 1.2 km 안에서만 흰 핀으로 보이고, «소방» 보기에서는 거리와 무관하게 머리가 파랗다. 소방서는 늘 빨간 머리다.
 
 **수용 기준:**
-- [ ] 모형 보기에서 1.2 km까지 보이고 그보다 멀면 숨는다. 숨은 소화전은 클릭되지 않는다.
-- [ ] 거리 때문에 숨어도 레이어 체크박스 상태(`object3d.visible`)는 바뀌지 않는다.
-- [ ] 소방서 핀의 화면 크기가 전보다 작다.
+- [x] 모형 보기에서 1.2 km까지 보이고 그보다 멀면 숨는다. 숨은 소화전은 클릭되지 않는다.
+- [x] 거리 때문에 숨어도 레이어 체크박스 상태(`object3d.visible`)는 바뀌지 않는다.
+- [x] 소방서 핀의 화면 크기가 전보다 작다.
 
 **검증:**
-- [ ] `node --test tests/hydrants.test.mjs tests/stations.test.mjs tests/facility-data.test.mjs`
+- [x] `node --test tests/hydrants.test.mjs tests/stations.test.mjs tests/facility-data.test.mjs`
 
 **의존:** Task 2
 

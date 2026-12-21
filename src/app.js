@@ -485,6 +485,7 @@ buildingLayer.setLodShape(techniques.lodShape);
 onReadyFrame = {
   before: () => {
     updateMarkerScale();
+    for (const layer of layers) layer.setViewDistance?.(views.distance_m());
     buildingLayer.updateLod(views.lodEye());
   },
   after: () => labels.update(views.camera, views.distance_m(), { width: container.clientWidth, height: container.clientHeight, obstacles }),

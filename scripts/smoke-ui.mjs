@@ -27,9 +27,15 @@ const LAYER_LIST_EXPRESSION = `JSON.stringify([...document.querySelectorAll('#la
   name: li.querySelector('.name')?.textContent,
 })))`;
 
+const PIN_MESHES_FUNCTION = `(layer) => {
+  const meshes = [];
+  layer.object3d.traverse((o) => { if (o.isInstancedMesh && o.count > 0) meshes.push(o); });
+  return meshes;
+}`;
+
 const FACILITY_POINT_EXPRESSION = `(() => {
   const m = window.__incheonMap;
-  const mesh = m.layers.stations.object3d.children.find((c) => c.isInstancedMesh && c.count > 0);
+  const [mesh] = (${PIN_MESHES_FUNCTION})(m.layers.stations);
   const matrix = new m.camera.matrix.constructor();
   const p = new m.camera.position.constructor();
   const blocked = ['title', 'menu', 'panels', 'source'].map((id) => document.getElementById(id).getBoundingClientRect());
@@ -53,8 +59,9 @@ const NEAR_VIEW_EXPRESSION = `(() => {
     mesh.getMatrixAt(i, matrix);
     return new m.camera.position.constructor().setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
   });
-  const stations = m.layers.stations.object3d.children.filter((c) => c.isInstancedMesh).flatMap(positionsOf);
-  const hydrants = positionsOf(m.layers.hydrants.object3d);
+  const pinMeshes = ${PIN_MESHES_FUNCTION};
+  const stations = pinMeshes(m.layers.stations).flatMap(positionsOf);
+  const hydrants = positionsOf(pinMeshes(m.layers.hydrants)[0]);
   const neighbours = (s) => hydrants.filter((h) => Math.hypot(h.x - s.x, h.z - s.z) < ${NEAR_VIEW_M / 2}).length;
   const busiest = stations.reduce((best, s) => (neighbours(s) > neighbours(best) ? s : best));
   const offset = m.camera.position.clone().sub(m.controls.target).setLength(${NEAR_VIEW_M});
