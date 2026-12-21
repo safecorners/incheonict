@@ -17,7 +17,7 @@ npm 의존성이 없다. three.js 0.187.0을 jsdelivr importmap으로 받고, �
 | 2 | 도로 선 | 도로 블록을 받고 디코딩한다 |
 | 3 | 건물 와이어가 가까운 조각부터 | 1 km 조각 블록을 받는 대로 워커에서 준비하고, 프레임마다 4 MiB씩 GPU에 올린다 |
 | 4 | 건물 면, 시설·구역 | 면 인덱스와 색을 올리고 와이어를 거둔다 |
-| 5 | 흰 모형 + 그림자·AO | 셰이더를 미리 컴파일하고 그림자·AO를 켠다. 모눈종이가 사라진다 |
+| 5 | 흰 모형 + 그림자·AO | 셰이더를 미리 컴파일하고 그림자·AO를 650 ms 동안 서서히 켠다. 모눈종이가 사라진다 |
 
 Pages 주소 + Fast 4G에서 단계 0→5는 0.84 / 1.88 / 2.25 / 2.52 / 8.72 / 8.86 s이고, 마지막 데이터 블록은 8.64 s에 도착한다. 첫 와이어(단계 1)가 데이터를 다 받기 약 7초 전에 그려진다(`pages/load-pages-4g`, 3회 중앙값). 스크린샷: [`incheon-screens-pages-4g-*`](docs/perf/screens/).
 
@@ -45,7 +45,7 @@ V3(2026-12-14)에서 지도가 화면의 주인공이 되도록 패널을 접었
 | `worker` 워커에서 조각 준비 | [`src/workers/prepare-worker.js`](src/workers/prepare-worker.js), [`src/techniques/worker.js`](src/techniques/worker.js) | `file://`에서도 뜨도록 HTML 안의 classic Blob 워커로 띄운다(Blob module 워커는 `file://`에서 실패했다). 조각 JSON을 문자열 그대로 보내고, 디코딩·압출·삼각분할한 타입 배열을 transfer로 돌려받는다. 실패한 조각만 메인 스레드에서 준비한다 |
 | `stream` 단계 업로드 | [`src/loader/feed.js`](src/loader/feed.js), [`src/loader/upload-queue.js`](src/loader/upload-queue.js), [`src/layers/wire-stage.js`](src/layers/wire-stage.js) | 블록이 도착하는 대로(문서 파싱이 끝나기 전에) 처리한다. 건물은 와이어(지붕 테두리 + 세로 모서리)를 먼저, 면을 나중에 올린다. 한 프레임에 올리는 바이트를 4 MiB로 묶어 로딩 중에도 회전이 멈추지 않는다 |
 | `codec` 압축 코덱 | [`src/geo/codec.js`](src/geo/codec.js), [`src/data/decode.js`](src/data/decode.js), [`src/techniques/codec.js`](src/techniques/codec.js) | 로컬 0.1 m 양자화 + 차분 varint + 사전(V1). 시설은 범용 점 코덱. 끈 결과는 빌드 변형(`--variant codec-json`)이라 별도 HTML로 Pages에 함께 올렸다 |
-| `shadow` 그림자 | [`src/render/sun-shadow.js`](src/render/sun-shadow.js), [`src/techniques/shadow.js`](src/techniques/shadow.js) | 방향광 하나, 4096² 그림자 지도. 그림자 카메라를 보이는 땅에 맞추고 격자에 붙여 회전해도 떨리지 않게 했다 |
+| `shadow` 그림자 | [`src/render/sun-shadow.js`](src/render/sun-shadow.js), [`src/techniques/shadow.js`](src/techniques/shadow.js) | 방향광 하나, 4096² 그림자 지도. 해 방향은 인천의 10월 20일 10:00 태양 위치([`src/geo/sun.js`](src/geo/sun.js), 고도 32.3°, 방위 138.7°)다. 그림자 카메라를 보이는 땅에 맞추고 격자에 붙여 회전해도 떨리지 않게 했다. 바닥 그림자는 조도를 곱하는 판이라 그늘의 밝기가 하늘빛 비율에서 나온다([`src/techniques/exposure.js`](src/techniques/exposure.js)) |
 | `ao` AO 해상도 | [`src/render/ao.js`](src/render/ao.js), [`src/techniques/ao.js`](src/techniques/ao.js) | three 0.187.0 addons의 `GTAOPass`. 건물에 법선 속성이 없어 법선 패스도 `flatShading`으로 그린다. 슬라이더(25~100 %)는 GTAO 버퍼만 줄인다 |
 | `dpr` 픽셀 비율 | [`src/techniques/dpr.js`](src/techniques/dpr.js) | 1 / 1.5 / 2. 실제 비율은 `min(고른 값, 화면 devicePixelRatio)`다 |
 | `glass` 글래스 패널 | [`src/index.html`](src/index.html), [`src/theme.js`](src/theme.js) | 모든 패널에 `backdrop-filter: blur(18px) saturate(1.6)`. 미지원이면 불투명 바탕. 글자 대비는 지도에서 가장 어두운 면 색 위에서 WCAG AA 4.5:1을 테스트로 지킨다 |

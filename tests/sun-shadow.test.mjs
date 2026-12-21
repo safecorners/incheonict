@@ -68,6 +68,15 @@ describe('createSunShadow (해 그림자 켜고 끄기)', () => {
     assert.equal(sun.shadow.normalBias, fit.normalBias_m);
   });
 
+  test('그림자 세기를 바꿔도 그림자 카메라를 다시 맞추지 않는다', () => {
+    const { sun, shadow } = setup();
+    shadow.setEnabled(true);
+    shadow.update(view());
+    shadow.setStrength(0.4);
+    assert.equal(sun.shadow.intensity, 0.4);
+    assert.equal(shadow.update(view()), false);
+  });
+
   test('다시 켜면 그림자 카메라를 새로 맞춘다 (끈 동안 시점이 바뀌었을 수 있다)', () => {
     const { sun, shadow } = setup();
     shadow.setEnabled(true);

@@ -69,7 +69,7 @@ Task list: [`tasks/todo.md`](todo.md) (작업별 수용 기준·검증·파일 �
 - [x] Task 1: 인천의 태양 위치 (`src/geo/sun.js`)
 - [x] Task 2: 노출 위계와 바닥 정리 (테마, `outside` 제거, 조도판)
 - [x] Task 3: 그림자 맞춤에 해 방향과 저고도 보정
-- [ ] Task 4: 그림자·AO 점등 램프업 650 ms
+- [x] Task 4: 그림자·AO 점등 램프업 650 ms
 
 #### Checkpoint 0 ★ (사람 확인)
 - [ ] 승인 뒤 Chrome으로 앞뒤 화면을 비교한다. 기존 화면보다 낫지 않으면 단계 3 이후를 멈추고 방향을 다시 본다

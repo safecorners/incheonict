@@ -34,6 +34,7 @@ import { createCameraViews } from './render/camera-views.js';
 import { createAo } from './render/ao.js';
 import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
+import { LIGHT_UP_MS, createRamp } from './techniques/ramp.js';
 import { groundPlateColor, hexToLinear } from './techniques/exposure.js';
 
 function readBuildMeta() {
@@ -231,6 +232,7 @@ renderer.setAnimationLoop((now) => {
   if (!finish) {
     renderer.render(scene, views.camera);
   } else if (!finish.compiling) {
+    finish.lightUp.update(now);
     finish.update();
     finish.ao.render();
   }
@@ -326,9 +328,17 @@ function createFinish() {
   scene.add(sunShadow.object3d);
   const ao = createAo({ renderer, scene, camera, look: THEME.post.ao });
   ao.setCamera(views.camera);
+  const lightUp = createRamp({
+    duration_ms: reducedMotion ? 0 : LIGHT_UP_MS,
+    apply(strength) {
+      sunShadow.setStrength(strength);
+      ao.setStrength(strength);
+    },
+  });
   return {
     sunShadow,
     ao,
+    lightUp,
     compiling: false,
     update() {
       const viewDistance_m = views.distance_m();

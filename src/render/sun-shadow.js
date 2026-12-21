@@ -54,6 +54,9 @@ export function createSunShadow({ renderer, sun, casters, ground, plateColorFor 
       plate.visible = on;
       casters.setShadows(on);
     },
+    setStrength(value) {
+      sun.shadow.intensity = value;
+    },
     update(view) {
       if (!enabled) return false;
       const fit = fitSunShadow(view);

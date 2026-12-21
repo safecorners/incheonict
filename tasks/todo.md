@@ -84,12 +84,12 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 로딩 마지막 단계(Stage 5)에서 그림자와 AO를 650 ms 동안 0에서 1로 켠다. 그림자는 `light.shadow.intensity`, AO는 `blendIntensity`를 쓴다.
 
 **수용 기준:**
-- [ ] 650 ms 뒤 정확히 1이고, 그 사이에는 단조 증가한다.
-- [ ] `prefers-reduced-motion`이면 첫 프레임부터 1이다.
-- [ ] 셰이더를 다시 컴파일하지 않는다(uniform만 바뀐다).
+- [x] 650 ms 뒤 정확히 1이고, 그 사이에는 단조 증가한다.
+- [x] `prefers-reduced-motion`이면 첫 프레임부터 1이다.
+- [x] 셰이더를 다시 컴파일하지 않는다(uniform만 바뀐다).
 
 **검증:**
-- [ ] `node --test tests/ramp.test.mjs tests/ao-render.test.mjs tests/sun-shadow.test.mjs`
+- [x] `node --test tests/ramp.test.mjs tests/ao-render.test.mjs tests/sun-shadow.test.mjs`
 
 **의존:** Task 2, Task 3
 

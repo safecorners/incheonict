@@ -169,6 +169,22 @@ describe('createAo (GTAO 합성기 켜고 끄기)', () => {
     assert.equal(gtao.blendIntensity, LOOK.blendIntensity);
   });
 
+  test('세기는 테마 값에 곱해진다: 켜기 전에 정해도, 반경이 바뀌어도 지킨다', () => {
+    const { ao } = setup();
+    ao.setStrength(0);
+    ao.setEnabled(true);
+    ao.update(5000);
+    const gtao = composers[0].passes.find((p) => p instanceof GTAOPass);
+    assert.equal(gtao.blendIntensity, 0);
+    ao.setStrength(0.5);
+    assert.equal(gtao.blendIntensity, LOOK.blendIntensity * 0.5);
+    ao.update(10000);
+    assert.equal(gtao.blendIntensity, LOOK.blendIntensity * 0.5);
+    ao.setStrength(1);
+    assert.equal(gtao.blendIntensity, LOOK.blendIntensity);
+    assert.equal(gtao.materialUpdates.length, 2);
+  });
+
   test('미리 컴파일할 대상은 AO를 켰을 때 장면이 그려지는 합성 버퍼, 껐을 때는 화면(null)이다', () => {
     const { ao } = setup();
     ao.setEnabled(true);

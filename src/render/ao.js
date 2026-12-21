@@ -82,6 +82,7 @@ export function createAo({ renderer, scene, camera, look }) {
   let post = null;
   let enabled = false;
   let applied = null;
+  let strength = 1;
   const resolution = { scale: 1 };
 
   function syncAoCamera() {
@@ -105,6 +106,10 @@ export function createAo({ renderer, scene, camera, look }) {
     if (post) pointPassesAt(post, viewCamera, aoCamera);
   }
 
+  function applyStrength() {
+    if (post && applied) post.gtao.blendIntensity = applied.blendIntensity * strength;
+  }
+
   function setResolution(scale) {
     resolution.scale = scale;
     post?.applyResolution();
@@ -115,6 +120,10 @@ export function createAo({ renderer, scene, camera, look }) {
     setEnabled,
     setCamera,
     setResolution,
+    setStrength(value) {
+      strength = value;
+      applyStrength();
+    },
     applyTechnique(percentOrOff) {
       if (percentOrOff !== false) setResolution(percentOrOff / 100);
       setEnabled(percentOrOff !== false);
@@ -124,9 +133,9 @@ export function createAo({ renderer, scene, camera, look }) {
       const next = aoParameters(viewDistance_m, look);
       if (applied && applied.radius === next.radius) return;
       applied = next;
-      const { blendIntensity, ...material } = next;
+      const { blendIntensity: _, ...material } = next;
       post.gtao.updateGtaoMaterial(material);
-      post.gtao.blendIntensity = blendIntensity;
+      applyStrength();
     },
     render() {
       if (!enabled) {

@@ -203,7 +203,7 @@ export class DirectionalLight extends Object3D {
   constructor() {
     super();
     this.target = new Object3D();
-    this.shadow = { mapSize: new Vector2(512, 512), camera: new OrthographicCamera(), normalBias: 0 };
+    this.shadow = { mapSize: new Vector2(512, 512), camera: new OrthographicCamera(), normalBias: 0, intensity: 1 };
   }
 }
 
