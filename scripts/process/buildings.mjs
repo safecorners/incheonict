@@ -13,6 +13,7 @@ export const SHP_DIR = join(ROOT, 'maps', 'raw', 'manual', 'vworld-buildings');
 export const SHP_BASE = 'AL_D010_28_20261209';
 export const FLOOR_HEIGHT_M = 3;
 export const DEFAULT_HEIGHT_M = 3;
+export const MAX_FLOOR_HEIGHT_M = 30;
 export const MIN_SHAPE_AREA_M2 = 1;
 const FIELDS = ['A1', 'A2', 'A4', 'A5', 'A6', 'A9', 'A12', 'A16', 'A22', 'A23', 'A24', 'A25', 'A26'];
 const EXTS = ['shp', 'shx', 'dbf', 'prj'];
@@ -23,6 +24,7 @@ export function checkShpSet(dir, base) {
 }
 
 export function fillHeight(height, floors) {
+  if (floors > 0 && height / floors > MAX_FLOOR_HEIGHT_M) return { height_m: floors * FLOOR_HEIGHT_M, heightSource: 'corrected', rawHeight_m: height };
   if (height > 0) return { height_m: height, heightSource: 'height' };
   if (floors > 0) return { height_m: floors * FLOOR_HEIGHT_M, heightSource: 'floors' };
   return { height_m: DEFAULT_HEIGHT_M, heightSource: 'default' };
@@ -47,6 +49,18 @@ export function buildingName(name, dong) {
   if (dong.includes(name)) return dong;
   if (name.includes(dong)) return name;
   return `${name} ${dong}`;
+}
+
+const rawFloorHeight = (b) => b.rawHeight_m / b.floors;
+
+export function correctedHeightLines(buildings) {
+  return buildings
+    .filter((b) => b.heightSource === 'corrected')
+    .sort((a, b) => rawFloorHeight(b) - rawFloorHeight(a))
+    .map((b) => {
+      const place = [b.address ?? '주소 없음', b.name].filter(Boolean).join(' ');
+      return `${place} (${b.use ?? '용도 없음'}, ${Math.round(b.area_m2)} m²): 지상 ${b.floors}층, ${b.rawHeight_m} m → ${b.height_m} m`;
+    });
 }
 
 export const addressDistrict = (address) => address?.split(' ')[1] || '(없음)';
@@ -166,6 +180,7 @@ export async function processBuildings({ dir, region }) {
   const ids = createIdAssigner();
   const stats = { raw: dbf.header.count, candidates: 0, kept: 0, heightSource: {}, bySigungu: {}, byAddressDistrict: {}, areaFromShape: 0, withHoles: 0, multiPart: 0, idSuffixed: 0, dropped: { outOfWindow: 0, straddlesWindow: 0, deleted: 0, emptyShape: 0, degenerate: 0, duplicate: 0 } };
   const refDates = new Set();
+  const corrected = [];
   const started = Date.now();
   try {
     for await (const rec of readShpRecords(join(SHP_DIR, `${SHP_BASE}.shp`), { filterBbox })) {
@@ -182,6 +197,7 @@ export async function processBuildings({ dir, region }) {
       stats.bySigungu[r.sigungu] = (stats.bySigungu[r.sigungu] ?? 0) + 1;
       const district = addressDistrict(r.building.address);
       stats.byAddressDistrict[district] = (stats.byAddressDistrict[district] ?? 0) + 1;
+      if (r.building.heightSource === 'corrected') corrected.push(r.building);
       if (r.areaFromShape) stats.areaFromShape++;
       if (r.building.holes) stats.withHoles++;
       if (r.building.parts) stats.multiPart++;
@@ -200,7 +216,7 @@ export async function processBuildings({ dir, region }) {
   const referenceDate = [...refDates].sort().at(-1)?.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
   const meta = {
     source: 'buildings', sourceName: entry.source, referenceDate, crs: 'EPSG:4326 (원본 EPSG:5186에서 변환)', generatedAt: nowKst(), count: stats.kept,
-    heightRule: `A16 > 0이면 그대로, 아니면 지상층수 × ${FLOOR_HEIGHT_M} m, 그것도 없으면 ${DEFAULT_HEIGHT_M} m`,
+    heightRule: `층당 ${MAX_FLOOR_HEIGHT_M} m를 넘으면 지상층수 × ${FLOOR_HEIGHT_M} m로 고치고 원값은 rawHeight_m에 둠. A16 > 0이면 그대로, 아니면 지상층수 × ${FLOOR_HEIGHT_M} m, 그것도 없으면 ${DEFAULT_HEIGHT_M} m`,
     coverageNote: region.buildingsCoverageNote,
   };
   const bytes = await writer.finish(meta);
@@ -212,7 +228,9 @@ export async function processBuildings({ dir, region }) {
   const summary = [
     `원본 ${stats.raw}건 → bbox 후보 ${stats.candidates}건 → 데이터 창 안 ${stats.kept}건 (${elapsed_s.toFixed(1)}초, ${(bytes / 1024 / 1024).toFixed(1)} MiB, 프로세스 최대 RSS ${maxRss_MiB.toFixed(0)} MiB)`,
     `버림: 창 밖 ${stats.dropped.outOfWindow}, 창 경계에 걸침 ${stats.dropped.straddlesWindow}, 삭제 표시 ${stats.dropped.deleted}, 빈 도형 ${stats.dropped.emptyShape}, 1 m² 미만 찌꺼기 도형 ${stats.dropped.degenerate}, 완전 중복 ${stats.dropped.duplicate}`,
-    `높이 출처: ${['height', 'floors', 'default'].map(pct).join(', ')}`,
+    `높이 출처: ${['height', 'floors', 'default', 'corrected'].map(pct).join(', ')}`,
+    `층당 ${MAX_FLOOR_HEIGHT_M} m를 넘어 표시 높이를 고친 건물 ${corrected.length}동 (사람 확인 필요):`,
+    ...correctedHeightLines(corrected).map((line) => `  ${line}`),
     `시군구별(A23): ${Object.entries(stats.bySigungu).sort().map(([k, c]) => `${k} ${c}`).join(', ')}`,
     `주소의 구별: ${Object.entries(stats.byAddressDistrict).sort().map(([k, c]) => `${k} ${c}`).join(', ')}`,
     `면적을 외곽선으로 계산 ${stats.areaFromShape}건, 구멍 있음 ${stats.withHoles}건, 여러 부분 ${stats.multiPart}건, id 접미사 ${stats.idSuffixed}건`,

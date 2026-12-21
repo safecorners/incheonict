@@ -104,6 +104,7 @@ export function decodeBuildingGeometry(p) {
 
 function attributesOfRecord(b) {
   const a = { height_m: b.height_m, heightSource: b.heightSource };
+  if (b.rawHeight_m) a.rawHeight_m = b.rawHeight_m;
   if (b.floors) a.floors = b.floors;
   if (b.use) a.use = b.use;
   if (b.address) a.address = b.address;
@@ -113,12 +114,20 @@ function attributesOfRecord(b) {
   return a;
 }
 
+function decodeRawHeights(b64) {
+  const pairs = decodeInts(b64);
+  const rawHeights = new Map();
+  for (let k = 0; k < pairs.length; k += 2) rawHeights.set(pairs[k], pairs[k + 1] / 100);
+  return rawHeights;
+}
+
 export function decodeBuildingAttributes(p) {
   if (isJsonBlock(p)) return (i) => attributesOfRecord(p.buildings[i]);
   const height = decodeInts(p.height_cm);
   const floors = decodeInts(p.floors);
   const area = decodeInts(p.area_cm2);
   const heightSource = decodeDict(p.heightSource);
+  const rawHeights = decodeRawHeights(p.rawHeight_cm);
   const use = decodeDict(p.use);
   const name = decodeDict(p.name);
   const addrPrefix = decodeDict(p.addrPrefix);
@@ -128,6 +137,7 @@ export function decodeBuildingAttributes(p) {
 
   return function attributes(i) {
     const a = { height_m: height[i] / 100, heightSource: heightSource(i) };
+    if (rawHeights.has(i)) a.rawHeight_m = rawHeights.get(i);
     if (floors[i]) a.floors = floors[i];
     const u = use(i);
     if (u) a.use = u;

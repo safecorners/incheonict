@@ -942,9 +942,10 @@
             "candidates": 236322,
             "kept": 214581,
             "heightSource": {
-              "height": 87608,
+              "height": 87582,
               "default": 73626,
-              "floors": 53347
+              "floors": 53347,
+              "corrected": 26
             },
             "bySigungu": {
               "28125": 11882,
@@ -983,7 +984,7 @@
             }
           },
           "referenceDate": "2026-12-06",
-          "processedAt": "2026-12-14T01:24:21+09:00"
+          "processedAt": "2026-12-21T15:27:05+09:00"
         }
       }
     },
@@ -1025,5 +1026,5 @@
       "rawFiles": []
     }
   ],
-  "updatedAt": "2026-12-21T14:05:00+09:00"
+  "updatedAt": "2026-12-21T15:27:05+09:00"
 }

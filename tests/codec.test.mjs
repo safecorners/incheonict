@@ -80,6 +80,23 @@ describe('건물 인코딩 왕복', () => {
     assert.equal(decoded.attributes(2).address, '인천광역시 남동구 구월동 산 12');
   });
 
+  test('고친 높이의 원값은 그 건물에만 되살아난다', () => {
+    const buildings = [B(), B({ id: 'c', height_m: 3, heightSource: 'corrected', rawHeight_m: 317.455, floors: 1 }), B(), B({ id: 'd', height_m: 6, heightSource: 'corrected', rawHeight_m: 69.55, floors: 2 })];
+    const d = decodeBuildings(JSON.parse(JSON.stringify(encodeBuildings(buildings))));
+    assert.deepEqual([0, 1, 2, 3].map((i) => d.attributes(i).rawHeight_m), [undefined, 317.46, undefined, 69.55]);
+    assert.equal('rawHeight_m' in d.attributes(0), false);
+    assert.equal(d.attributes(1).height_m, 3);
+    assert.equal(d.heights[1], 3);
+  });
+
+  test('JSON 변형 블록도 고친 높이의 원값을 준다', () => {
+    const b = B({ height_m: 3, heightSource: 'corrected', rawHeight_m: 317.455, floors: 1 });
+    const block = { format: 'json', origin: [ORIGIN.lon, ORIGIN.lat], count: 2, buildings: [b, B()] };
+    const attributes = decodeBuildingAttributes(block);
+    assert.equal(attributes(0).rawHeight_m, 317.455);
+    assert.equal('rawHeight_m' in attributes(1), false);
+  });
+
   test('렌더링용 높이 배열을 준다', () => {
     assert.deepEqual([...decoded.heights].map((h) => Math.round(h * 100) / 100), [12.3, 3, 317.46]);
   });
@@ -142,6 +159,7 @@ describe('실데이터 왕복', { skip: !existsSync(join(PROCESSED, 'buildings.j
       assert.equal(a.pnu, b.pnu);
       assert.equal(a.heightSource, b.heightSource);
       assert.equal(a.height_m, r2(b.height_m));
+      assert.equal(a.rawHeight_m, b.rawHeight_m === undefined ? undefined : r2(b.rawHeight_m));
       assert.equal(a.area_m2, r2(b.area_m2));
     }
     assert.ok(worst <= 0.05 + 1e-9, `최대 오차 ${worst}`);

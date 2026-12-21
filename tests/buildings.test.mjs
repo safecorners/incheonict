@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet, createBuildingsWriter, addressDistrict } from '../scripts/process/buildings.mjs';
+import { buildBuilding, fillHeight, tmFilterBbox, checkShpSet, createBuildingsWriter, addressDistrict, correctedHeightLines } from '../scripts/process/buildings.mjs';
 import { aoiFromBoundary } from '../src/geo/aoi.js';
 import { openDbf } from '../scripts/lib/dbf.mjs';
 import { ROOT } from '../scripts/lib/common.mjs';
@@ -187,6 +187,34 @@ describe('fillHeight', () => {
     assert.deepEqual(fillHeight(null, 0), { height_m: 3, heightSource: 'default' });
     assert.deepEqual(fillHeight(null, null), { height_m: 3, heightSource: 'default' });
   });
+
+  test('층당 30 m를 넘는 높이는 층수 × 3 m로 바꾸고 원값을 남긴다', () => {
+    assert.deepEqual(fillHeight(317.455, 1), { height_m: 3, heightSource: 'corrected', rawHeight_m: 317.455 });
+    assert.deepEqual(fillHeight(69.55, 2), { height_m: 6, heightSource: 'corrected', rawHeight_m: 69.55 });
+  });
+
+  test('층당 정확히 30 m이거나 층수를 모르면 높이를 믿고 그대로 둔다', () => {
+    assert.deepEqual(fillHeight(30, 1), { height_m: 30, heightSource: 'height' });
+    assert.deepEqual(fillHeight(317.455, 0), { height_m: 317.455, heightSource: 'height' });
+    assert.deepEqual(fillHeight(317.455, null), { height_m: 317.455, heightSource: 'height' });
+  });
+});
+
+describe('correctedHeightLines (고친 높이 목록, 사람이 확인할 기록)', () => {
+  const corrected = (over) => ({ height_m: 3, heightSource: 'corrected', rawHeight_m: 40, floors: 1, use: '공장', address: '인천광역시 남동구 논현동 429-11', area_m2: 69, ...over });
+
+  test('층당 높이가 큰 순서로 주소, 용도, 층수, 원값, 바뀐 값을 한 줄씩 적는다', () => {
+    const lines = correctedHeightLines([corrected(), corrected({ rawHeight_m: 317.455, name: 'C 동' }), corrected({ rawHeight_m: 70, floors: 2, height_m: 6 })]);
+    assert.deepEqual(lines, [
+      '인천광역시 남동구 논현동 429-11 C 동 (공장, 69 m²): 지상 1층, 317.455 m → 3 m',
+      '인천광역시 남동구 논현동 429-11 (공장, 69 m²): 지상 1층, 40 m → 3 m',
+      '인천광역시 남동구 논현동 429-11 (공장, 69 m²): 지상 2층, 70 m → 6 m',
+    ]);
+  });
+
+  test('주소나 용도가 없으면 없다고 적는다', () => {
+    assert.deepEqual(correctedHeightLines([corrected({ address: undefined, use: undefined })]), ['주소 없음 (용도 없음, 69 m²): 지상 1층, 40 m → 3 m']);
+  });
 });
 
 describe('tmFilterBbox', () => {
@@ -243,9 +271,19 @@ describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync
   test('모든 건물의 height_m이 0보다 크고 heightSource가 정해진 값이며 필수 필드가 있다', () => {
     for (const b of data.buildings) {
       assert.ok(b.height_m > 0, b.id);
-      assert.ok(['height', 'floors', 'default'].includes(b.heightSource), b.id);
+      assert.ok(['height', 'floors', 'default', 'corrected'].includes(b.heightSource), b.id);
       assert.ok(b.ring.length >= 4 && b.area_m2 > 0 && typeof b.pnu === 'string', b.id);
     }
+  });
+
+  test('층당 30 m를 넘는 표시 높이는 남지 않고, 고친 건물만 원값을 갖는다', () => {
+    for (const b of data.buildings) {
+      if (b.floors > 0) assert.ok(b.height_m / b.floors <= 30, b.id);
+      assert.equal('rawHeight_m' in b, b.heightSource === 'corrected', b.id);
+      if (b.rawHeight_m) assert.ok(b.rawHeight_m / b.floors > 30 && b.height_m === b.floors * 3, b.id);
+    }
+    const nonhyeon = data.buildings.find((b) => b.address === '인천광역시 남동구 논현동 429-11' && b.rawHeight_m === 317.455);
+    assert.equal(nonhyeon.height_m, 3);
   });
 
   test('manifest 인천 기록의 heightSource 분포가 정제 결과와 같고 시군구가 여럿이다', () => {
@@ -267,7 +305,7 @@ describe('processed/incheon/buildings.json (인천 내륙)', { skip: !existsSync
         assert.equal(b.pnu, v.A2);
         assert.equal(b.use ?? '', v.A9);
         if (v.A4) assert.ok(b.address.startsWith(v.A4) && b.address.endsWith(v.A5), b.address);
-        if (v.A16 > 0) assert.equal(b.height_m, v.A16);
+        if (v.A16 > 0) assert.equal(b.rawHeight_m ?? b.height_m, v.A16);
         if (v.A26 > 0) assert.equal(b.floors, v.A26);
       }
     } finally {

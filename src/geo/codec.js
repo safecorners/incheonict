@@ -81,6 +81,7 @@ function coordWriter(origin, quantum_m = QUANTUM_M) {
 }
 
 const r2 = (v) => Math.round(v * 100);
+const correctedHeightPairs = (buildings) => buildings.flatMap((b, i) => (b.rawHeight_m === undefined ? [] : [i, r2(b.rawHeight_m)]));
 const SPACE_BEFORE_LAST_WORD = / (?=[^ ]+$)/;
 
 export function encodeBuildings(buildings, origin = getOrigin()) {
@@ -118,6 +119,7 @@ export function encodeBuildings(buildings, origin = getOrigin()) {
     shape: encodeInts(shape),
     coords: encodeInts(coords.out),
     height_cm: encodeInts(buildings.map((b) => r2(b.height_m))),
+    rawHeight_cm: encodeInts(correctedHeightPairs(buildings)),
     floors: encodeInts(buildings.map((b) => b.floors ?? 0)),
     area_cm2: encodeInts(buildings.map((b) => r2(b.area_m2))),
     heightSource: encodeDict(buildings.map((b) => b.heightSource)),

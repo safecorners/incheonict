@@ -372,8 +372,8 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 층당 30 m를 넘는 높이는 «층수 × 3 m»로 바꿔 표시하고 원값을 남긴다. 논현동 429-11(1층, 317.455 m)이 대표 사례다.
 
 **수용 기준:**
-- [ ] 바뀐 건물 목록과 원값이 process-log에 있고 사람이 확인했다.
-- [ ] 카드에는 원값과 «표시 높이를 고쳤다»는 안내가 나온다.
+- [ ] 바뀐 건물 목록과 원값이 process-log에 있고 사람이 확인했다. (목록 26동은 기록했다. 사람 확인이 남았다.)
+- [x] 카드에는 원값과 «표시 높이를 고쳤다»는 안내가 나온다.
 
 **검증:** `node --test tests/buildings.test.mjs tests/incheon-data.test.mjs`
 

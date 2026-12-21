@@ -132,6 +132,14 @@ describe('buildingCard', () => {
     assert.deepEqual(d.rows.find((r) => r[0] === '높이'), ['높이', '약 3 m (높이·층수 정보 없음, 기본값)']);
     assert.equal(d.rows.some((r) => r[0] === '층수'), false);
   });
+
+  test('이상치를 고쳤으면 고친 표시 높이와 원값을 함께 적는다', () => {
+    const c = buildingCard({ height_m: 3, heightSource: 'corrected', rawHeight_m: 317.46, floors: 1, area_m2: 69, pnu: '2820010300100010001' });
+    assert.deepEqual(c.rows.filter(([label]) => label.includes('높이')), [
+      ['높이', '약 3 m (층수 × 3 m로 표시 높이를 고쳤다)'],
+      ['원본 높이', '317.46 m (층당 30 m를 넘어 믿지 않음)'],
+    ]);
+  });
 });
 
 describe('buildingSlice (naive: 건물 하나의 정점·삼각형)', () => {
