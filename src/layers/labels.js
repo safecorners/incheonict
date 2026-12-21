@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { labelVisibleAt, labelBudget, declutter, estimateLabelWidth } from './label-data.js';
+import { LABEL_FADE_MS, labelPlan, declutter, estimateLabelWidth } from './label-data.js';
 
 const STYLE = {
   station: { font_px: 12.5, weight: 650, lift_px: 15 },
@@ -45,8 +45,19 @@ export function createLabelLayer(root, candidates, { isShown }) {
   let lastKey = '';
   let shown = new Set();
   let placedRects = [];
+  let mode = 'model';
+  let movingSince_ms = null;
 
-  function update(camera, distance_m, { width, height, obstacles = [] }) {
+  function fadedOutWhileMoving(moving, now_ms) {
+    if (moving !== (movingSince_ms !== null)) {
+      movingSince_ms = moving ? now_ms : null;
+      root.classList.toggle('moving', moving);
+    }
+    return moving && now_ms - movingSince_ms > LABEL_FADE_MS;
+  }
+
+  function update(camera, distance_m, { width, height, obstacles = [], moving = false, now_ms = 0 }) {
+    if (fadedOutWhileMoving(moving, now_ms)) return false;
     const vis = { station: isShown('station'), road: isShown('road') };
     const key = `${width}x${height}|${vis.station}|${vis.road}|${obstacles.map((o) => `${o.x0},${o.y0},${o.x1},${o.y1}`).join(';')}`;
     const sameView = lastMatrix.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix);
@@ -56,10 +67,11 @@ export function createLabelLayer(root, candidates, { isShown }) {
     lastMatrix.copy(camera.matrixWorld);
     lastProjection.copy(camera.projectionMatrix);
 
+    const plan = labelPlan(mode, distance_m);
     const rects = [];
     const index = [];
     candidates.forEach((c, i) => {
-      if (!vis[c.kind] || !labelVisibleAt(c, distance_m)) return;
+      if (!vis[c.kind] || !plan.allows(c)) return;
       v.set(c.anchor[0], 0, c.anchor[1]).project(camera);
       const outsideClipDepth = v.z > 1 || v.z < -1;
       if (outsideClipDepth) return;
@@ -71,7 +83,7 @@ export function createLabelLayer(root, candidates, { isShown }) {
       rects.push({ x0: cx - w / 2, y0: cy - BOX_H / 2, x1: cx + w / 2, y1: cy + BOX_H / 2, text: c.text });
       index.push(i);
     });
-    const placed = declutter(rects, { width, height, obstacles, padding_px: 3, sameTextGap_px: 260, max: labelBudget(distance_m) });
+    const placed = declutter(rects, { width, height, obstacles, padding_px: 3, sameTextGap_px: 260, max: plan.max });
 
     const next = new Set();
     placedRects = [];
@@ -90,5 +102,13 @@ export function createLabelLayer(root, candidates, { isShown }) {
     return true;
   }
 
-  return { update, placed: () => placedRects.map((r) => ({ ...r })), invalidate() { dirty = true; } };
+  return {
+    update,
+    placed: () => placedRects.map((r) => ({ ...r })),
+    invalidate() { dirty = true; },
+    setMode(next) {
+      mode = next;
+      dirty = true;
+    },
+  };
 }

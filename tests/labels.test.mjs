@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   roadLabelCandidates, stationLabelCandidates, labelVisibleAt, labelBudget, declutter, estimateLabelWidth,
-  MID_ROAD_MAX_DISTANCE_M, MINOR_ROAD_MAX_DISTANCE_M,
+  MID_ROAD_MAX_DISTANCE_M, MINOR_ROAD_MAX_DISTANCE_M, QUIET_LABEL_LIMIT, NEAR_LABEL_DISTANCE_M, labelPlan,
 } from '../src/layers/label-data.js';
 import { toLocal, setOrigin } from '../src/geo/project.js';
 import { projectToView } from '../src/camera-fit.js';
@@ -97,6 +97,37 @@ describe('labelBudget', () => {
     assert.ok(b[1] < b[2] && b[2] < b[3]);
     assert.ok(b[0] >= 10 && b.at(-1) <= 150);
     assert.ok(b.every(Number.isInteger));
+  });
+});
+
+describe('labelPlan (보기와 거리에 따른 라벨 절제)', () => {
+  const station = { kind: 'station' };
+  const road = (tier) => ({ kind: 'road', tier });
+
+  test('모형 보기, 1 km에서는 큰 길만 10개까지 쓴다', () => {
+    const plan = labelPlan('model', 1000);
+    assert.equal(QUIET_LABEL_LIMIT, 10);
+    assert.equal(plan.max, 10);
+    assert.deepEqual([station, road('major'), road('mid'), road('minor')].map(plan.allows), [false, true, false, false]);
+  });
+
+  test('700 m 안으로 다가가면 소방서 이름과 작은 길까지 전처럼 쓴다', () => {
+    assert.equal(NEAR_LABEL_DISTANCE_M, 700);
+    const plan = labelPlan('model', 700);
+    assert.equal(plan.max, labelBudget(700));
+    assert.deepEqual([station, road('major'), road('mid'), road('minor')].map(plan.allows), [true, true, true, true]);
+  });
+
+  test('«소방» 보기는 멀리서도 소방서 이름을 쓰고, 도로는 거리에 맞게 쓴다', () => {
+    const plan = labelPlan('fire', 5000);
+    assert.equal(plan.max, labelBudget(5000));
+    assert.deepEqual([station, road('major'), road('mid'), road('minor')].map(plan.allows), [true, true, true, false]);
+  });
+
+  test('«어린이» 보기는 길 이름을 늘리고 소방서 이름은 쓰지 않는다', () => {
+    const plan = labelPlan('children', 1000);
+    assert.equal(plan.max, labelBudget(1000));
+    assert.deepEqual([station, road('major'), road('mid'), road('minor')].map(plan.allows), [false, true, true, true]);
   });
 });
 

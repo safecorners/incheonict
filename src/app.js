@@ -34,6 +34,7 @@ import { createCameraViews } from './render/camera-views.js';
 import { createAo } from './render/ao.js';
 import { compileFor } from './render/compile.js';
 import { effectivePixelRatio } from './techniques/dpr.js';
+import { createMotionWatch } from './techniques/motion.js';
 import { LIGHT_UP_MS, createRamp } from './techniques/ramp.js';
 import { groundPlateColor, hexToLinear } from './techniques/exposure.js';
 
@@ -221,12 +222,17 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
+const motionWatch = createMotionWatch();
+const xyz = ({ x, y, z }) => [x, y, z];
+const cameraMoved = () => motionWatch.moved({ eye: xyz(views.lodEye()), target: xyz(views.controls.target) }, { fov_deg: camera.fov, viewportH_px: container.clientHeight });
+
 let onReadyFrame = null;
 let lastFrame_ms = null;
 renderer.setAnimationLoop((now) => {
   const elapsedSinceLastFrame_s = lastFrame_ms === null ? null : (now - lastFrame_ms) / 1000;
   views.update(elapsedSinceLastFrame_s, now);
   lastFrame_ms = now;
+  const moving = cameraMoved();
   renderer.info.reset();
   onReadyFrame?.before();
   if (!finish) {
@@ -236,7 +242,7 @@ renderer.setAnimationLoop((now) => {
     finish.update();
     finish.ao.render();
   }
-  onReadyFrame?.after();
+  onReadyFrame?.after({ moving, now_ms: now });
 });
 
 function createBoundaryAndCoastWire(boundary, water) {
@@ -488,7 +494,7 @@ onReadyFrame = {
     for (const layer of layers) layer.setViewDistance?.(views.distance_m());
     buildingLayer.updateLod(views.lodEye());
   },
-  after: () => labels.update(views.camera, views.distance_m(), { width: container.clientWidth, height: container.clientHeight, obstacles }),
+  after: ({ moving, now_ms }) => labels.update(views.camera, views.distance_m(), { width: container.clientWidth, height: container.clientHeight, obstacles, moving, now_ms }),
 };
 document.getElementById('loading').hidden = true;
 await afterNextRender();

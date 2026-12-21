@@ -160,16 +160,16 @@ node scripts/perf-table.mjs --check README.md
 **설명:** 움직이는 동안 라벨이 사라지고(160 ms), 멈추면 다시 자리를 잡는다. 모형 보기에서는 큰 길 10개까지만 쓴다. 700 m 안으로 다가가거나 «소방»·«어린이» 보기로 바꾸면 전처럼 늘어난다.
 
 **수용 기준:**
-- [ ] 모형 보기, 1 km에서 라벨은 큰 길만, 10개 이하다. 소방서 이름은 없다.
-- [ ] 700 m 이하 또는 다른 보기에서 소방서 이름과 작은 길이 나온다.
-- [ ] 움직인 지 160 ms가 지나면 자리 계산을 하지 않는다. 멈추면 바로 다시 계산한다.
+- [x] 모형 보기, 1 km에서 라벨은 큰 길만, 10개 이하다. 소방서 이름은 없다.
+- [x] 700 m 이하에서 소방서 이름과 작은 길이 나온다. «소방» 보기는 거리와 무관하게 소방서 이름을, «어린이» 보기는 작은 길을 더 쓴다.
+- [x] 움직인 지 160 ms가 지나면 자리 계산을 하지 않는다. 멈추면 바로 다시 계산한다.
 
 **검증:**
-- [ ] `node --test tests/labels.test.mjs`
+- [x] `node --test tests/labels.test.mjs`
 
 **의존:** 없음
 
-**파일:** `src/layers/label-data.js`, `src/layers/labels.js`, `src/index.html`, `src/app.js`, 테스트
+**파일:** `src/techniques/motion.js`, `src/layers/label-data.js`, `src/layers/labels.js`, `src/index.html`, `src/app.js`, 테스트
 
 **규모:** M
 

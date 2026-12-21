@@ -3,6 +3,9 @@ import { roadTier } from './base-data.js';
 
 export const MID_ROAD_MAX_DISTANCE_M = 9000;
 export const MINOR_ROAD_MAX_DISTANCE_M = 3500;
+export const NEAR_LABEL_DISTANCE_M = 700;
+export const QUIET_LABEL_LIMIT = 10;
+export const LABEL_FADE_MS = 160;
 const MIN_ANCHOR_WAY_M = 150;
 
 const PRIORITY = { 소방서: 0, 안전센터: 1, major: 2, mid: 3, minor: 4 };
@@ -73,6 +76,15 @@ export function labelVisibleAt(candidate, distance_m) {
 
 export function labelBudget(distance_m) {
   return Math.round(Math.min(120, Math.max(16, 24 * Math.sqrt(20000 / Math.max(distance_m, 1)))));
+}
+
+const isStation = (candidate) => candidate.kind === 'station';
+
+export function labelPlan(mode, distance_m) {
+  const near = distance_m <= NEAR_LABEL_DISTANCE_M;
+  if (mode === 'model' && !near) return { max: QUIET_LABEL_LIMIT, allows: (c) => !isStation(c) && c.tier === 'major' };
+  const namesStations = mode === 'fire' || near;
+  return { max: labelBudget(distance_m), allows: (c) => (isStation(c) ? namesStations : labelVisibleAt(c, distance_m)) };
 }
 
 export function estimateLabelWidth(text, font_px) {

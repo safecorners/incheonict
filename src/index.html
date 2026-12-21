@@ -163,7 +163,9 @@
   body.text-hidden #menu { opacity: .45; transition: opacity .2s; }
   body.text-hidden #menu:hover, body.text-hidden #menu:focus-within { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { body.text-hidden #menu { transition: none; } }
-  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; contain: strict; transition: opacity .22s ease-out; }
+  #labels.moving { opacity: 0; transition-duration: .16s; }
+  @media (prefers-reduced-motion: reduce) { #labels { transition: none; } }
   .label {
     position: absolute; left: 0; top: 0; height: 18px; line-height: 18px; text-align: center; white-space: nowrap;
     will-change: transform; text-shadow: 0 0 2px var(--label-halo), 0 0 2px var(--label-halo), 0 0 3px var(--label-halo), 0 0 4px var(--label-halo);
